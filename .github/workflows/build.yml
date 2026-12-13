@@ -21,32 +21,38 @@ jobs:
           npx capacitor-assets generate --android
           npx cap sync android
           mkdir -p android/app/src/main/res/values
-          cat << 'EOF' > android/app/src/main/res/values/google_auth.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="server_client_id">93950174789-ctqc6a4nvg3l41t2cjchf57tgj3s7aan.apps.googleusercontent.com</string>
-          </resources>
-          EOF
+          printf '%s\n' \
+            '<?xml version="1.0" encoding="utf-8"?>' \
+            '<resources>' \
+            '    <string name="server_client_id">93950174789-ctqc6a4nvg3l41t2cjchf57tgj3s7aan.apps.googleusercontent.com</string>' \
+            '</resources>' \
+            > android/app/src/main/res/values/google_auth.xml
 
-      - name: Generate Keystore & Build Signed APK + AAB
+      - name: Configure Signing Keystore & Build Signed APK + AAB
         env:
           KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
-          K_ALIAS: ${{ secrets.KEY_ALIAS }}
+          K_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+          K_ALIAS_LEGACY: ${{ secrets.KEY_ALIAS }}
           KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          PASS="${KS_PASS:-LudoRoyale2026}"
-          ALIAS="${K_ALIAS:-ludoroyale}"
+          mkdir -p "$HOME/.android"
+          cp -f "$GITHUB_WORKSPACE/android-debug.keystore" "$HOME/.android/debug.keystore"
+          echo "=== PERMANENT DEBUG APK SHA-1 & SHA-256 (com.easehub.ludoroyal) ==="
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android | grep -E "SHA1:|SHA256:" || true
+
           KS_PATH="$GITHUB_WORKSPACE/android/app/release-key.keystore"
           if [ -n "$KS_B64" ]; then
+            PASS="${KS_PASS:-LudoRoyale2026}"
+            ALIAS="${K_ALIAS:-${K_ALIAS_LEGACY:-ludoroyale}}"
             echo "$KS_B64" | base64 -d > "$KS_PATH"
           else
-            keytool -genkey -v -keystore "$KS_PATH" \
-              -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$PASS" -keypass "$PASS" \
-              -dname "CN=Abdul Hadi, OU=GameDev, O=LudoRoyale, L=Burewala, ST=Punjab, C=PK"
+            PASS="android"
+            ALIAS="androiddebugkey"
+            cp -f "$GITHUB_WORKSPACE/android-debug.keystore" "$KS_PATH"
           fi
-          echo "=== ANDROID RELEASE KEYSTORE SHA-1 (Add to Firebase Console -> com.easehub.ludoroyal) ==="
+          echo "=== RELEASE APK/AAB SIGNING SHA-1 & SHA-256 ==="
           keytool -list -v -keystore "$KS_PATH" -alias "$ALIAS" -storepass "$PASS" | grep -E "SHA1:|SHA256:" || true
+
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug

@@ -405,12 +405,12 @@ async function handleGoogleSignIn() {
     } catch (nativeErr) {
       const msg = String(nativeErr?.message || nativeErr || '');
       const code = String(nativeErr?.code || '');
-      if (code === '12501' || msg.includes('12501') || msg.toLowerCase().includes('cancel')) {
+      if (code === '12501' || /\b12501\b/.test(msg) || msg.toLowerCase().includes('cancel')) {
         setEntryStatus('Google sign-in cancelled. Tap Continue with Google to try again.', true);
-      } else if (code === '10' || msg.includes('10') || msg.toLowerCase().includes('developer_error')) {
+      } else if (code === '10' || /\b10\b/.test(msg) || msg.toLowerCase().includes('developer_error')) {
         const projId = firebaseCfg?.projectId || 'academic-throne-xlhpf';
         setEntryStatus(
-          `Android SHA-1 not registered in Firebase (${projId}). Add Android app "com.easehub.ludoroyal" + APK SHA-1 in Firebase Console Project Settings.`,
+          `Add Android app "com.easehub.ludoroyal" with SHA-1 78:81:E8:C8:8B:80:AD:9E:E5:AD:A5:F2:EE:83:57:45:C4:87:9C:8E once in Firebase Console (${projId}) → Project Settings.`,
           true
         );
       } else {
