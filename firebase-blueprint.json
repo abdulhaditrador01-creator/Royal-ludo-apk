@@ -47,6 +47,7 @@
       "properties": {
         "roomCode": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
         "hostUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublicMatch": { "type": "boolean" },
         "status": { "type": "string", "enum": ["waiting", "playing", "finished"] },
         "mode": { "type": "string", "enum": ["2P", "4P", "2V2"] },
         "variant": { "type": "string", "enum": ["CLASSIC", "RUSH", "POWER"] },
@@ -72,6 +73,7 @@
       "required": [
         "roomCode",
         "hostUid",
+        "isPublicMatch",
         "status",
         "mode",
         "variant",

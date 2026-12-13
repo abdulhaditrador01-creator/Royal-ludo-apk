@@ -1,6 +1,6 @@
 /**
  * =========================================================================
- * FIREBASE AUTHENTICATION, CLOUD PROFILE SYNC & LIVE MULTIPLAYER ROOMS
+ * FIREBASE AUTHENTICATION, CLOUD PROFILE SYNC & LIVE MULTIPLAYER MATCHMAKING
  * =========================================================================
  */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
@@ -10,6 +10,7 @@ import {
   onAuthStateChanged,
   signInWithPopup,
   signInWithRedirect,
+  signInWithCredential,
   getRedirectResult,
   signOut
 } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
@@ -28,6 +29,7 @@ import {
   limit,
   getDocs,
   onSnapshot,
+  runTransaction,
   serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
 
@@ -51,11 +53,21 @@ let authReady = false;
 let cloudSyncTimer = null;
 let isApplyingCloudProfile = false;
 
-// Live Room state
+// Live Room & Real-Time Matchmaking state (NO BOTS)
 let activeRoomUnsub = null;
 let activeRoomCode = null;
 let activeRoomDoc = null;
 let lastProcessedSeq = 0;
+
+let selectedMatchMode = '2P';
+let selectedMatchVariant = 'CLASSIC';
+let isMatchmaking = false;
+let matchmakingSecondsLeft = 60;
+let matchmakingTickTimer = null;
+let matchmakingPollTimer = null;
+let matchmakingStateText = 'Tap Find Live Match to battle a real player online.';
+let matchmakingPhaseLabel = 'LIVE MATCHMAKING (NO BOTS)';
+let matchmakingIsError = false;
 
 function handleFirestoreError(error, operationType, path) {
   const errInfo = {
@@ -104,6 +116,14 @@ function setEntryStatus(msg, isError = false) {
     el.textContent = msg;
     el.classList.toggle('is-error', isError);
   });
+}
+
+function isNativeCapacitor() {
+  return Boolean(
+    window.Capacitor &&
+      typeof window.Capacitor.isNativePlatform === 'function' &&
+      window.Capacitor.isNativePlatform()
+  );
 }
 
 function isHostAllowedByFirebase(hostname, domains) {
@@ -335,39 +355,39 @@ window.refreshCloudLeaderboard = async function () {
 };
 
 // ==================== GOOGLE SIGN-IN & SIGN-OUT ====================
+async function signInNativeAndroid() {
+  const GoogleAuth = window.Capacitor?.Plugins?.GoogleAuth;
+  if (!GoogleAuth) return { handled: false };
+
+  const clientId = firebaseCfg?.oAuthClientId || '';
+  if (typeof GoogleAuth.initialize === 'function' && clientId) {
+    await GoogleAuth.initialize({
+      clientId,
+      scopes: ['profile', 'email'],
+      grantOfflineAccess: false
+    });
+  }
+
+  const gUser = await GoogleAuth.signIn();
+  const idToken = gUser?.authentication?.idToken || gUser?.idToken;
+  if (!idToken) {
+    throw new Error('Google Sign-In did not return an ID token.');
+  }
+  const credential = GoogleAuthProvider.credential(idToken);
+  await signInWithCredential(auth, credential);
+  return { handled: true };
+}
+
 async function handleGoogleSignIn() {
   if (!auth || !googleProvider) {
     setEntryStatus('Cloud connection unavailable. Play Offline as Guest or check your connection.', true);
     return;
   }
 
-  const isNativeCap = Boolean(
-    window.Capacitor &&
-      typeof window.Capacitor.isNativePlatform === 'function' &&
-      window.Capacitor.isNativePlatform()
-  );
+  const isNativeCap = isNativeCapacitor();
+  const hasNativeGooglePlugin = Boolean(window.Capacitor?.Plugins?.GoogleAuth);
   const currentHost = window.location.hostname || 'localhost';
   const currentProto = window.location.protocol || '';
-
-  if (
-    authorizedDomainsList &&
-    (!isHostAllowedByFirebase(currentHost, authorizedDomainsList) ||
-      (currentProto !== 'http:' && currentProto !== 'https:'))
-  ) {
-    const projId = firebaseCfg?.projectId || 'your Firebase project';
-    if (isNativeCap) {
-      setEntryStatus(
-        `Android APK runs on "${currentHost}", which is not authorized in Firebase Auth (${projId}) yet. Use Play Offline as Guest or test Google Login on the web app.`,
-        true
-      );
-    } else {
-      setEntryStatus(
-        `Domain "${currentHost}" is not authorized in Firebase Auth (${projId}). Add "${currentHost}" under Firebase Console → Authentication → Settings → Authorized domains.`,
-        true
-      );
-    }
-    return;
-  }
 
   const btns = [
     document.getElementById('btn-google-signin'),
@@ -376,6 +396,50 @@ async function handleGoogleSignIn() {
   btns.forEach((b) => {
     b.disabled = true;
   });
+
+  if (isNativeCap && hasNativeGooglePlugin) {
+    setEntryStatus('Opening Google Account Picker...');
+    try {
+      await signInNativeAndroid();
+      return;
+    } catch (nativeErr) {
+      const msg = String(nativeErr?.message || nativeErr || '');
+      const code = String(nativeErr?.code || '');
+      if (code === '12501' || msg.includes('12501') || msg.toLowerCase().includes('cancel')) {
+        setEntryStatus('Google sign-in cancelled. Tap Continue with Google to try again.', true);
+      } else if (code === '10' || msg.includes('10') || msg.toLowerCase().includes('developer_error')) {
+        const projId = firebaseCfg?.projectId || 'academic-throne-xlhpf';
+        setEntryStatus(
+          `Android SHA-1 not registered in Firebase (${projId}). Add Android app "com.easehub.ludoroyal" + APK SHA-1 in Firebase Console Project Settings.`,
+          true
+        );
+      } else {
+        setEntryStatus(`Google sign-in failed: ${msg || 'Please try again.'}`, true);
+      }
+      return;
+    } finally {
+      btns.forEach((b) => {
+        b.disabled = false;
+      });
+    }
+  }
+
+  if (
+    authorizedDomainsList &&
+    (!isHostAllowedByFirebase(currentHost, authorizedDomainsList) ||
+      (currentProto !== 'http:' && currentProto !== 'https:'))
+  ) {
+    const projId = firebaseCfg?.projectId || 'academic-throne-xlhpf';
+    btns.forEach((b) => {
+      b.disabled = false;
+    });
+    setEntryStatus(
+      `Domain "${currentHost}" is not authorized in Firebase Auth (${projId}). Add "${currentHost}" under Firebase Console → Authentication → Settings → Authorized domains.`,
+      true
+    );
+    return;
+  }
+
   setEntryStatus('Opening Google Royal Gate...');
 
   try {
@@ -393,7 +457,7 @@ async function handleGoogleSignIn() {
         setEntryStatus(`Sign-in failed: ${redirErr?.message || 'Please try again.'}`, true);
       }
     } else if (code === 'auth/unauthorized-domain') {
-      const projId = firebaseCfg?.projectId || 'your Firebase project';
+      const projId = firebaseCfg?.projectId || 'academic-throne-xlhpf';
       setEntryStatus(
         `Domain "${currentHost}" is not authorized in Firebase Auth (${projId}). Add it in Firebase Console → Authentication → Settings → Authorized domains.`,
         true
@@ -414,14 +478,23 @@ async function handleGoogleSignIn() {
 
 async function handleSignOut() {
   if (!auth) return;
+  stopMatchmakingTimers();
+  isMatchmaking = false;
   await leaveLiveRoom();
+  try {
+    if (isNativeCapacitor() && window.Capacitor?.Plugins?.GoogleAuth?.signOut) {
+      await window.Capacitor.Plugins.GoogleAuth.signOut();
+    }
+  } catch (_err) {
+    // Non-fatal
+  }
   await signOut(auth);
   document.querySelectorAll('.modal-overlay').forEach((m) => m.classList.remove('open'));
   showScreen('entry-screen');
   setEntryStatus('Signed out cleanly. Sign in with Google or play offline.');
 }
 
-// ==================== LIVE ROOMS ENGINE (FIRESTORE) ====================
+// ==================== LIVE ROOMS & REAL-TIME MATCHMAKING (NO BOTS) ====================
 function generateSixDigitCode() {
   return String(Math.floor(100000 + Math.random() * 900000));
 }
@@ -430,36 +503,133 @@ function getSeatOrderForMode(mode) {
   return mode === '2P' ? [0, 2] : [0, 1, 2, 3];
 }
 
-function buildInitialSeats(hostUid, hostName, mode) {
-  const defaultNames = ['Sultan', 'Vizier', 'Emir', 'Pasha'];
+function getTargetPlayerCount(mode) {
+  return mode === '2P' ? 2 : 4;
+}
+
+function buildHumanOnlySeats(hostUid, hostName, mode) {
+  const defaultNames = ['Player 1', 'Player 2', 'Player 3', 'Player 4'];
   const activeIndices = new Set(getSeatOrderForMode(mode));
   return [0, 1, 2, 3].map((i) => ({
     uid: i === 0 ? hostUid : '',
     name: i === 0 ? hostName : defaultNames[i],
     active: activeIndices.has(i),
-    isAI: i !== 0
+    isAI: false
   }));
 }
 
-async function createLiveRoom(customCode = null) {
-  if (!db || !currentUser) return;
-  await leaveLiveRoom();
+function formatTimerMMSS(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
+function stopMatchmakingTimers() {
+  if (matchmakingTickTimer) {
+    clearInterval(matchmakingTickTimer);
+    matchmakingTickTimer = null;
+  }
+  if (matchmakingPollTimer) {
+    clearInterval(matchmakingPollTimer);
+    matchmakingPollTimer = null;
+  }
+}
+
+function isRoomFresh(room) {
+  const ts = room?.createdAt;
+  if (!ts || typeof ts.toMillis !== 'function') return true;
+  return Date.now() - ts.toMillis() < 65000;
+}
+
+async function tryJoinRoomTransaction(code) {
+  if (!db || !currentUser) return { joined: false, reason: 'auth' };
+  const roomRef = doc(db, 'rooms', code);
+  const prof = getActiveProfile();
+  const joinName = String(prof.name || currentUser.displayName || 'Challenger').slice(0, 14);
+
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(roomRef);
+    if (!snap.exists()) return { joined: false, reason: 'missing' };
+
+    const room = snap.data();
+    if (Array.isArray(room.playerUids) && room.playerUids.includes(currentUser.uid)) {
+      return { joined: true, alreadyIn: true, room };
+    }
+    if (room.status !== 'waiting') {
+      return { joined: false, reason: 'started' };
+    }
+
+    const targetPlayers = getTargetPlayerCount(room.mode);
+    if (!Array.isArray(room.playerUids) || room.playerUids.length >= targetPlayers) {
+      return { joined: false, reason: 'full' };
+    }
+
+    const seats = room.seats.map((s) => ({ ...s, isAI: false }));
+    const seatOrder = getSeatOrderForMode(room.mode);
+    let openSeatIdx = seatOrder.find((idx) => seats[idx] && seats[idx].active && !seats[idx].uid);
+    if (openSeatIdx === undefined) {
+      openSeatIdx = [0, 1, 2, 3].find((idx) => !seats[idx]?.uid);
+    }
+    if (openSeatIdx === undefined) {
+      return { joined: false, reason: 'full' };
+    }
+
+    seats[openSeatIdx] = {
+      uid: currentUser.uid,
+      name: joinName,
+      active: true,
+      isAI: false
+    };
+
+    const nextUids = [...room.playerUids, currentUser.uid];
+    const nextSeq = (room.lastEvent?.seq || 0) + 1;
+    const isNowFull = nextUids.length >= targetPlayers;
+    const activeIndices = seats.map((s, idx) => (s.active ? idx : -1)).filter((idx) => idx >= 0);
+    const firstTurn = activeIndices[0] ?? 0;
+
+    const patch = {
+      playerUids: nextUids,
+      seats,
+      status: isNowFull ? 'playing' : 'waiting',
+      lastEvent: {
+        seq: nextSeq,
+        type: isNowFull ? 'START' : 'JOIN',
+        actorSeat: isNowFull ? firstTurn : openSeatIdx
+      },
+      updatedAt: serverTimestamp()
+    };
+
+    if (isNowFull) {
+      patch.currentTurn = firstTurn;
+      patch.phase = 'ROLL';
+    }
+
+    tx.update(roomRef, patch);
+    return { joined: true, started: isNowFull };
+  });
+}
+
+async function createRoomDoc({ customCode = null, isPublicMatch = false, mode = null, variant = null } = {}) {
+  if (!db || !currentUser) return null;
+  await leaveLiveRoom(true);
 
   const code = customCode || generateSixDigitCode();
   const prof = getActiveProfile();
   const hostName = String(prof.name || currentUser.displayName || 'Sultan').slice(0, 14);
-  const mode = '2P';
-  const variant = state.variant || 'CLASSIC';
+  const roomMode = mode || selectedMatchMode || '2P';
+  const roomVariant = variant || selectedMatchVariant || state.variant || 'CLASSIC';
 
   const roomData = {
     roomCode: code,
     hostUid: currentUser.uid,
+    isPublicMatch: Boolean(isPublicMatch),
     status: 'waiting',
-    mode,
-    variant,
+    mode: roomMode,
+    variant: roomVariant,
     stake: 0,
     playerUids: [currentUser.uid],
-    seats: buildInitialSeats(currentUser.uid, hostName, mode),
+    seats: buildHumanOnlySeats(currentUser.uid, hostName, roomMode),
     currentTurn: 0,
     phase: 'ROLL',
     diceValue: 1,
@@ -491,9 +661,175 @@ async function createLiveRoom(customCode = null) {
   try {
     await setDoc(doc(db, 'rooms', code), roomData);
     subscribeToLiveRoom(code);
-    showRoyalToast(`Royal Room ${code} Created!`, SVG_ICONS.antenna);
+    return code;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+    return null;
+  }
+}
+
+async function findWaitingPublicRooms(mode) {
+  if (!db || !currentUser) return [];
+  const path = 'rooms';
+  try {
+    const q = query(
+      collection(db, 'rooms'),
+      where('isPublicMatch', '==', true),
+      where('status', '==', 'waiting'),
+      where('mode', '==', mode),
+      limit(10)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => d.data())
+      .filter((r) => {
+        const target = getTargetPlayerCount(r.mode);
+        return (
+          r &&
+          r.hostUid !== currentUser.uid &&
+          Array.isArray(r.playerUids) &&
+          !r.playerUids.includes(currentUser.uid) &&
+          r.playerUids.length < target &&
+          isRoomFresh(r)
+        );
+      })
+      .sort((a, b) => String(a.roomCode).localeCompare(String(b.roomCode)));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+    return [];
+  }
+}
+
+async function startLiveMatchmaking() {
+  if (!db || !currentUser) return;
+  stopMatchmakingTimers();
+  await leaveLiveRoom(true);
+
+  isMatchmaking = true;
+  matchmakingSecondsLeft = 60;
+  matchmakingPhaseLabel = 'SEARCHING LIVE OPPONENT';
+  matchmakingStateText = 'Scanning for real players online (no bots)...';
+  matchmakingIsError = false;
+  renderLiveRoomModal();
+
+  // Start 1-minute (60s) countdown timer immediately
+  matchmakingTickTimer = setInterval(async () => {
+    if (!isMatchmaking) {
+      stopMatchmakingTimers();
+      return;
+    }
+    matchmakingSecondsLeft -= 1;
+    if (matchmakingSecondsLeft <= 0) {
+      await handleMatchmakingTimeout();
+      return;
+    }
+    const timerEl = document.getElementById('matchmaking-timer');
+    if (timerEl) timerEl.textContent = formatTimerMMSS(matchmakingSecondsLeft);
+  }, 1000);
+
+  // Attempt to join an existing waiting room first
+  const candidates = await findWaitingPublicRooms(selectedMatchMode);
+  for (const cand of candidates) {
+    try {
+      const res = await tryJoinRoomTransaction(cand.roomCode);
+      if (res.joined) {
+        subscribeToLiveRoom(cand.roomCode);
+        if (res.started) {
+          stopMatchmakingTimers();
+          isMatchmaking = false;
+        } else {
+          matchmakingPhaseLabel = 'WAITING FOR PLAYERS';
+          matchmakingStateText = 'Joined live queue! Waiting for remaining real player(s)...';
+          renderLiveRoomModal();
+        }
+        return;
+      }
+    } catch (_err) {
+      // Try next room if race lost
+    }
+  }
+
+  // Otherwise open our own waiting matchmaking room
+  const createdCode = await createRoomDoc({
+    isPublicMatch: true,
+    mode: selectedMatchMode,
+    variant: selectedMatchVariant
+  });
+  if (!isMatchmaking || !createdCode) return;
+
+  matchmakingPhaseLabel = 'WAITING FOR OPPONENT';
+  matchmakingStateText = 'Waiting for another real player to tap Live Room...';
+  renderLiveRoomModal();
+
+  // Tie-breaker polling every 3.5s in case two players clicked at the exact same moment
+  matchmakingPollTimer = setInterval(async () => {
+    if (!isMatchmaking || !activeRoomDoc || activeRoomDoc.status !== 'waiting') return;
+    if ((activeRoomDoc.playerUids?.length || 0) > 1) return;
+    try {
+      const others = await findWaitingPublicRooms(selectedMatchMode);
+      const target = others.find((r) => String(r.roomCode) < String(activeRoomCode));
+      if (!target) return;
+      await leaveLiveRoom(true);
+      const res = await tryJoinRoomTransaction(target.roomCode);
+      if (res.joined) {
+        subscribeToLiveRoom(target.roomCode);
+        if (res.started) {
+          stopMatchmakingTimers();
+          isMatchmaking = false;
+        }
+      } else if (isMatchmaking) {
+        await createRoomDoc({
+          isPublicMatch: true,
+          mode: selectedMatchMode,
+          variant: selectedMatchVariant
+        });
+      }
+    } catch (_err) {
+      // Non-fatal retry on next tick
+    }
+  }, 3500);
+}
+
+async function handleMatchmakingTimeout() {
+  stopMatchmakingTimers();
+  isMatchmaking = false;
+  await leaveLiveRoom(true);
+  matchmakingSecondsLeft = 0;
+  matchmakingPhaseLabel = 'TIMEOUT (00:00)';
+  matchmakingStateText = 'Opponent not found';
+  matchmakingIsError = true;
+  renderLiveRoomModal();
+  if (typeof showRoyalToast === 'function' && typeof SVG_ICONS !== 'undefined') {
+    showRoyalToast('Opponent not found', SVG_ICONS.antenna);
+  }
+}
+
+async function cancelMatchmaking() {
+  stopMatchmakingTimers();
+  isMatchmaking = false;
+  await leaveLiveRoom(true);
+  matchmakingSecondsLeft = 60;
+  matchmakingPhaseLabel = 'LIVE MATCHMAKING (NO BOTS)';
+  matchmakingStateText = 'Search cancelled. Tap Find Live Match anytime.';
+  matchmakingIsError = false;
+  renderLiveRoomModal();
+}
+
+async function createPrivateRoom(customCode = null) {
+  stopMatchmakingTimers();
+  isMatchmaking = false;
+  const code = await createRoomDoc({
+    customCode,
+    isPublicMatch: false,
+    mode: selectedMatchMode,
+    variant: selectedMatchVariant
+  });
+  if (code) {
+    matchmakingPhaseLabel = 'PRIVATE ROOM READY';
+    matchmakingStateText = `Share code ${code} with your friend. Game starts once real players join (no bots).`;
+    matchmakingIsError = false;
+    renderLiveRoomModal();
+    showRoyalToast(`Private Room ${code} Created!`, SVG_ICONS.antenna);
   }
 }
 
@@ -501,82 +837,44 @@ async function joinLiveRoom(code) {
   if (!db || !currentUser) return;
   const cleanCode = String(code || '').trim();
   if (!/^[0-9]{6}$/.test(cleanCode)) {
-    document.getElementById('room-status-banner').textContent = 'Enter a valid 6-digit Room Code!';
+    matchmakingStateText = 'Enter a valid 6-digit Room Code!';
+    matchmakingIsError = true;
+    renderLiveRoomModal();
     return;
   }
+
+  stopMatchmakingTimers();
+  isMatchmaking = false;
 
   const path = `rooms/${cleanCode}`;
-  const roomRef = doc(db, 'rooms', cleanCode);
-  let snap;
   try {
-    snap = await getDoc(roomRef);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, path);
-    return;
-  }
+    const res = await tryJoinRoomTransaction(cleanCode);
+    if (!res.joined) {
+      if (res.reason === 'missing') matchmakingStateText = `Room ${cleanCode} not found! Check the code.`;
+      else if (res.reason === 'started') matchmakingStateText = `Room ${cleanCode} has already started!`;
+      else matchmakingStateText = `Room ${cleanCode} is full!`;
+      matchmakingIsError = true;
+      renderLiveRoomModal();
+      return;
+    }
 
-  if (!snap.exists()) {
-    document.getElementById('room-status-banner').textContent = `Room ${cleanCode} not found! Check the code.`;
-    return;
-  }
-
-  const room = snap.data();
-  if (room.playerUids.includes(currentUser.uid)) {
-    await leaveLiveRoom();
+    if (activeRoomCode && activeRoomCode !== cleanCode) {
+      await leaveLiveRoom(true);
+    }
     subscribeToLiveRoom(cleanCode);
-    showRoyalToast(`Reconnected to Room ${cleanCode}!`, SVG_ICONS.antenna);
-    return;
-  }
-
-  if (room.status !== 'waiting') {
-    document.getElementById('room-status-banner').textContent = `Room ${cleanCode} has already started!`;
-    return;
-  }
-
-  if (room.playerUids.length >= 4) {
-    document.getElementById('room-status-banner').textContent = `Room ${cleanCode} is full!`;
-    return;
-  }
-
-  const seats = room.seats.map((s) => ({ ...s }));
-  const seatOrder = getSeatOrderForMode(room.mode);
-  let openSeatIdx = seatOrder.find((idx) => seats[idx] && seats[idx].active && !seats[idx].uid);
-  if (openSeatIdx === undefined) {
-    openSeatIdx = [0, 1, 2, 3].find((idx) => !seats[idx]?.uid);
-  }
-  if (openSeatIdx === undefined) {
-    document.getElementById('room-status-banner').textContent = `No open seats in Room ${cleanCode}!`;
-    return;
-  }
-
-  const prof = getActiveProfile();
-  const joinName = String(prof.name || currentUser.displayName || 'Challenger').slice(0, 14);
-  seats[openSeatIdx] = {
-    uid: currentUser.uid,
-    name: joinName,
-    active: true,
-    isAI: false
-  };
-
-  const nextUids = [...room.playerUids, currentUser.uid];
-  const nextSeq = (room.lastEvent?.seq || 0) + 1;
-
-  try {
-    await updateDoc(roomRef, {
-      playerUids: nextUids,
-      seats,
-      lastEvent: { seq: nextSeq, type: 'JOIN', actorSeat: openSeatIdx },
-      updatedAt: serverTimestamp()
-    });
-    await leaveLiveRoom();
-    subscribeToLiveRoom(cleanCode);
+    matchmakingIsError = false;
+    matchmakingPhaseLabel = res.started ? 'OPPONENT MATCHED!' : 'JOINED ROOM';
+    matchmakingStateText = res.started
+      ? `Matched in Room ${cleanCode}! Starting battle...`
+      : `Joined Room ${cleanCode}! Waiting for remaining human player(s)...`;
+    renderLiveRoomModal();
     showRoyalToast(`Joined Room ${cleanCode}!`, SVG_ICONS.antenna);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
-async function leaveLiveRoom() {
+async function leaveLiveRoom(silent = false) {
   if (activeRoomUnsub) {
     activeRoomUnsub();
     activeRoomUnsub = null;
@@ -588,14 +886,13 @@ async function leaveLiveRoom() {
   lastProcessedSeq = 0;
 
   if (db && currentUser && code && room && room.status === 'waiting') {
-    const path = `rooms/${code}`;
     try {
       if (room.hostUid === currentUser.uid) {
         await deleteDoc(doc(db, 'rooms', code));
-      } else if (room.playerUids.includes(currentUser.uid)) {
+      } else if (Array.isArray(room.playerUids) && room.playerUids.includes(currentUser.uid)) {
         const nextUids = room.playerUids.filter((u) => u !== currentUser.uid);
         const nextSeats = room.seats.map((s) =>
-          s.uid === currentUser.uid ? { ...s, uid: '', isAI: true, name: 'Bot' } : { ...s }
+          s.uid === currentUser.uid ? { ...s, uid: '', isAI: false, name: 'Waiting...' } : { ...s, isAI: false }
         );
         const nextSeq = (room.lastEvent?.seq || 0) + 1;
         await updateDoc(doc(db, 'rooms', code), {
@@ -605,11 +902,13 @@ async function leaveLiveRoom() {
           updatedAt: serverTimestamp()
         });
       }
-    } catch (error) {
+    } catch (_error) {
       // Non-fatal cleanup if room already closed
     }
   }
-  renderLiveRoomModal();
+  if (!silent) {
+    renderLiveRoomModal();
+  }
 }
 
 function subscribeToLiveRoom(code) {
@@ -647,54 +946,102 @@ function renderLiveRoomModal() {
   const codeDisplay = document.getElementById('room-code-display');
   const roster = document.getElementById('room-seats-roster');
   const banner = document.getElementById('room-status-banner');
+  const phaseBadge = document.getElementById('matchmaking-phase-badge');
+  const timerEl = document.getElementById('matchmaking-timer');
   const hostControls = document.getElementById('room-host-controls');
-  const actionRow = document.getElementById('room-action-row');
+  const findBtn = document.getElementById('btn-find-match');
+  const findLabel = document.getElementById('label-find-match');
+  const leaveBtn = document.getElementById('btn-leave-live-room');
   const startBtn = document.getElementById('btn-start-live-room');
 
-  if (!activeRoomDoc) {
-    if (codeDisplay) codeDisplay.textContent = '------';
-    if (roster) roster.innerHTML = '';
-    if (hostControls) hostControls.style.display = 'none';
-    if (actionRow) actionRow.style.display = 'none';
-    if (banner) banner.textContent = 'Tap "Create New" to host a room or enter a 6-digit code.';
-    return;
-  }
-
   const room = activeRoomDoc;
-  const isHost = currentUser && room.hostUid === currentUser.uid;
+  const activeMode = room ? room.mode : selectedMatchMode;
+  const activeVariant = room ? room.variant : selectedMatchVariant;
+  const isHost = Boolean(room && currentUser && room.hostUid === currentUser.uid);
 
-  if (codeDisplay) codeDisplay.textContent = room.roomCode;
-  if (hostControls) hostControls.style.display = isHost && room.status === 'waiting' ? 'flex' : 'none';
-  if (actionRow) actionRow.style.display = 'grid';
-  if (startBtn) {
-    startBtn.style.display = isHost && room.status === 'waiting' ? 'inline-flex' : 'none';
+  if (codeDisplay) {
+    codeDisplay.textContent = room && !room.isPublicMatch ? room.roomCode : '------';
+  }
+  if (timerEl) {
+    timerEl.textContent = isMatchmaking
+      ? formatTimerMMSS(matchmakingSecondsLeft)
+      : matchmakingIsError
+      ? '00:00'
+      : '01:00';
+    timerEl.style.color = matchmakingIsError ? '#fca5a5' : isMatchmaking ? '#34d399' : '#fff3b0';
+  }
+  if (phaseBadge) {
+    phaseBadge.textContent = matchmakingPhaseLabel;
+    phaseBadge.style.color = matchmakingIsError ? '#fca5a5' : '#ffd978';
   }
 
   document.querySelectorAll('.room-mode-pill').forEach((btn) => {
-    btn.classList.toggle('selected', btn.getAttribute('data-rmode') === room.mode);
+    btn.classList.toggle('selected', btn.getAttribute('data-rmode') === activeMode);
   });
   document.querySelectorAll('.room-var-pill').forEach((btn) => {
-    btn.classList.toggle('selected', btn.getAttribute('data-rvar') === room.variant);
+    btn.classList.toggle('selected', btn.getAttribute('data-rvar') === activeVariant);
   });
+
+  if (hostControls) {
+    hostControls.style.display = (!room || (isHost && room.status === 'waiting')) ? 'flex' : 'none';
+  }
+
+  if (findBtn && findLabel) {
+    if (isMatchmaking) {
+      findBtn.setAttribute('data-btn-style', 'crimson');
+      findLabel.textContent = 'Cancel Search';
+    } else if (matchmakingIsError && matchmakingStateText === 'Opponent not found') {
+      findBtn.setAttribute('data-btn-style', 'gold');
+      findLabel.textContent = 'Search Again';
+    } else {
+      findBtn.setAttribute('data-btn-style', 'gold');
+      findLabel.textContent = 'Find Live Match';
+    }
+  }
+
+  if (leaveBtn) {
+    leaveBtn.style.display = !isMatchmaking && room ? 'inline-flex' : 'none';
+  }
+
+  if (startBtn) {
+    const targetPlayers = room ? getTargetPlayerCount(room.mode) : 2;
+    const allHumansReady = Boolean(room && (room.playerUids?.length || 0) >= targetPlayers);
+    startBtn.style.display =
+      room && !room.isPublicMatch && isHost && room.status === 'waiting' && allHumansReady
+        ? 'inline-flex'
+        : 'none';
+  }
+
+  const ctaRow = document.getElementById('matchmaking-cta-row');
+  if (ctaRow && findBtn) {
+    const extraVisible =
+      (leaveBtn && leaveBtn.style.display !== 'none') ||
+      (startBtn && startBtn.style.display !== 'none');
+    ctaRow.style.gridTemplateColumns = extraVisible ? '1fr 1fr' : '1fr';
+  }
 
   if (roster) {
     const colors = ['#ef3340', '#10b981', '#f59e0b', '#3b82f6'];
     const labels = ['RED', 'GREEN', 'YELLOW', 'BLUE'];
-    roster.innerHTML = room.seats
+    const seatsToRender = room
+      ? room.seats
+      : buildHumanOnlySeats(currentUser?.uid || '', currentUser?.displayName || 'You', selectedMatchMode);
+
+    roster.innerHTML = seatsToRender
       .map((s, idx) => {
         const isYou = currentUser && s.uid === currentUser.uid;
         const badge = s.uid
           ? isYou
             ? 'YOU'
-            : 'LIVE'
+            : 'HUMAN'
           : s.active
-          ? 'BOT / OPEN'
+          ? 'WAITING...'
           : 'OFF';
         return `
           <div class="room-seat-pill ${s.uid ? 'occupied' : ''} ${!s.active ? 'inactive-slot' : ''}">
             <span style="display:flex;align-items:center;gap:6px;min-width:0;">
               <span style="width:9px;height:9px;border-radius:50%;background:${colors[idx]};flex-shrink:0;"></span>
-              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${s.uid ? s.name : labels[idx]}</span>
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${s.uid ? s.name : `${labels[idx]} (Open)`}</span>
             </span>
             <span style="font-size:10px;color:${s.uid ? '#34d399' : '#94a3b8'};">${badge}</span>
           </div>
@@ -704,20 +1051,45 @@ function renderLiveRoomModal() {
   }
 
   if (banner) {
-    const joinedCount = room.playerUids.length;
-    if (room.status === 'waiting') {
-      banner.textContent = isHost
-        ? `${joinedCount} player(s) in Room ${room.roomCode}. Share code or Start Match!`
-        : `Joined Room ${room.roomCode} (${joinedCount} players) — Waiting for Host to start...`;
-    } else if (room.status === 'playing') {
-      banner.textContent = `Match in progress in Room ${room.roomCode}!`;
+    if (room && room.status === 'waiting') {
+      const joinedCount = room.playerUids.length;
+      const target = getTargetPlayerCount(room.mode);
+      if (room.isPublicMatch) {
+        banner.textContent = `Real players matched: ${joinedCount}/${target} — Waiting for real opponent (no bots)...`;
+        banner.style.color = '#34d399';
+      } else {
+        banner.textContent =
+          joinedCount >= target
+            ? `All ${target} real players joined Room ${room.roomCode}! Ready to Start.`
+            : `Room ${room.roomCode}: ${joinedCount}/${target} real players joined — Waiting for human opponent...`;
+        banner.style.color = '#34d399';
+      }
+    } else if (room && room.status === 'playing') {
+      banner.textContent = `Opponent matched! Launching Live Battle...`;
+      banner.style.color = '#34d399';
+    } else {
+      banner.textContent = matchmakingStateText;
+      banner.style.color = matchmakingIsError ? '#fca5a5' : '#34d399';
     }
   }
+
   if (typeof refreshAllCanvasButtons === 'function') refreshAllCanvasButtons();
 }
 
 async function hostUpdateRoomConfig(newMode, newVariant) {
-  if (!db || !currentUser || !activeRoomDoc || activeRoomDoc.hostUid !== currentUser.uid) return;
+  if (newMode) selectedMatchMode = newMode;
+  if (newVariant) selectedMatchVariant = newVariant;
+
+  if (!activeRoomDoc) {
+    if (isMatchmaking) {
+      await startLiveMatchmaking();
+    } else {
+      renderLiveRoomModal();
+    }
+    return;
+  }
+
+  if (!db || !currentUser || activeRoomDoc.hostUid !== currentUser.uid) return;
   if (activeRoomDoc.status !== 'waiting') return;
 
   const mode = newMode || activeRoomDoc.mode;
@@ -725,6 +1097,7 @@ async function hostUpdateRoomConfig(newMode, newVariant) {
   const activeIndices = new Set(getSeatOrderForMode(mode));
   const seats = activeRoomDoc.seats.map((s, i) => ({
     ...s,
+    isAI: false,
     active: s.uid ? true : activeIndices.has(i)
   }));
 
@@ -744,6 +1117,14 @@ async function hostUpdateRoomConfig(newMode, newVariant) {
 async function hostStartLiveMatch() {
   if (!db || !currentUser || !activeRoomDoc || activeRoomDoc.hostUid !== currentUser.uid) return;
   if (activeRoomDoc.status !== 'waiting') return;
+
+  const target = getTargetPlayerCount(activeRoomDoc.mode);
+  if ((activeRoomDoc.playerUids?.length || 0) < target) {
+    matchmakingStateText = `Waiting for ${target - (activeRoomDoc.playerUids?.length || 0)} more real player(s) — bots are disabled in Live Rooms.`;
+    matchmakingIsError = true;
+    renderLiveRoomModal();
+    return;
+  }
 
   const activeIndices = activeRoomDoc.seats
     .map((s, idx) => (s.active ? idx : -1))
@@ -773,9 +1154,12 @@ function handleRoomSnapshot(room) {
   renderLiveRoomModal();
 
   if (room.status === 'playing' && !state.inMatch) {
+    stopMatchmakingTimers();
+    isMatchmaking = false;
     const mySeat = room.seats.findIndex((s) => s.uid === currentUser.uid);
     if (mySeat < 0) return;
 
+    const cleanSeats = room.seats.map((s) => ({ ...s, isAI: false }));
     document.getElementById('modal-room').classList.remove('open');
     lastProcessedSeq = room.lastEvent?.seq || 1;
     startMatch({
@@ -785,7 +1169,7 @@ function handleRoomSnapshot(room) {
       mode: room.mode,
       variant: room.variant,
       stake: room.stake || 0,
-      seats: room.seats
+      seats: cleanSeats
     });
     return;
   }
@@ -798,7 +1182,6 @@ function handleRoomSnapshot(room) {
   if (!ev || typeof ev.seq !== 'number' || ev.seq <= lastProcessedSeq) return;
   lastProcessedSeq = ev.seq;
 
-  // Ignore events triggered by our own local controller
   const actorSeat = typeof ev.actorSeat === 'number' ? ev.actorSeat : 0;
   const iAmController = isLocalControllerForSeat(actorSeat);
 
@@ -820,7 +1203,6 @@ function handleRoomSnapshot(room) {
     if (state.phase === 'SELECT') {
       executeTokenMove(actorSeat, ev.tokenIdx, true);
     } else {
-      // Wait briefly if dice roll animation on remote is still finishing
       setTimeout(() => {
         if (state.inMatch && state.phase === 'SELECT') {
           executeTokenMove(actorSeat, ev.tokenIdx, true);
@@ -874,7 +1256,6 @@ window.liveRoomPublishSticker = function (seat, stickerId) {
 window.liveRoomMarkFinished = async function (finalOrder) {
   if (!db || !currentUser || !activeRoomDoc || !state.liveRoomCode) return;
   if (activeRoomDoc.status === 'finished') return;
-  const path = `rooms/${state.liveRoomCode}`;
   try {
     await updateDoc(doc(db, 'rooms', state.liveRoomCode), {
       status: 'finished',
@@ -882,12 +1263,14 @@ window.liveRoomMarkFinished = async function (finalOrder) {
       winnerOrder: Array.isArray(finalOrder) ? finalOrder.slice(0, 4) : [],
       updatedAt: serverTimestamp()
     });
-  } catch (error) {
+  } catch (_error) {
     // Ignore if another player already marked finished
   }
 };
 
 window.liveRoomLeaveMatch = function () {
+  stopMatchmakingTimers();
+  isMatchmaking = false;
   leaveLiveRoom();
 };
 
@@ -921,15 +1304,37 @@ function bindAuthAndRoomEvents() {
   if (btnOpenRoom) {
     btnOpenRoom.addEventListener('click', () => {
       updateAccountUI();
-      renderLiveRoomModal();
       document.getElementById('modal-room').classList.add('open');
+      if (currentUser && !activeRoomDoc && !isMatchmaking) {
+        selectedMatchVariant = state?.variant || 'CLASSIC';
+        startLiveMatchmaking();
+      } else {
+        renderLiveRoomModal();
+      }
       if (typeof refreshAllCanvasButtons === 'function') refreshAllCanvasButtons();
+    });
+  }
+
+  const btnCloseRoom = document.querySelector('[data-close-modal="modal-room"]');
+  if (btnCloseRoom) {
+    btnCloseRoom.addEventListener('click', () => {
+      if (isMatchmaking || (activeRoomDoc && activeRoomDoc.status === 'waiting')) {
+        cancelMatchmaking();
+      }
+    });
+  }
+
+  const btnFindMatch = document.getElementById('btn-find-match');
+  if (btnFindMatch) {
+    btnFindMatch.addEventListener('click', () => {
+      if (isMatchmaking) cancelMatchmaking();
+      else startLiveMatchmaking();
     });
   }
 
   const btnRegenRoom = document.getElementById('btn-regen-room');
   if (btnRegenRoom) {
-    btnRegenRoom.addEventListener('click', () => createLiveRoom());
+    btnRegenRoom.addEventListener('click', () => createPrivateRoom());
   }
 
   const btnCopyRoom = document.getElementById('btn-copy-room');
@@ -940,7 +1345,7 @@ function bindAuthAndRoomEvents() {
         try {
           await navigator.clipboard.writeText(code);
           showRoyalToast(`Room Code ${code} Copied!`, SVG_ICONS.antenna);
-        } catch (e) {
+        } catch (_e) {
           showRoyalToast(`Room Code: ${code}`, SVG_ICONS.antenna);
         }
       }
@@ -974,7 +1379,9 @@ function bindAuthAndRoomEvents() {
 
   const btnLeaveLive = document.getElementById('btn-leave-live-room');
   if (btnLeaveLive) {
-    btnLeaveLive.addEventListener('click', leaveLiveRoom);
+    btnLeaveLive.addEventListener('click', () => {
+      cancelMatchmaking();
+    });
   }
 }
 
