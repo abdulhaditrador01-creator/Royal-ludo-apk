@@ -9,6 +9,8 @@ import {
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut
 } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
 import {
@@ -312,7 +314,15 @@ async function handleGoogleSignIn() {
     await signInWithPopup(auth, googleProvider);
   } catch (err) {
     const code = err?.code || '';
-    if (code === 'auth/popup-closed-by-user') {
+    const isNativeCap = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+    if (isNativeCap && (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment')) {
+      try {
+        await signInWithRedirect(auth, googleProvider);
+        return;
+      } catch (redirErr) {
+        setEntryStatus(`Sign-in failed: ${redirErr?.message || 'Please try again.'}`, true);
+      }
+    } else if (code === 'auth/popup-closed-by-user') {
       setEntryStatus('Sign-in popup closed. Tap Continue with Google to try again.', true);
     } else if (code === 'auth/popup-blocked') {
       setEntryStatus('Popup was blocked by browser. Please allow popups and try again.', true);
@@ -894,7 +904,7 @@ async function initFirebase() {
   bindAuthAndRoomEvents();
 
   try {
-    const res = await fetch('/firebase-applet-config.json');
+    const res = await fetch('./firebase-applet-config.json');
     const cfg = await res.json();
     app = initializeApp(cfg);
     auth = getAuth(app);
@@ -903,6 +913,7 @@ async function initFirebase() {
     googleProvider.setCustomParameters({ prompt: 'select_account' });
 
     testConnection();
+    getRedirectResult(auth).catch(() => {});
 
     onAuthStateChanged(auth, async (user) => {
       currentUser = user;

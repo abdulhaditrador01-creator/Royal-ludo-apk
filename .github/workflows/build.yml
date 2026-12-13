@@ -16,6 +16,7 @@ jobs:
       - name: Install, Generate Icons & Sync
         run: |
           npm install
+          cp -f firebase-applet-config.json www/firebase-applet-config.json || true
           npx cap add android
           npx capacitor-assets generate --android
           npx cap sync android
