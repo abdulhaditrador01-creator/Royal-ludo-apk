@@ -102,6 +102,9 @@ async function testConnection() {
   }
 }
 
+const PERMANENT_DEBUG_SHA1 = '78:81:E8:C8:8B:80:AD:9E:E5:AD:A5:F2:EE:83:57:45:C4:87:9C:8E';
+let nativeGoogleAuthInitialized = false;
+
 function showScreen(targetId) {
   ['entry-screen', 'lobby-screen', 'game-screen'].forEach((id) => {
     const el = document.getElementById(id);
@@ -109,12 +112,31 @@ function showScreen(targetId) {
   });
 }
 
-function setEntryStatus(msg, isError = false) {
+function setEntryStatus(msg, isError = false, showCopySha1 = false) {
   ['entry-auth-status', 'room-auth-status'].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
     el.textContent = msg;
     el.classList.toggle('is-error', isError);
+    if (showCopySha1) {
+      const wrap = document.createElement('div');
+      wrap.style.marginTop = '6px';
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.textContent = 'Copy SHA-1 Fingerprint';
+      copyBtn.style.cssText =
+        'padding:5px 11px;border-radius:8px;border:1px solid rgba(245,185,50,0.65);background:rgba(15,29,66,0.92);color:#fde68a;font-size:11px;font-weight:800;cursor:pointer;';
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(PERMANENT_DEBUG_SHA1);
+          copyBtn.textContent = 'SHA-1 Copied!';
+        } catch (_e) {
+          copyBtn.textContent = PERMANENT_DEBUG_SHA1;
+        }
+      });
+      wrap.appendChild(copyBtn);
+      el.appendChild(wrap);
+    }
   });
 }
 
@@ -355,9 +377,9 @@ window.refreshCloudLeaderboard = async function () {
 };
 
 // ==================== GOOGLE SIGN-IN & SIGN-OUT ====================
-async function signInNativeAndroid() {
+async function ensureNativeGoogleAuthInitialized() {
   const GoogleAuth = window.Capacitor?.Plugins?.GoogleAuth;
-  if (!GoogleAuth) return { handled: false };
+  if (!GoogleAuth || nativeGoogleAuthInitialized) return Boolean(GoogleAuth);
 
   const clientId = firebaseCfg?.oAuthClientId || '';
   if (typeof GoogleAuth.initialize === 'function' && clientId) {
@@ -366,7 +388,16 @@ async function signInNativeAndroid() {
       scopes: ['profile', 'email'],
       grantOfflineAccess: false
     });
+    nativeGoogleAuthInitialized = true;
   }
+  return Boolean(GoogleAuth);
+}
+
+async function signInNativeAndroid() {
+  const GoogleAuth = window.Capacitor?.Plugins?.GoogleAuth;
+  if (!GoogleAuth) return { handled: false };
+
+  await ensureNativeGoogleAuthInitialized();
 
   const gUser = await GoogleAuth.signIn();
   const idToken = gUser?.authentication?.idToken || gUser?.idToken;
@@ -407,10 +438,19 @@ async function handleGoogleSignIn() {
       const code = String(nativeErr?.code || '');
       if (code === '12501' || /\b12501\b/.test(msg) || msg.toLowerCase().includes('cancel')) {
         setEntryStatus('Google sign-in cancelled. Tap Continue with Google to try again.', true);
+      } else if (code === '12500' || /\b12500\b/.test(msg)) {
+        const projId = firebaseCfg?.projectId || 'academic-throne-xlhpf';
+        setEntryStatus(
+          `Google sign-in failed (12500). Set Support Email in Firebase Console (${projId}) → Project Settings and ensure Google Play Services is updated.`,
+          true
+        );
+      } else if (code === '7' || /\b7\b/.test(msg) || msg.toLowerCase().includes('network')) {
+        setEntryStatus('Network error during Google sign-in. Check your internet connection and retry.', true);
       } else if (code === '10' || /\b10\b/.test(msg) || msg.toLowerCase().includes('developer_error')) {
         const projId = firebaseCfg?.projectId || 'academic-throne-xlhpf';
         setEntryStatus(
-          `Add Android app "com.easehub.ludoroyal" with SHA-1 78:81:E8:C8:8B:80:AD:9E:E5:AD:A5:F2:EE:83:57:45:C4:87:9C:8E once in Firebase Console (${projId}) → Project Settings.`,
+          `Add Android app "com.easehub.ludoroyal" with SHA-1 ${PERMANENT_DEBUG_SHA1} once in Firebase Console (${projId}) → Project Settings.`,
+          true,
           true
         );
       } else {
@@ -422,6 +462,10 @@ async function handleGoogleSignIn() {
         b.disabled = false;
       });
     }
+  }
+
+  if (!authorizedDomainsList && firebaseCfg?.apiKey) {
+    await prefetchAuthorizedDomains(firebaseCfg.apiKey);
   }
 
   if (
@@ -483,6 +527,7 @@ async function handleSignOut() {
   await leaveLiveRoom();
   try {
     if (isNativeCapacitor() && window.Capacitor?.Plugins?.GoogleAuth?.signOut) {
+      await ensureNativeGoogleAuthInitialized();
       await window.Capacitor.Plugins.GoogleAuth.signOut();
     }
   } catch (_err) {
@@ -1400,7 +1445,12 @@ async function initFirebase() {
 
     prefetchAuthorizedDomains(cfg.apiKey);
     testConnection();
-    getRedirectResult(auth).catch(() => {});
+    if (isNativeCapacitor()) {
+      ensureNativeGoogleAuthInitialized().catch(() => {});
+    }
+    getRedirectResult(auth).catch((err) => {
+      if (err?.message) console.warn('Redirect sign-in note:', err.message);
+    });
 
     onAuthStateChanged(auth, async (user) => {
       currentUser = user;
