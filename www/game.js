@@ -1,0 +1,1158 @@
+/**
+ * =========================================================================
+ * CORE LUDO MATCH ENGINE, SMART AI, POWER-UP CARDS, REPLAY & MAIN LOOP
+ * =========================================================================
+ */
+function getToken(playerId, tokenIdx) {
+  return state.tokens.find(t => t.playerId === playerId && t.tokenIdx === tokenIdx);
+}
+
+function getGlobalTrackIndex(playerId, step) {
+  return (PLAYERS_META[playerId].startIdx + step) % 52;
+}
+
+function getStepGridPos(playerId, tokenIdx, step) {
+  if (step === -1) {
+    const [yx, yy] = YARD_SLOTS[playerId][tokenIdx];
+    return [yx, yy];
+  }
+  if (step >= 0 && step <= 50) {
+    const gIdx = getGlobalTrackIndex(playerId, step);
+    const [gx, gy] = OUTER_TRACK[gIdx];
+    return [gx + 0.5, gy + 0.5];
+  }
+  if (step >= 51 && step <= 55) {
+    const [hx, hy] = HOME_STRETCHES[playerId][step - 51];
+    return [hx + 0.5, hy + 0.5];
+  }
+  const offsets = [[6.65, 7.5], [7.5, 6.65], [8.35, 7.5], [7.5, 8.35]];
+  return offsets[playerId];
+}
+
+function getTokenGridPos(tok) {
+  return getStepGridPos(tok.playerId, tok.tokenIdx, tok.step);
+}
+
+function areTeammates(p1, p2) {
+  if (p1 === p2) return true;
+  return state.mode === '2V2' && ((p1 % 2) === (p2 % 2));
+}
+
+function isSeatControlledByAI(playerId) {
+  if (state.liveRoomActive) {
+    if (state.seats[playerId].isAI) return true;
+    return playerId === state.liveMySeat && state.afkAuto;
+  }
+  if (state.seats[playerId].isAI) return true;
+  if (playerId === findLocalHumanSeat() && state.afkAuto) return true;
+  return false;
+}
+
+function isLocalControllerForSeat(playerId) {
+  if (!state.liveRoomActive) return true;
+  if (state.seats[playerId] && state.seats[playerId].isAI) return !!state.liveIsHost;
+  return playerId === state.liveMySeat;
+}
+
+function canLocalControlSeat(playerId) {
+  if (!state.liveRoomActive) return !isSeatControlledByAI(playerId);
+  if (!state.seats[playerId] || !state.seats[playerId].active || state.seats[playerId].isAI) return false;
+  return playerId === state.liveMySeat && !state.afkAuto;
+}
+
+function findLocalHumanSeat() {
+  if (state.liveRoomActive && typeof state.liveMySeat === 'number') return state.liveMySeat;
+  const h = state.seats.findIndex(s => s.active && !s.isAI);
+  return h >= 0 ? h : 0;
+}
+
+function getNextActivePlayer(fromId) {
+  for (let offset = 1; offset <= 4; offset++) {
+    const cand = (fromId + offset) % 4;
+    if (!state.seats[cand].active) continue;
+    const allHome = state.tokens.filter(t => t.playerId === cand).every(t => t.step === 56);
+    if (!allHome) return cand;
+  }
+  return fromId;
+}
+
+function computeValidMoves(playerId, diceVal) {
+  const valid = [];
+  for (let i = 0; i < 4; i++) {
+    const tok = getToken(playerId, i);
+    if (tok.step === -1) {
+      if (diceVal >= 6) valid.push(i);
+    } else if (tok.step >= 0 && tok.step + diceVal <= 56) {
+      valid.push(i);
+    }
+  }
+  return valid;
+}
+
+function isTokenThreatened(tok) {
+  if (tok.step < 0 || tok.step > 50 || tok.shieldRounds > 0) return false;
+  const myGlobal = getGlobalTrackIndex(tok.playerId, tok.step);
+  if (SAFE_INDICES.has(myGlobal)) return false;
+
+  return state.tokens.some(other => {
+    if (areTeammates(tok.playerId, other.playerId)) return false;
+    if (other.step < 0 || other.step > 50) return false;
+    const otherGlobal = getGlobalTrackIndex(other.playerId, other.step);
+    const dist = (myGlobal - otherGlobal + 52) % 52;
+    return dist >= 1 && dist <= 6 && (other.step + dist <= 50);
+  });
+}
+
+function updatePowerCardUI() {
+  const bar = document.getElementById('powerup-bar');
+  if (state.variant !== 'POWER') {
+    bar.classList.remove('visible');
+    return;
+  }
+  bar.classList.add('visible');
+  const pid = state.currentTurn;
+  const cards = state.powerCards[pid];
+  const isHumanTurn = canLocalControlSeat(pid) && (state.phase === 'ROLL' || state.phase === 'SELECT');
+
+  const btnShield = document.getElementById('btn-card-shield');
+  const btnBoost = document.getElementById('btn-card-boost');
+  const btnSwap = document.getElementById('btn-card-swap');
+
+  btnShield.classList.toggle('card-used', !cards.shield || !isHumanTurn);
+  btnBoost.classList.toggle('card-used', !cards.boost || !isHumanTurn || state.boostActive);
+  btnSwap.classList.toggle('card-used', !cards.swap || !isHumanTurn);
+  refreshAllCanvasButtons();
+}
+
+function activateShieldCard(pid, isRemoteReplay = false) {
+  const cards = state.powerCards[pid];
+  if (!cards.shield) return false;
+  const activeTokens = state.tokens.filter(t => t.playerId === pid && t.step >= 0 && t.step <= 50 && t.shieldRounds === 0);
+  if (activeTokens.length === 0) {
+    if (!isSeatControlledByAI(pid)) showRoyalToast('Deploy a pawn onto the track first!', SVG_ICONS.shield);
+    return false;
+  }
+  activeTokens.sort((a, b) => b.step - a.step);
+  const target = activeTokens[0];
+  target.shieldRounds = 1;
+  cards.shield = false;
+  const [gx, gy] = getTokenGridPos(target);
+  sfx.powerCardChime();
+  spawnShockwave(gx, gy, '#34d399', 2.6);
+  spawnBoardParticles(gx, gy, '#10b981', 20);
+  spawnCallout(gx, gy - 0.5, 'AEGIS SHIELD!', '#a7f3d0');
+  updatePowerCardUI();
+  if (!isRemoteReplay && state.liveRoomActive && isLocalControllerForSeat(pid) && typeof window.liveRoomPublishCard === 'function') {
+    window.liveRoomPublishCard(pid, 'shield');
+  }
+  return true;
+}
+
+function activateBoostCard(pid, isRemoteReplay = false) {
+  const cards = state.powerCards[pid];
+  if (!cards.boost || state.boostActive) return false;
+  cards.boost = false;
+  state.boostActive = true;
+  sfx.powerCardChime();
+  spawnShockwave(7.5, 7.5, '#fff0a6', 3.4);
+  spawnCallout(7.5, 7.2, 'WIND BOOST +2!', '#fff0a6');
+
+  if (state.phase === 'SELECT') {
+    state.diceValue += 2;
+    state.validMoves = computeValidMoves(pid, state.diceValue);
+    if (state.validMoves.length === 0) {
+      turnBanner.textContent = `Boosted to ${state.diceValue} — No valid moves!`;
+      setTimeout(() => { if (state.inMatch) beginTurn(getNextActivePlayer(pid)); }, 750);
+    } else {
+      turnBanner.textContent = `Boosted Roll: ${state.diceValue}! Tap a glowing pawn`;
+    }
+  } else {
+    turnBanner.textContent = `${state.seats[pid].name} primed +2 Wind Boost! Roll Dice!`;
+  }
+  updatePowerCardUI();
+  if (!isRemoteReplay && state.liveRoomActive && isLocalControllerForSeat(pid) && typeof window.liveRoomPublishCard === 'function') {
+    window.liveRoomPublishCard(pid, 'boost');
+  }
+  return true;
+}
+
+function activateSwapCard(pid, isRemoteReplay = false) {
+  const cards = state.powerCards[pid];
+  if (!cards.swap) return false;
+
+  const myTrackTokens = state.tokens.filter(t => t.playerId === pid && t.step >= 0 && t.step <= 50);
+  const foeTrackTokens = state.tokens.filter(t =>
+    !areTeammates(pid, t.playerId) &&
+    t.step >= 0 && t.step <= 50 &&
+    t.shieldRounds === 0 &&
+    !SAFE_INDICES.has(getGlobalTrackIndex(t.playerId, t.step))
+  );
+
+  if (myTrackTokens.length === 0 || foeTrackTokens.length === 0) {
+    if (!isSeatControlledByAI(pid)) showRoyalToast('Need an active pawn & an unshielded opponent on track!', SVG_ICONS.swap);
+    return false;
+  }
+
+  myTrackTokens.sort((a, b) => a.step - b.step);
+  foeTrackTokens.sort((a, b) => b.step - a.step);
+
+  const myTok = myTrackTokens[0];
+  const foeTok = foeTrackTokens[0];
+
+  const myGlobal = getGlobalTrackIndex(myTok.playerId, myTok.step);
+  const foeGlobal = getGlobalTrackIndex(foeTok.playerId, foeTok.step);
+
+  const [x1, y1] = getTokenGridPos(myTok);
+  const [x2, y2] = getTokenGridPos(foeTok);
+
+  myTok.step = (foeGlobal - PLAYERS_META[myTok.playerId].startIdx + 52) % 52;
+  foeTok.step = (myGlobal - PLAYERS_META[foeTok.playerId].startIdx + 52) % 52;
+  cards.swap = false;
+
+  sfx.powerCardChime();
+  triggerScreenShake(7);
+  state.lightningArcs.push({ x1, y1, x2, y2, life: 1.0 });
+  spawnShockwave(x1, y1, '#c084fc', 2.4);
+  spawnShockwave(x2, y2, '#c084fc', 2.4);
+  spawnBoardParticles(x1, y1, '#a855f7', 16);
+  spawnBoardParticles(x2, y2, '#a855f7', 16);
+  spawnCallout(x2, y2 - 0.5, 'ARCANE SWAP!', '#e9d5ff');
+
+  if (state.phase === 'SELECT') {
+    state.validMoves = computeValidMoves(pid, state.diceValue);
+  }
+  updatePowerCardUI();
+  if (!isRemoteReplay && state.liveRoomActive && isLocalControllerForSeat(pid) && typeof window.liveRoomPublishCard === 'function') {
+    window.liveRoomPublishCard(pid, 'swap');
+  }
+  return true;
+}
+
+function startMatch(liveConfig = null) {
+  const prof = getActiveProfile();
+  const isLiveConfig = Boolean(liveConfig && typeof liveConfig === 'object' && Array.isArray(liveConfig.seats) && typeof liveConfig.roomCode === 'string');
+  if (!isLiveConfig) {
+    state.liveRoomActive = false;
+    state.liveRoomCode = null;
+    state.liveMySeat = 0;
+    state.liveIsHost = false;
+    for (let i = 0; i < 4; i++) {
+      const val = document.getElementById(`seat-name-${i}`).value.trim();
+      state.seats[i].name = val || PLAYERS_META[i].name;
+    }
+  } else {
+    state.liveRoomActive = true;
+    state.liveRoomCode = liveConfig.roomCode;
+    state.liveMySeat = liveConfig.mySeat;
+    state.liveIsHost = liveConfig.isHost;
+    state.mode = liveConfig.mode;
+    state.variant = liveConfig.variant;
+    state.stake = liveConfig.stake || 0;
+    for (let i = 0; i < 4; i++) {
+      state.seats[i] = { ...liveConfig.seats[i] };
+    }
+  }
+
+  const activeSeats = [0, 1, 2, 3].filter(i => state.seats[i].active);
+  if (state.stake > 0) {
+    if (prof.coins < state.stake) {
+      state.stake = 0;
+      updateLobbyUI();
+    } else {
+      prof.coins -= state.stake;
+      saveProfileStore();
+    }
+  }
+
+  state.potTotal = state.stake * activeSeats.length;
+  state.inMatch = true;
+  state.rankings = [];
+  state.consecutiveSixes = 0;
+  state.boostActive = false;
+  state.bestCaptureEvent = null;
+  state.afkAuto = false;
+  state.missedTurns = [0, 0, 0, 0];
+  state.camZoom = 1.0;
+  state.camTargetZoom = 1.0;
+  state.camHoldFrames = 0;
+
+  for (let i = 0; i < 4; i++) {
+    state.powerCards[i] = { shield: true, boost: true, swap: true };
+    state.stats[i] = { captures: 0, deaths: 0, sixes: 0 };
+  }
+
+  state.boardParticles = [];
+  state.shockwaves = [];
+  state.cometTrails = [];
+  state.capturedArcs = [];
+  state.lightningArcs = [];
+  state.fireworks = [];
+  state.floatingCallouts = [];
+  state.flyingCoins = [];
+  state.diceSparks = [];
+
+  state.tokens = [];
+  activeSeats.forEach(pid => {
+    for (let t = 0; t < 4; t++) {
+      const initialStep = (state.variant === 'RUSH' && t === 0) ? 0 : -1;
+      const [gx, gy] = getStepGridPos(pid, t, initialStep);
+      state.tokens.push({
+        playerId: pid,
+        tokenIdx: t,
+        step: initialStep,
+        shieldRounds: 0,
+        visualX: gx,
+        visualY: gy,
+        hopHeight: 0
+      });
+    }
+  });
+
+  lobbyScreen.classList.remove('active');
+  gameScreen.classList.add('active');
+  afkBanner.classList.remove('show');
+  document.getElementById('label-afk-btn').textContent = 'Auto: OFF';
+  document.getElementById('match-pot-text').textContent = state.potTotal > 0
+    ? `POT: ${state.potTotal.toLocaleString()}`
+    : 'WIN REWARD: +500';
+
+  for (let i = 0; i < 4; i++) {
+    const pod = document.getElementById(`pod-${i}`);
+    pod.classList.toggle('inactive-seat', !state.seats[i].active);
+    document.getElementById(`pod-name-${i}`).textContent = state.seats[i].name;
+    document.getElementById(`pod-last-${i}`).textContent = '-';
+    setDiceCubeOrientation(1, i);
+    updatePlayerHomeCount(i);
+  }
+
+  if (state.stake > 0) {
+    const yardOrigins = [[3, 3], [12, 3], [12, 12], [3, 12]];
+    activeSeats.forEach((pid, idx) => {
+      for (let c = 0; c < 4; c++) {
+        state.flyingCoins.push({
+          x: yardOrigins[pid][0],
+          y: yardOrigins[pid][1],
+          tx: 7.5,
+          ty: 7.5,
+          progress: -(idx * 0.12 + c * 0.08)
+        });
+      }
+      sfx.coinClink(idx);
+    });
+  }
+
+  resizeBoardCanvas();
+  refreshAllCanvasButtons();
+  beginTurn(activeSeats[0]);
+}
+
+function updatePlayerHomeCount(pid) {
+  const homeCount = state.tokens.filter(t => t.playerId === pid && t.step === 56).length;
+  document.getElementById(`pod-home-${pid}`).textContent = `Home: ${homeCount}/4`;
+}
+
+function clearTurnTimers() {
+  if (state.turnTimerId) { clearInterval(state.turnTimerId); state.turnTimerId = null; }
+  if (state.aiTimeoutId) { clearTimeout(state.aiTimeoutId); state.aiTimeoutId = null; }
+}
+
+function renderAvatarTimerRings() {
+  const micLvl = sfx.sampleMicLevel(state.animPulse);
+  const localSeat = findLocalHumanSeat();
+
+  for (let i = 0; i < 4; i++) {
+    const rc = document.getElementById(`ring-${i}`);
+    if (!rc) continue;
+    const rctx = rc.getContext('2d');
+    rctx.clearRect(0, 0, 84, 84);
+    if (!state.seats[i].active) continue;
+
+    const cx = 42, cy = 42, rad = 36;
+    rctx.beginPath();
+    rctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    rctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    rctx.lineWidth = 3;
+    rctx.stroke();
+
+    if (i === localSeat && sfx.micActive && micLvl > 0.05) {
+      rctx.save();
+      rctx.beginPath();
+      rctx.arc(cx, cy, rad + 2 + micLvl * 4, 0, Math.PI * 2);
+      rctx.strokeStyle = `rgba(16, 185, 129, ${0.45 + micLvl * 0.5})`;
+      rctx.lineWidth = 2.5 + micLvl * 2;
+      rctx.stroke();
+      rctx.restore();
+    }
+
+    if (state.currentTurn === i && state.inMatch && state.phase !== 'GAMEOVER') {
+      const frac = Math.max(0, state.turnTimeLeft / 100);
+      rctx.beginPath();
+      rctx.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+      rctx.strokeStyle = frac > 0.35 ? '#fff3b0' : '#ef3340';
+      rctx.lineWidth = 3.8;
+      rctx.lineCap = 'round';
+      rctx.stroke();
+    }
+  }
+}
+
+function beginTurn(pid) {
+  if (!state.inMatch) return;
+  clearTurnTimers();
+
+  state.tokens.forEach(t => {
+    if (t.playerId === pid && t.shieldRounds > 0) {
+      t.shieldRounds = Math.max(0, t.shieldRounds - 1);
+    }
+  });
+
+  state.currentTurn = pid;
+  state.phase = 'ROLL';
+  state.boostActive = false;
+  state.validMoves = [];
+  state.hoveredTokenIdx = null;
+  state.turnTimeLeft = 100;
+
+  for (let i = 0; i < 4; i++) {
+    document.getElementById(`pod-${i}`).classList.toggle('active-turn', i === pid);
+    document.getElementById(`pod-timer-${i}`).style.width = i === pid ? '100%' : '0%';
+  }
+
+  const isAI = isSeatControlledByAI(pid);
+  const canControl = canLocalControlSeat(pid);
+  const isController = isLocalControllerForSeat(pid);
+  dicePedestals.forEach((p, idx) => {
+    if (p) p.classList.toggle('can-roll', idx === pid && canControl);
+  });
+  turnBanner.textContent = canControl
+    ? `${state.seats[pid].name}'s Turn — Tap or Flick Dice`
+    : (isAI ? `${state.seats[pid].name} is thinking...` : `${state.seats[pid].name}'s Turn (Live)`);
+
+  updatePowerCardUI();
+
+  const stepMs = 120;
+  const decrement = isAI ? 2.5 : 0.85;
+  state.turnTimerId = setInterval(() => {
+    if (!state.inMatch || state.phase === 'GAMEOVER') { clearTurnTimers(); return; }
+    state.turnTimeLeft -= decrement;
+    document.getElementById(`pod-timer-${pid}`).style.width = `${Math.max(0, state.turnTimeLeft)}%`;
+
+    if (state.turnTimeLeft <= 0) {
+      clearTurnTimers();
+      if (!isController) return;
+      if (!isAI) {
+        state.missedTurns[pid]++;
+        if (state.missedTurns[pid] >= 2 && pid === findLocalHumanSeat()) {
+          state.afkAuto = true;
+          afkBanner.classList.add('show');
+          document.getElementById('label-afk-btn').textContent = 'Auto: ON';
+          refreshAllCanvasButtons();
+        }
+      }
+      if (state.phase === 'ROLL') triggerDiceRoll(false);
+      else if (state.phase === 'SELECT' && state.validMoves.length > 0) {
+        executeTokenMove(pid, chooseBestAIMove(pid, state.validMoves));
+      }
+    }
+  }, stepMs);
+
+  if (isAI && isController) {
+    state.aiTimeoutId = setTimeout(() => {
+      if (!state.inMatch || state.phase !== 'ROLL') return;
+      if (state.variant === 'POWER') {
+        const threatenedPawn = state.tokens.find(t => t.playerId === pid && isTokenThreatened(t));
+        if (threatenedPawn && state.powerCards[pid].shield) {
+          activateShieldCard(pid);
+        } else if (state.powerCards[pid].swap && Math.random() < 0.28) {
+          activateSwapCard(pid);
+        }
+      }
+      triggerDiceRoll(false);
+    }, 520);
+  }
+}
+
+function chooseBestAIMove(pid, validIndices) {
+  let bestIdx = validIndices[0];
+  let bestScore = -9999;
+
+  validIndices.forEach(tIdx => {
+    const tok = getToken(pid, tIdx);
+    let score = 0;
+
+    if (tok.step === -1) {
+      score += 55;
+    } else {
+      const nextStep = tok.step + state.diceValue;
+      if (nextStep === 56) score += 125;
+      if (nextStep >= 51 && tok.step < 51) score += 75;
+      if (isTokenThreatened(tok)) score += 62;
+
+      if (nextStep >= 0 && nextStep <= 50) {
+        const nextGlobal = getGlobalTrackIndex(pid, nextStep);
+        if (SAFE_INDICES.has(nextGlobal)) score += 45;
+
+        const hitsOpponent = state.tokens.some(other =>
+          !areTeammates(pid, other.playerId) &&
+          other.step >= 0 && other.step <= 50 &&
+          other.shieldRounds === 0 &&
+          getGlobalTrackIndex(other.playerId, other.step) === nextGlobal
+        );
+        if (hitsOpponent) score += 145;
+      }
+      score += nextStep * 0.5;
+    }
+
+    if (score > bestScore) { bestScore = score; bestIdx = tIdx; }
+  });
+
+  return bestIdx;
+}
+
+function executeTokenMove(playerId, tokenIdx, isRemoteReplay = false) {
+  if (state.phase !== 'SELECT') return;
+  if (!isRemoteReplay && state.liveRoomActive && isLocalControllerForSeat(playerId) && typeof window.liveRoomPublishMove === 'function') {
+    window.liveRoomPublishMove(playerId, tokenIdx);
+  }
+  state.phase = 'MOVING';
+  state.validMoves = [];
+  state.hoveredTokenIdx = null;
+  clearTurnTimers();
+  updatePowerCardUI();
+
+  const tok = getToken(playerId, tokenIdx);
+  const dice = state.diceValue;
+  const rawSix = (dice === 6 || (state.boostActive && dice === 8));
+  let bonusRoll = rawSix;
+
+  if (tok.step === -1) {
+    tok.step = 0;
+    tok.hopHeight = 1.0;
+    const [gx, gy] = getTokenGridPos(tok);
+    spawnBoardParticles(gx, gy, PLAYERS_META[playerId].primary, 16);
+    spawnShockwave(gx, gy, PLAYERS_META[playerId].light, 2.2);
+    spawnCallout(gx, gy - 0.5, 'DEPLOYED!', '#fff0a6');
+    sfx.safeChime();
+    finishMoveResolution(playerId, tok, bonusRoll);
+    return;
+  }
+
+  let remaining = dice;
+  let hopCount = 0;
+  const hopInterval = setInterval(() => {
+    if (!state.inMatch) { clearInterval(hopInterval); return; }
+    const [prevGx, prevGy] = getTokenGridPos(tok);
+    state.cometTrails.push({ x: prevGx, y: prevGy, color: PLAYERS_META[playerId].primary, life: 1.0 });
+    tok.step++;
+    tok.hopHeight = 1.0;
+    sfx.stepPop(hopCount++);
+    remaining--;
+
+    if (remaining <= 0) {
+      clearInterval(hopInterval);
+      finishMoveResolution(playerId, tok, bonusRoll);
+    }
+  }, 110);
+}
+
+function finishMoveResolution(playerId, movedToken, bonusRoll) {
+  const [gx, gy] = getTokenGridPos(movedToken);
+  const prof = getActiveProfile();
+  const humanSeat = findLocalHumanSeat();
+
+  if (movedToken.step === 56) {
+    sfx.goalHome();
+    bonusRoll = true;
+    updatePlayerHomeCount(playerId);
+    if (playerId === humanSeat) {
+      prof.quests.q_home = Math.min(4, (prof.quests.q_home || 0) + 1);
+      saveProfileStore();
+    }
+    triggerScreenShake(8);
+    triggerKillCam(7.5, 7.5, 1.28, 55);
+    spawnBoardParticles(7.5, 7.5, '#ffe787', 26);
+    spawnShockwave(7.5, 7.5, '#fff0a6', 4.4);
+    spawnFireworkBurst(7.5, 7.5);
+    spawnCallout(7.5, 6.7, 'HOME RUN!', '#fff0a6');
+  } else if (movedToken.step >= 0 && movedToken.step <= 50) {
+    const gIdx = getGlobalTrackIndex(playerId, movedToken.step);
+    if (SAFE_INDICES.has(gIdx)) {
+      sfx.safeChime();
+      spawnBoardParticles(gx, gy, '#a7f3d0', 14);
+      spawnShockwave(gx, gy, '#a7f3d0', 2.1);
+      if (STAR_ONLY_INDICES.has(gIdx)) spawnCallout(gx, gy - 0.45, 'SAFE SHIELD', '#a7f3d0');
+    } else {
+      const victims = state.tokens.filter(other =>
+        !areTeammates(playerId, other.playerId) &&
+        other.step >= 0 && other.step <= 50 &&
+        other.shieldRounds === 0 &&
+        getGlobalTrackIndex(other.playerId, other.step) === gIdx
+      );
+
+      if (victims.length > 0) {
+        sfx.captureBlast();
+        triggerScreenShake(10);
+        triggerKillCam(gx, gy, 1.35, 70);
+        spawnBoardParticles(gx, gy, PLAYERS_META[victims[0].playerId].primary, 28);
+        spawnShockwave(gx, gy, '#ef3340', 3.6);
+        spawnCallout(gx, gy - 0.55, 'KILL CAM! +1 ROLL', '#fca5a5');
+
+        const [yx0, yy0] = getStepGridPos(victims[0].playerId, victims[0].tokenIdx, -1);
+        state.bestCaptureEvent = {
+          attackerId: playerId,
+          victimId: victims[0].playerId,
+          hitGx: gx,
+          hitGy: gy,
+          yardGx: yx0,
+          yardGy: yy0
+        };
+
+        victims.forEach(v => {
+          const [vx, vy] = getTokenGridPos(v);
+          const [yx, yy] = getStepGridPos(v.playerId, v.tokenIdx, -1);
+          state.capturedArcs.push({
+            sx: vx, sy: vy, tx: yx, ty: yy, progress: 0,
+            color: PLAYERS_META[v.playerId].primary,
+            light: PLAYERS_META[v.playerId].light
+          });
+          v.step = -1;
+          state.stats[v.playerId].deaths++;
+        });
+
+        state.stats[playerId].captures += victims.length;
+        if (playerId === humanSeat) {
+          prof.quests.q_captures = Math.min(2, (prof.quests.q_captures || 0) + victims.length);
+          saveProfileStore();
+          unlockAchievement('ach_first_blood');
+          if (state.stats[playerId].captures >= 3) unlockAchievement('ach_hat_trick');
+        }
+        bonusRoll = true;
+        turnBanner.textContent = `${state.seats[playerId].name} captured a token! +1 Roll`;
+      }
+    }
+  }
+
+  if (checkVictoryCondition(playerId)) return;
+
+  setTimeout(() => {
+    if (!state.inMatch) return;
+    if (bonusRoll) beginTurn(playerId);
+    else {
+      state.consecutiveSixes = 0;
+      beginTurn(getNextActivePlayer(playerId));
+    }
+  }, 320);
+}
+
+function checkVictoryCondition(playerId) {
+  const playerFinished = state.tokens.filter(t => t.playerId === playerId).every(t => t.step === 56);
+  if (playerFinished && !state.rankings.includes(playerId)) {
+    state.rankings.push(playerId);
+  }
+
+  if (state.mode === '2V2') {
+    const teamAWin = [0, 2].every(pid => state.tokens.filter(t => t.playerId === pid).every(t => t.step === 56));
+    const teamBWin = [1, 3].every(pid => state.tokens.filter(t => t.playerId === pid).every(t => t.step === 56));
+    if (teamAWin || teamBWin) {
+      endMatch(teamAWin ? [0, 2, 1, 3] : [1, 3, 0, 2]);
+      return true;
+    }
+    return false;
+  }
+
+  const activeSeats = [0, 1, 2, 3].filter(i => state.seats[i].active);
+  if (state.rankings.length >= 1 && (activeSeats.length === 2 || state.rankings.length >= activeSeats.length - 1)) {
+    activeSeats.forEach(pid => { if (!state.rankings.includes(pid)) state.rankings.push(pid); });
+    endMatch(state.rankings);
+    return true;
+  }
+  return false;
+}
+
+function endMatch(finalOrder) {
+  state.phase = 'GAMEOVER';
+  clearTurnTimers();
+  sfx.victoryFanfare();
+  launchConfetti();
+  spawnFireworkBurst(7.5, 7.5);
+
+  const prof = getActiveProfile();
+  const winnerId = finalOrder[0];
+  const humanSeat = findLocalHumanSeat();
+  const humanWon = state.mode === '2V2' ? areTeammates(winnerId, humanSeat) : (winnerId === humanSeat);
+
+  let rewardCoins = 0;
+  let rewardXP = humanWon ? 150 : 50;
+  if (humanWon) {
+    // Guaranteed match win bonus + full stake pot if played with entry fee
+    const baseWinBonus = state.mode === 'CUP' ? 1200 : 500;
+    rewardCoins = state.potTotal > 0 ? (state.potTotal + baseWinBonus) : baseWinBonus;
+    prof.coins += rewardCoins;
+    prof.trophies += (state.mode === 'CUP' ? 25 : 10);
+    prof.quests.q_wins = Math.min(1, (prof.quests.q_wins || 0) + 1);
+    setTimeout(() => sfx.coinClink(0), 250);
+    setTimeout(() => sfx.coinClink(1), 360);
+    if (state.stats[humanSeat].deaths === 0) unlockAchievement('ach_untouchable');
+    if (state.mode === 'CUP' && state.tourneyRound === 2) unlockAchievement('ach_cup_king');
+  } else {
+    // Participation runner-up bonus
+    rewardCoins = 100;
+    prof.coins += rewardCoins;
+  }
+  prof.xp += rewardXP;
+  saveProfileStore();
+
+  document.getElementById('victory-headline').textContent = humanWon
+    ? 'ROYAL VICTORY!'
+    : `${state.seats[winnerId].name.toUpperCase()} WINS!`;
+
+  document.getElementById('victory-reward-banner').textContent = humanWon
+    ? `+${rewardCoins.toLocaleString()} Win Coins & +${rewardXP} XP Awarded!`
+    : `+${rewardCoins.toLocaleString()} Match Coins & +${rewardXP} XP Earned`;
+
+  const podiumList = document.getElementById('victory-podium-list');
+  podiumList.innerHTML = '';
+  finalOrder.forEach((pid, idx) => {
+    const row = document.createElement('div');
+    row.className = 'podium-row';
+    row.innerHTML = `
+      <div style="display:flex;align-items:center;gap:7px;">
+        <span style="color:var(--gold-mid);">#${idx + 1}</span>
+        <span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${PLAYERS_META[pid].primary};"></span>
+        <span>${state.seats[pid].name}</span>
+      </div>
+      <span style="font-size:10px;color:var(--text-muted);">Captures: ${state.stats[pid].captures} | Sixes: ${state.stats[pid].sixes}</span>
+    `;
+    podiumList.appendChild(row);
+  });
+
+  const replayWrap = document.getElementById('replay-wrapper');
+  const replayBtn = document.getElementById('btn-watch-replay');
+  replayWrap.style.display = 'none';
+  replayBtn.style.display = state.bestCaptureEvent ? 'inline-flex' : 'none';
+
+  const nextLbl = document.getElementById('label-victory-next');
+  if (state.mode === 'CUP' && humanWon && state.tourneyRound < 2) {
+    nextLbl.textContent = 'Enter Championship Final';
+  } else {
+    nextLbl.textContent = 'Play Again';
+  }
+
+  document.getElementById('modal-victory').classList.add('open');
+  refreshAllCanvasButtons();
+  if (state.liveRoomActive && typeof window.liveRoomMarkFinished === 'function') {
+    window.liveRoomMarkFinished(finalOrder);
+  }
+}
+
+// Best Capture Mini-Canvas Replay Animator
+let replayAnimId = null;
+
+function playBestCaptureReplay() {
+  if (!state.bestCaptureEvent) return;
+  const wrap = document.getElementById('replay-wrapper');
+  wrap.style.display = 'flex';
+  const rc = document.getElementById('replay-canvas');
+  const rctx = rc.getContext('2d');
+  const ev = state.bestCaptureEvent;
+  const attMeta = PLAYERS_META[ev.attackerId];
+  const vicMeta = PLAYERS_META[ev.victimId];
+
+  let tick = 0;
+  if (replayAnimId) cancelAnimationFrame(replayAnimId);
+
+  const renderReplayFrame = () => {
+    tick = (tick + 1) % 120;
+    const t = tick / 120;
+    rctx.clearRect(0, 0, 220, 220);
+
+    rctx.fillStyle = '#13234b';
+    rctx.fillRect(0, 0, 220, 220);
+    rctx.strokeStyle = 'rgba(245, 185, 50, 0.25)';
+    rctx.lineWidth = 1;
+    for (let g = 0; g <= 220; g += 44) {
+      rctx.beginPath(); rctx.moveTo(g, 0); rctx.lineTo(g, 220); rctx.stroke();
+      rctx.beginPath(); rctx.moveTo(0, g); rctx.lineTo(220, g); rctx.stroke();
+    }
+
+    rctx.fillStyle = 'rgba(239, 51, 64, 0.22)';
+    rctx.fillRect(88, 88, 44, 44);
+    rctx.strokeStyle = '#fff3b0';
+    rctx.strokeRect(88, 88, 44, 44);
+
+    const impactT = 0.42;
+    if (t < impactT) {
+      const hopFrac = t / impactT;
+      const ax = 36 + (110 - 36) * hopFrac;
+      const ay = 110 - Math.sin(hopFrac * Math.PI) * 32;
+
+      rctx.beginPath(); rctx.arc(110, 110, 14, 0, Math.PI * 2);
+      rctx.fillStyle = vicMeta.primary; rctx.fill();
+      rctx.strokeStyle = '#fff'; rctx.lineWidth = 2; rctx.stroke();
+
+      rctx.beginPath(); rctx.arc(ax, ay, 15, 0, Math.PI * 2);
+      rctx.fillStyle = attMeta.primary; rctx.fill();
+      rctx.strokeStyle = '#fff3b0'; rctx.lineWidth = 2.5; rctx.stroke();
+    } else {
+      const postT = (t - impactT) / (1 - impactT);
+      const swR = 12 + postT * 65;
+      rctx.save();
+      rctx.globalAlpha = Math.max(0, 1 - postT);
+      rctx.beginPath(); rctx.arc(110, 110, swR, 0, Math.PI * 2);
+      rctx.strokeStyle = '#ef3340'; rctx.lineWidth = 3; rctx.stroke();
+      rctx.restore();
+
+      rctx.beginPath(); rctx.arc(110, 110, 15, 0, Math.PI * 2);
+      rctx.fillStyle = attMeta.primary; rctx.fill();
+      rctx.strokeStyle = '#fff3b0'; rctx.lineWidth = 2.5; rctx.stroke();
+
+      const vx = 110 + postT * 85;
+      const vy = 110 - Math.sin(postT * Math.PI) * 58 + postT * 45;
+      rctx.save();
+      rctx.translate(vx, vy);
+      rctx.rotate(postT * Math.PI * 4);
+      rctx.beginPath(); rctx.arc(0, 0, 12, 0, Math.PI * 2);
+      rctx.fillStyle = vicMeta.primary; rctx.fill();
+      rctx.strokeStyle = '#fff'; rctx.lineWidth = 1.5; rctx.stroke();
+      rctx.restore();
+    }
+
+    if (document.getElementById('modal-victory').classList.contains('open')) {
+      replayAnimId = requestAnimationFrame(renderReplayFrame);
+    }
+  };
+
+  renderReplayFrame();
+}
+
+function showPlayerSpeech(pid, sticker) {
+  const bubble = document.getElementById(`bubble-${pid}`);
+  if (!bubble) return;
+  bubble.innerHTML = `${sticker.icon}<span>${sticker.label}</span>`;
+  bubble.classList.remove('show');
+  void bubble.offsetWidth;
+  bubble.classList.add('show');
+  clearTimeout(bubble._hideT);
+  bubble._hideT = setTimeout(() => bubble.classList.remove('show'), 2500);
+}
+
+// Victory Confetti System
+const confettiCanvas = document.getElementById('confetti-canvas');
+const cctx = confettiCanvas.getContext('2d');
+let confettiPieces = [];
+
+function launchConfetti() {
+  confettiCanvas.width = window.innerWidth;
+  confettiCanvas.height = window.innerHeight;
+  const colors = ['#f5b932', '#ef3340', '#10b981', '#3b82f6', '#fff3b0'];
+  confettiPieces = Array.from({ length: 110 }, () => ({
+    x: Math.random() * confettiCanvas.width,
+    y: -20 - Math.random() * 220,
+    vx: (Math.random() - 0.5) * 3.5,
+    vy: 2.6 + Math.random() * 3.6,
+    size: 5 + Math.random() * 6,
+    rot: Math.random() * Math.PI * 2,
+    vrot: (Math.random() - 0.5) * 0.16,
+    color: colors[Math.floor(Math.random() * colors.length)]
+  }));
+}
+
+function updateConfetti() {
+  if (confettiPieces.length === 0) return;
+  cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+  for (let i = confettiPieces.length - 1; i >= 0; i--) {
+    const p = confettiPieces[i];
+    p.x += p.vx; p.y += p.vy; p.rot += p.vrot;
+    if (p.y > confettiCanvas.height + 20) { confettiPieces.splice(i, 1); continue; }
+    cctx.save();
+    cctx.translate(p.x, p.y);
+    cctx.rotate(p.rot);
+    cctx.fillStyle = p.color;
+    cctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+    cctx.restore();
+  }
+}
+
+// UI Event Wiring
+function bindEvents() {
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.mode = btn.getAttribute('data-mode');
+      state.tourneyRound = state.mode === 'CUP' ? 1 : 0;
+      updateLobbyUI();
+    });
+  });
+
+  document.querySelectorAll('.variant-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.variant = btn.getAttribute('data-variant');
+      updateLobbyUI();
+    });
+  });
+
+  document.querySelectorAll('.stake-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const val = Number(btn.getAttribute('data-stake'));
+      if (getActiveProfile().coins >= val || val === 0) {
+        state.stake = val;
+        updateLobbyUI();
+      }
+    });
+  });
+
+  document.querySelectorAll('.seat-type-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.getAttribute('data-seat'));
+      state.seats[idx].isAI = !state.seats[idx].isAI;
+      updateLobbyUI();
+    });
+  });
+
+  const toggleMute = () => { sfx.muted = !sfx.muted; sfx.syncHallAmbience(); updateLobbyUI(); };
+  document.getElementById('btn-sound-lobby').addEventListener('click', toggleMute);
+  document.getElementById('btn-sound-game').addEventListener('click', toggleMute);
+
+  const toggleHall = () => { sfx.toggleHallAmbience(); updateLobbyUI(); };
+  document.getElementById('btn-hall-lobby').addEventListener('click', toggleHall);
+  document.getElementById('btn-hall-game').addEventListener('click', toggleHall);
+
+  document.getElementById('btn-rules-open').addEventListener('click', () => {
+    document.getElementById('modal-rules').classList.add('open');
+    refreshAllCanvasButtons();
+  });
+
+  document.getElementById('btn-open-profiles').addEventListener('click', () => {
+    renderProfilesModal();
+    document.getElementById('modal-profiles').classList.add('open');
+  });
+
+  document.getElementById('btn-create-profile').addEventListener('click', () => {
+    const inp = document.getElementById('new-profile-input');
+    const name = inp.value.trim();
+    if (!name) return;
+    const newId = `prof_${Date.now()}`;
+    profileStore.profiles.push(createDefaultProfileData(newId, name));
+    profileStore.activeId = newId;
+    inp.value = '';
+    saveProfileStore();
+    updateLobbyUI();
+    renderProfilesModal();
+  });
+
+  document.getElementById('btn-open-quests').addEventListener('click', () => {
+    renderProQuestsVault();
+    document.getElementById('modal-quests').classList.add('open');
+  });
+
+  document.querySelectorAll('.quest-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeQuestTab = btn.getAttribute('data-qtab');
+      renderProQuestsVault();
+    });
+  });
+
+  document.getElementById('btn-open-room').addEventListener('click', () => {
+    if (window.firebaseLiveRoomsEnabled) return;
+    document.getElementById('room-code-display').textContent = roomCode;
+    document.getElementById('modal-room').classList.add('open');
+    refreshAllCanvasButtons();
+  });
+
+  document.getElementById('btn-regen-room').addEventListener('click', () => {
+    if (window.firebaseLiveRoomsEnabled) return;
+    connectRoomChannel(String(Math.floor(100000 + Math.random() * 900000)));
+    document.getElementById('room-status-banner').textContent = `Generated New Royal Room ${roomCode}`;
+  });
+
+  document.getElementById('btn-join-room').addEventListener('click', () => {
+    if (window.firebaseLiveRoomsEnabled) return;
+    const code = document.getElementById('join-room-input').value.trim();
+    if (code.length === 6) {
+      connectRoomChannel(code);
+      document.getElementById('room-status-banner').textContent = `Joined Royal Channel ${code}!`;
+    }
+  });
+
+  document.getElementById('btn-open-armory').addEventListener('click', () => {
+    renderArmoryShop();
+    document.getElementById('modal-armory').classList.add('open');
+  });
+
+  document.querySelectorAll('.armory-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeArmoryTab = btn.getAttribute('data-tab');
+      renderArmoryShop();
+    });
+  });
+
+  document.getElementById('btn-open-wheel').addEventListener('click', () => {
+    drawFortuneWheel();
+    document.getElementById('modal-wheel').classList.add('open');
+    refreshAllCanvasButtons();
+  });
+
+  document.getElementById('btn-spin-now').addEventListener('click', spinFortuneWheel);
+
+  document.querySelectorAll('[data-close-modal]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById(btn.getAttribute('data-close-modal')).classList.remove('open');
+    });
+  });
+
+  document.getElementById('btn-start-match').addEventListener('click', () => startMatch(null));
+
+  document.getElementById('btn-leave-match').addEventListener('click', () => {
+    state.inMatch = false;
+    clearTurnTimers();
+    if (state.liveRoomActive && typeof window.liveRoomLeaveMatch === 'function') {
+      window.liveRoomLeaveMatch();
+    }
+    state.liveRoomActive = false;
+    gameScreen.classList.remove('active');
+    lobbyScreen.classList.add('active');
+    afkBanner.classList.remove('show');
+    chatDrawer.classList.remove('open');
+    updateLobbyUI();
+  });
+
+  document.getElementById('btn-quick-roll').addEventListener('click', () => {
+    if (state.phase === 'ROLL' && canLocalControlSeat(state.currentTurn)) {
+      state.missedTurns[state.currentTurn] = 0;
+      triggerDiceRoll(false);
+    }
+  });
+
+  document.getElementById('btn-card-shield').addEventListener('click', () => {
+    if (state.variant === 'POWER' && canLocalControlSeat(state.currentTurn)) {
+      activateShieldCard(state.currentTurn);
+    }
+  });
+
+  document.getElementById('btn-card-boost').addEventListener('click', () => {
+    if (state.variant === 'POWER' && canLocalControlSeat(state.currentTurn)) {
+      activateBoostCard(state.currentTurn);
+    }
+  });
+
+  document.getElementById('btn-card-swap').addEventListener('click', () => {
+    if (state.variant === 'POWER' && canLocalControlSeat(state.currentTurn)) {
+      activateSwapCard(state.currentTurn);
+    }
+  });
+
+  document.getElementById('btn-ptt-mic').addEventListener('click', async () => {
+    const active = await sfx.toggleMic();
+    const btn = document.getElementById('btn-ptt-mic');
+    btn.setAttribute('data-btn-style', active ? 'emerald' : 'slate');
+    document.getElementById('label-mic-btn').innerHTML = `${SVG_ICONS.mic}<span>${active ? 'Live' : 'Mic'}</span>`;
+    refreshAllCanvasButtons();
+  });
+
+  const toggleAFK = () => {
+    state.afkAuto = !state.afkAuto;
+    afkBanner.classList.toggle('show', state.afkAuto);
+    document.getElementById('label-afk-btn').textContent = state.afkAuto ? 'Auto: ON' : 'Auto: OFF';
+    refreshAllCanvasButtons();
+    if (state.afkAuto && state.inMatch && state.currentTurn === findLocalHumanSeat()) {
+      beginTurn(state.currentTurn);
+    }
+  };
+  document.getElementById('btn-afk-toggle').addEventListener('click', toggleAFK);
+  document.getElementById('btn-resume-manual').addEventListener('click', () => {
+    state.afkAuto = false;
+    state.missedTurns[findLocalHumanSeat()] = 0;
+    afkBanner.classList.remove('show');
+    document.getElementById('label-afk-btn').textContent = 'Auto: OFF';
+    refreshAllCanvasButtons();
+  });
+
+  document.getElementById('btn-toggle-chat').addEventListener('click', () => {
+    chatDrawer.classList.toggle('open');
+    refreshAllCanvasButtons();
+  });
+  document.getElementById('btn-close-chat').addEventListener('click', () => chatDrawer.classList.remove('open'));
+
+  document.getElementById('btn-watch-replay').addEventListener('click', playBestCaptureReplay);
+
+  document.getElementById('btn-victory-lobby').addEventListener('click', () => {
+    if (replayAnimId) cancelAnimationFrame(replayAnimId);
+    document.getElementById('modal-victory').classList.remove('open');
+    state.inMatch = false;
+    if (state.liveRoomActive && typeof window.liveRoomLeaveMatch === 'function') {
+      window.liveRoomLeaveMatch();
+    }
+    state.liveRoomActive = false;
+    gameScreen.classList.remove('active');
+    lobbyScreen.classList.add('active');
+    updateLobbyUI();
+  });
+
+  document.getElementById('btn-victory-next').addEventListener('click', () => {
+    if (replayAnimId) cancelAnimationFrame(replayAnimId);
+    document.getElementById('modal-victory').classList.remove('open');
+    if (state.liveRoomActive) {
+      state.inMatch = false;
+      if (typeof window.liveRoomLeaveMatch === 'function') window.liveRoomLeaveMatch();
+      state.liveRoomActive = false;
+      gameScreen.classList.remove('active');
+      lobbyScreen.classList.add('active');
+      updateLobbyUI();
+      return;
+    }
+    if (state.mode === 'CUP' && state.tourneyRound === 1) {
+      state.tourneyRound = 2;
+      state.mode = '2P';
+    }
+    startMatch();
+  });
+
+  window.addEventListener('resize', () => {
+    resizeBackdropCanvas();
+    if (gameScreen.classList.contains('active')) resizeBoardCanvas();
+    refreshAllCanvasButtons();
+  });
+}
+
+// Main 60 FPS Loop
+function mainLoop() {
+  state.animPulse += 1;
+  renderAmbientBackdrop();
+
+  if (state.screenShake > 0.15) {
+    const sx = (Math.random() - 0.5) * state.screenShake;
+    const sy = (Math.random() - 0.5) * state.screenShake;
+    boardContainer.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
+    state.screenShake *= 0.85;
+  } else if (state.screenShake > 0) {
+    state.screenShake = 0;
+    boardContainer.style.transform = '';
+  }
+
+  if (state.animPulse % 180 < 36) {
+    const sheenPhase = (state.animPulse % 180) / 36;
+    document.querySelectorAll('.canvas-btn[data-btn-sheen="true"]').forEach(btn => {
+      if (btn.offsetParent !== null) renderCanvasButton(btn, sheenPhase);
+    });
+  } else if (state.animPulse % 180 === 36) {
+    document.querySelectorAll('.canvas-btn[data-btn-sheen="true"]').forEach(btn => {
+      if (btn.offsetParent !== null) renderCanvasButton(btn, -1);
+    });
+  }
+
+  if (gameScreen.classList.contains('active')) {
+    renderBoard();
+    renderAvatarTimerRings();
+    renderDiceRunicAura();
+  }
+  updateConfetti();
+  requestAnimationFrame(mainLoop);
+}
+
+// Boot Initialization
+populateStaticVectors();
+resizeBackdropCanvas();
+updateLobbyUI();
+bindEvents();
+connectRoomChannel(roomCode);
+mainLoop();
+setTimeout(generateProceduralTexturesAsync, 50);

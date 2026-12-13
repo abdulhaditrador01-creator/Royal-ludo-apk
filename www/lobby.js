@@ -1,0 +1,1183 @@
+/**
+ * =========================================================================
+ * HOME LOBBY UI, PROFILES MODAL, ARMORY SHOP, QUESTS & DAILY SPIN WHEEL
+ * =========================================================================
+ */
+function populateStaticVectors() {
+  const crownL = document.getElementById('hero-crown-left');
+  if (crownL) crownL.innerHTML = SVG_ICONS.crown;
+  const crownR = document.getElementById('hero-crown-right');
+  if (crownR) crownR.innerHTML = SVG_ICONS.crown;
+
+  document.getElementById('icon-rules-lobby').innerHTML = SVG_ICONS.book;
+
+  // Custom 3D Illustrated Feature Card Icons (Lucky Spin, Armory, Royal Quests, Live Rooms)
+  document.getElementById('label-wheel-btn').innerHTML = `
+    <svg class="feature-art-svg" viewBox="0 0 64 58" fill="none">
+      <path d="M24 52L32 42L40 52H24Z" fill="#d97706" stroke="#fff3a8" stroke-width="1.5"/>
+      <circle cx="32" cy="27" r="21" fill="#f5b82e" stroke="#fff6b3" stroke-width="2.5"/>
+      <path d="M32 27L32 8A19 19 0 0 1 48 17Z" fill="#ef3340"/>
+      <path d="M32 27L48 17A19 19 0 0 1 48 37Z" fill="#3b82f6"/>
+      <path d="M32 27L48 37A19 19 0 0 1 32 46Z" fill="#10b981"/>
+      <path d="M32 27L32 46A19 19 0 0 1 16 37Z" fill="#a855f7"/>
+      <path d="M32 27L16 37A19 19 0 0 1 16 17Z" fill="#f59e0b"/>
+      <path d="M32 27L16 17A19 19 0 0 1 32 8Z" fill="#ec4899"/>
+      <circle cx="32" cy="27" r="6" fill="#fff3a8" stroke="#78350f" stroke-width="1.8"/>
+      <polygon points="32,2 28,10 36,10" fill="#fff6b3" stroke="#78350f" stroke-width="1.2"/>
+    </svg>
+    <span>LUCKY SPIN</span>
+  `;
+
+  document.getElementById('label-armory-btn').innerHTML = `
+    <svg class="feature-art-svg" viewBox="0 0 64 58" fill="none">
+      <!-- Chest Lid -->
+      <path d="M12 24C12 15 20 10 32 10C44 10 52 15 52 24L48 30H16L12 24Z" fill="#7e22ce" stroke="#f5b82e" stroke-width="2"/>
+      <!-- Glowing Treasure Inside -->
+      <ellipse cx="32" cy="29" rx="16" ry="5" fill="#fde047"/>
+      <rect x="20" y="21" width="10" height="10" rx="2.5" transform="rotate(-12 20 21)" fill="#ffffff" stroke="#b45309" stroke-width="1.4"/>
+      <circle cx="25" cy="25" r="1.4" fill="#ef3340"/>
+      <circle cx="23" cy="28" r="1.4" fill="#1d4ed8"/>
+      <circle cx="27" cy="28" r="1.4" fill="#10b981"/>
+      <!-- Red & Green Pawns Inside -->
+      <circle cx="36" cy="23" r="4" fill="#ef3340" stroke="#fff" stroke-width="1"/>
+      <circle cx="43" cy="25" r="3.5" fill="#10b981" stroke="#fff" stroke-width="1"/>
+      <!-- Chest Base -->
+      <rect x="13" y="29" width="38" height="21" rx="4" fill="#6b21a8" stroke="#f5b82e" stroke-width="2.2"/>
+      <path d="M23 29V50M41 29V50" stroke="#f5b82e" stroke-width="2.5"/>
+      <rect x="28" y="34" width="8" height="9" rx="2" fill="#ffd447" stroke="#5c2d00" stroke-width="1.3"/>
+      <circle cx="32" cy="38" r="1.5" fill="#3b1d00"/>
+    </svg>
+    <span>ARMORY</span>
+  `;
+
+  document.getElementById('label-quests-btn').innerHTML = `
+    <svg class="feature-art-svg" viewBox="0 0 64 58" fill="none">
+      <!-- Parchment Scroll -->
+      <path d="M18 12H46C49 12 51 14 51 17V44C51 47 48 49 45 49H17C14 49 12 47 12 44V17C12 14 15 12 18 12Z" fill="#f7e3b5" stroke="#92400e" stroke-width="2"/>
+      <rect x="10" y="9" width="44" height="6" rx="3" fill="#d99b1e" stroke="#5c2d00" stroke-width="1.4"/>
+      <rect x="10" y="45" width="36" height="6" rx="3" fill="#d99b1e" stroke="#5c2d00" stroke-width="1.4"/>
+      <path d="M20 22H42M20 29H38M20 36H32" stroke="#78350f" stroke-width="2.2" stroke-linecap="round"/>
+      <!-- Royal Red Wax Seal -->
+      <circle cx="43" cy="41" r="7.5" fill="#dc2626" stroke="#fde047" stroke-width="1.6"/>
+      <path d="M40 47L38 54L43 51L48 54L46 47" fill="#b91c1c"/>
+      <circle cx="43" cy="41" r="3" fill="#fbbf24"/>
+    </svg>
+    <span>ROYAL QUESTS</span>
+  `;
+
+  document.getElementById('label-room-btn').innerHTML = `
+    <svg class="feature-art-svg" viewBox="0 0 64 58" fill="none">
+      <!-- Golden Radio Waves -->
+      <path d="M21 15C16 20 16 28 21 33" stroke="#fde047" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M15 10C8 18 8 30 15 38" stroke="#f5b82e" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M43 15C48 20 48 28 43 33" stroke="#fde047" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M49 10C56 18 56 30 49 38" stroke="#f5b82e" stroke-width="2.2" stroke-linecap="round"/>
+      <!-- Center Beacon & Crown Pedestal -->
+      <path d="M32 25L25 46H39L32 25Z" fill="#cbd5e1" stroke="#475569" stroke-width="1.5"/>
+      <circle cx="32" cy="23" r="5" fill="#ff4d6d" stroke="#fff3a8" stroke-width="1.8"/>
+      <path d="M20 48L18 39L25 43L32 37L39 43L46 39L44 48H20Z" fill="#ffd447" stroke="#78350f" stroke-width="1.4"/>
+      <rect x="17" y="48" width="30" height="5" rx="2" fill="#d97706" stroke="#fff3a8" stroke-width="1"/>
+    </svg>
+    <span>LIVE ROOMS</span>
+  `;
+
+  document.getElementById('label-start-btn').innerHTML = `<span>START BATTLE</span>`;
+  document.getElementById('pot-coin-icon').innerHTML = SVG_ICONS.coin;
+  document.getElementById('label-chat-btn').innerHTML = `${SVG_ICONS.chat}<span>React</span>`;
+  document.getElementById('label-mic-btn').innerHTML = `${SVG_ICONS.mic}<span>Mic</span>`;
+  document.getElementById('label-card-shield').innerHTML = `${SVG_ICONS.shield}<span>SHIELD</span>`;
+  document.getElementById('label-card-boost').innerHTML = `${SVG_ICONS.bolt}<span>BOOST +2</span>`;
+  document.getElementById('label-card-swap').innerHTML = `${SVG_ICONS.swap}<span>SWAP</span>`;
+  document.getElementById('label-watch-replay').innerHTML = `${SVG_ICONS.star}<span>Watch Best Capture Replay</span>`;
+
+  for (let i = 0; i < 4; i++) {
+    document.getElementById(`seat-icon-${i}`).innerHTML = SVG_ICONS[`avatar${i}`];
+    const podAv = document.getElementById(`pod-avatar-${i}`);
+    const ringCanvas = document.getElementById(`ring-${i}`);
+    podAv.innerHTML = '';
+    if (ringCanvas) podAv.appendChild(ringCanvas);
+    const span = document.createElement('span');
+    span.style.position = 'relative';
+    span.style.zIndex = '2';
+    span.innerHTML = SVG_ICONS[`avatar${i}`];
+    podAv.appendChild(span);
+  }
+
+  // Wire Gear Settings Button -> Opens Profiles Modal
+  const gearBtn = document.getElementById('btn-open-profiles-gear');
+  const profModal = document.getElementById('modal-profiles');
+  if (gearBtn && profModal) {
+    gearBtn.addEventListener('click', () => {
+      if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+      renderProfilesModal();
+      profModal.classList.add('open');
+    });
+  }
+
+  // Wire Bottom Navigation Bar Tabs (SHOP, EVENTS, ARENA, LEADERBOARD, FRIENDS)
+  const navTabs = document.querySelectorAll('.nav-tab-btn');
+  const setActiveNav = (activeId) => {
+    navTabs.forEach(t => t.classList.toggle('active', t.id === activeId));
+  };
+
+  const navShop = document.getElementById('nav-btn-shop');
+  if (navShop) {
+    navShop.addEventListener('click', () => {
+      if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+      setActiveNav('nav-btn-shop');
+      renderArmoryShop();
+      document.getElementById('modal-armory').classList.add('open');
+    });
+  }
+
+  const navEvents = document.getElementById('nav-btn-events');
+  if (navEvents) {
+    navEvents.addEventListener('click', () => {
+      if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+      setActiveNav('nav-btn-events');
+      renderQuestsAndVault();
+      document.getElementById('modal-quests').classList.add('open');
+    });
+  }
+
+  const navArena = document.getElementById('nav-btn-arena');
+  if (navArena) {
+    navArena.addEventListener('click', () => {
+      if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+      setActiveNav('nav-btn-arena');
+      document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('open'));
+    });
+  }
+
+  const navLeaderboard = document.getElementById('nav-btn-leaderboard');
+  if (navLeaderboard) {
+    navLeaderboard.addEventListener('click', () => {
+      if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+      setActiveNav('nav-btn-leaderboard');
+      renderImperialLeaderboard();
+      if (typeof window.refreshCloudLeaderboard === 'function') window.refreshCloudLeaderboard();
+      document.getElementById('modal-leaderboard').classList.add('open');
+    });
+  }
+
+  const showComingSoonToast = (e) => {
+    if (e) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+    const toast = document.getElementById('royal-toast');
+    const toastText = document.getElementById('royal-toast-text');
+    if (toast && toastText) {
+      toastText.textContent = 'Friends List — Coming Soon!';
+      toast.classList.add('show');
+      clearTimeout(toast._soonTimer);
+      toast._soonTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+  };
+
+  const navFriends = document.getElementById('nav-btn-friends');
+  if (navFriends) {
+    navFriends.addEventListener('click', showComingSoonToast, true);
+  }
+
+  // Return bottom nav highlight back to ARENA when any modal closes
+  document.querySelectorAll('[data-close-modal]').forEach(btn => {
+    btn.addEventListener('click', () => setActiveNav('nav-btn-arena'));
+  });
+
+  // Wire Setup Drawer open/close
+  const setupModal = document.getElementById('setup-modal');
+  const btnOpenSetup = document.getElementById('btn-open-setup');
+  const btnCloseSetup = document.getElementById('btn-close-setup');
+  if (btnOpenSetup && setupModal) {
+    btnOpenSetup.addEventListener('click', () => {
+      if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+      setupModal.classList.add('open');
+    });
+  }
+  if (btnCloseSetup && setupModal) {
+    btnCloseSetup.addEventListener('click', () => {
+      if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+      setupModal.classList.remove('open');
+    });
+  }
+  if (setupModal) {
+    setupModal.addEventListener('click', (e) => {
+      if (e.target === setupModal) setupModal.classList.remove('open');
+    });
+  }
+  const btnStartMatch = document.getElementById('btn-start-match');
+  if (btnStartMatch && setupModal) {
+    btnStartMatch.addEventListener('click', () => {
+      setupModal.classList.remove('open');
+    });
+  }
+
+  const stickerGrid = document.getElementById('sticker-grid');
+  stickerGrid.innerHTML = '';
+  STICKER_PACK.forEach(st => {
+    const b = document.createElement('button');
+    b.className = 'canvas-btn btn-xs';
+    b.setAttribute('data-btn-style', 'navy');
+    b.innerHTML = `<span class="btn-content" style="font-size:10px;">${st.icon}<span>${st.label}</span></span>`;
+    b.addEventListener('click', () => {
+      const sender = (typeof state !== 'undefined' && state.seats[state.turn] && !state.seats[state.turn].isAI)
+        ? state.turn
+        : findLocalHumanSeat();
+      showPlayerSpeech(sender, st);
+      if (state.liveRoomActive && typeof window.liveRoomPublishSticker === 'function') {
+        window.liveRoomPublishSticker(sender, st.id);
+      } else if (roomChannel) {
+        roomChannel.postMessage({ type: 'STICKER', seat: sender, stickerId: st.id });
+      }
+      chatDrawer.classList.remove('open');
+      if (!state.liveRoomActive) {
+        const bots = [0, 1, 2, 3].filter(id => state.seats[id].active && state.seats[id].isAI);
+        if (bots.length > 0 && Math.random() < 0.72) {
+          const replyBot = bots[Math.floor(Math.random() * bots.length)];
+          const replySticker = STICKER_PACK[Math.floor(Math.random() * STICKER_PACK.length)];
+          setTimeout(() => showPlayerSpeech(replyBot, replySticker), 850);
+        }
+      }
+    });
+    stickerGrid.appendChild(b);
+  });
+}
+
+function renderImperialLeaderboard() {
+  const list = document.getElementById('leaderboard-list-container');
+  if (!list) return;
+  const prof = getActiveProfile();
+  let entries;
+  if (Array.isArray(window.cloudLeaderboardCache) && window.cloudLeaderboardCache.length > 0) {
+    const myUid = window.firebaseAuthUser?.uid || null;
+    entries = window.cloudLeaderboardCache.map(row => ({
+      name: row.uid === myUid ? `${row.name} (You)` : row.name,
+      trophies: row.trophies || 0,
+      coins: row.coins || 0,
+      isYou: row.uid === myUid
+    }));
+    if (myUid && !entries.some(e => e.isYou)) {
+      entries.push({ name: prof.name + ' (You)', trophies: prof.trophies, coins: prof.coins, isYou: true });
+    }
+    entries.sort((a, b) => b.trophies - a.trophies);
+  } else {
+    entries = [
+      { name: prof.name + ' (You)', trophies: prof.trophies, coins: prof.coins, isYou: true },
+      { name: 'Grand Vizier Zafar', trophies: Math.max(420, prof.trophies + 380), coins: 48500, isYou: false },
+      { name: 'Emir Tariq', trophies: Math.max(290, prof.trophies + 210), coins: 31200, isYou: false },
+      { name: 'Sultanah Noor', trophies: Math.max(160, prof.trophies + 95), coins: 19400, isYou: false },
+      { name: 'Pasha Rustam', trophies: Math.max(40, Math.floor(prof.trophies * 0.6)), coins: 8900, isYou: false }
+    ].sort((a, b) => b.trophies - a.trophies);
+  }
+
+  list.innerHTML = entries.map((r, idx) => `
+    <div class="podium-row" style="${r.isYou ? 'border-color:#fff3a8;background:rgba(245,184,46,0.16);' : ''}">
+      <span style="display:flex;align-items:center;gap:8px;">
+        <span style="color:#ffd447;font-weight:900;">#${idx + 1}</span>
+        <span>${r.name}</span>
+      </span>
+      <span style="display:flex;align-items:center;gap:6px;color:#fff3b0;">
+        ${SVG_ICONS.trophy}
+        <span>${r.trophies.toLocaleString()}</span>
+      </span>
+    </div>
+  `).join('');
+}
+
+function updateLobbyUI() {
+  const prof = getActiveProfile();
+  const lvl = Math.floor(prof.xp / 250) + 1;
+  const xpPct = Math.round(((prof.xp % 250) / 250) * 100);
+
+  document.getElementById('pill-profile-name').textContent = prof.name;
+  document.getElementById('seat-name-0').value = prof.name;
+  state.seats[0].name = prof.name;
+
+  document.getElementById('pill-coins').innerHTML = `${SVG_ICONS.coin}<span>${prof.coins.toLocaleString()}</span><span class="plus-chip">+</span>`;
+  document.getElementById('pill-trophies').innerHTML = `${SVG_ICONS.trophy}<span>${prof.trophies}</span>`;
+  document.getElementById('pill-level').textContent = `LVL ${lvl}`;
+  const xpFill = document.getElementById('xp-bar-fill');
+  if (xpFill) xpFill.style.width = `${Math.max(18, xpPct)}%`;
+
+  // Notification badges for daily spin & unclaimed quests
+  const spinDot = document.getElementById('spin-notif-dot');
+  if (spinDot) {
+    const today = new Date().toDateString();
+    spinDot.style.display = prof.lastWheelDate === today ? 'none' : 'inline-block';
+  }
+  const questDot = document.getElementById('quest-notif-dot');
+  if (questDot && typeof DAILY_QUEST_DEFS !== 'undefined') {
+    const hasClaimable = DAILY_QUEST_DEFS.some(q => (prof.quests[q.id] || 0) >= q.target && !prof.claimedQuests.includes(q.id));
+    questDot.style.display = hasClaimable ? 'flex' : 'none';
+  }
+
+  const soundIcon = sfx.muted ? SVG_ICONS.soundOff : SVG_ICONS.soundOn;
+  document.getElementById('icon-sound-lobby').innerHTML = soundIcon;
+  document.getElementById('icon-sound-game').innerHTML = soundIcon;
+
+  const hallIcon = sfx.hallEnabled && !sfx.muted ? SVG_ICONS.hallOn : SVG_ICONS.hallOff;
+  document.getElementById('icon-hall-lobby').innerHTML = hallIcon;
+  document.getElementById('icon-hall-game').innerHTML = hallIcon;
+
+  if (state.mode === '2P') {
+    state.seats[0].active = true; state.seats[1].active = false;
+    state.seats[2].active = true; state.seats[3].active = false;
+  } else {
+    for (let i = 0; i < 4; i++) state.seats[i].active = true;
+  }
+
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    const isMatch = btn.getAttribute('data-mode') === state.mode;
+    btn.classList.toggle('selected', isMatch);
+    btn.setAttribute('data-btn-style', isMatch ? 'gold' : 'slate');
+  });
+
+  document.querySelectorAll('.variant-btn').forEach(btn => {
+    const isMatch = btn.getAttribute('data-variant') === state.variant;
+    btn.classList.toggle('active', isMatch);
+    btn.setAttribute('data-btn-style', isMatch ? 'gold' : 'slate');
+  });
+  const vLabels = { CLASSIC: 'CLASSIC ARENA', RUSH: 'QUICK RUSH', POWER: 'POWER-UP CARDS' };
+  document.getElementById('variant-tag').textContent = vLabels[state.variant] || 'CLASSIC ARENA';
+
+  document.querySelectorAll('.stake-btn').forEach(btn => {
+    const isMatch = Number(btn.getAttribute('data-stake')) === state.stake;
+    btn.classList.toggle('selected', isMatch);
+    btn.setAttribute('data-btn-style', isMatch ? 'gold' : 'slate');
+  });
+
+  const activeCount = state.seats.filter(s => s.active).length;
+  const totalPot = state.stake * activeCount;
+  document.getElementById('pot-preview-label').textContent = totalPot > 0
+    ? `Winner Pot: ${totalPot.toLocaleString()} Coins`
+    : 'Friendly Practice Match';
+
+  document.getElementById('cup-round-badge').textContent = state.mode === 'CUP'
+    ? (state.tourneyRound === 2 ? 'FINAL ROUND' : 'SEMI-FINAL')
+    : (state.mode === '2V2' ? 'RED+YELLOW vs GREEN+BLUE' : '');
+
+  for (let i = 0; i < 4; i++) {
+    const card = document.getElementById(`seat-card-${i}`);
+    card.classList.toggle('inactive', !state.seats[i].active);
+    const typeBtn = card.querySelector('.seat-type-btn');
+    const typeLbl = document.getElementById(`seat-type-label-${i}`);
+    if (state.seats[i].isAI) {
+      typeBtn.classList.remove('human');
+      typeBtn.setAttribute('data-btn-style', 'slate');
+      typeLbl.textContent = 'BOT';
+    } else {
+      typeBtn.classList.add('human');
+      typeBtn.setAttribute('data-btn-style', 'navy');
+      typeLbl.textContent = 'HUMAN';
+    }
+  }
+
+  diceCubes.forEach(c => { if (c) c.className = `dice-cube skin-${prof.equipped.dice}`; });
+  refreshAllCanvasButtons();
+}
+
+function renderProfilesModal() {
+  const container = document.getElementById('profiles-list-container');
+  container.innerHTML = '';
+
+  profileStore.profiles.forEach(p => {
+    const isActive = p.id === profileStore.activeId;
+    const row = document.createElement('div');
+    row.className = `profile-row ${isActive ? 'active-prof' : ''}`;
+
+    const info = document.createElement('div');
+    info.innerHTML = `
+      <div style="font-size:13px;font-weight:900;color:${isActive ? '#fff3b0' : '#f8fafc'};">${p.name}</div>
+      <div style="font-size:10px;color:var(--text-muted);font-weight:700;">Coins: ${p.coins.toLocaleString()} | Trophies: ${p.trophies} | LVL ${Math.floor(p.xp / 250) + 1}</div>
+    `;
+
+    const btn = document.createElement('button');
+    btn.className = 'canvas-btn btn-xs';
+    btn.setAttribute('data-btn-style', isActive ? 'emerald' : 'navy');
+    btn.innerHTML = `<span class="btn-content">${isActive ? 'ACTIVE' : 'SWITCH'}</span>`;
+    btn.addEventListener('click', () => {
+      profileStore.activeId = p.id;
+      saveProfileStore();
+      updateLobbyUI();
+      renderProfilesModal();
+    });
+
+    row.appendChild(info);
+    row.appendChild(btn);
+    container.appendChild(row);
+  });
+
+  refreshAllCanvasButtons();
+}
+
+let activeQuestTab = 'quests';
+
+function renderQuestsAndVault() {
+  document.querySelectorAll('.quest-tab').forEach(btn => {
+    btn.setAttribute('data-btn-style', btn.getAttribute('data-qtab') === activeQuestTab ? 'gold' : 'slate');
+  });
+
+  const container = document.getElementById('quests-vault-container');
+  container.innerHTML = '';
+  const prof = getActiveProfile();
+
+  if (activeQuestTab === 'quests') {
+    DAILY_QUEST_DEFS.forEach(q => {
+      const prog = Math.min(q.target, prof.quests[q.id] || 0);
+      const claimed = prof.claimedQuests.includes(q.id);
+      const pct = Math.round((prog / q.target) * 100);
+
+      const card = document.createElement('div');
+      card.className = 'quest-card';
+
+      const top = document.createElement('div');
+      top.style.display = 'flex';
+      top.style.justifyContent = 'space-between';
+      top.style.alignItems = 'center';
+      top.innerHTML = `
+        <span style="font-size:11px;font-weight:800;">${q.title}</span>
+        <span style="font-size:11px;font-weight:900;color:#f5b932;">+${q.reward.toLocaleString()}</span>
+      `;
+
+      const track = document.createElement('div');
+      track.className = 'progress-track';
+      track.innerHTML = `<div class="progress-fill" style="width:${pct}%;"></div>`;
+
+      const bottom = document.createElement('div');
+      bottom.style.display = 'flex';
+      bottom.style.justifyContent = 'space-between';
+      bottom.style.alignItems = 'center';
+      bottom.innerHTML = `<span style="font-size:10px;color:var(--text-muted);font-weight:700;">Progress: ${prog}/${q.target}</span>`;
+
+      const claimBtn = document.createElement('button');
+      claimBtn.className = 'canvas-btn btn-xs';
+      if (claimed) {
+        claimBtn.setAttribute('data-btn-style', 'slate');
+        claimBtn.innerHTML = '<span class="btn-content">CLAIMED</span>';
+      } else if (prog >= q.target) {
+        claimBtn.setAttribute('data-btn-style', 'emerald');
+        claimBtn.innerHTML = '<span class="btn-content">CLAIM REWARD</span>';
+        claimBtn.addEventListener('click', () => {
+          prof.claimedQuests.push(q.id);
+          prof.coins += q.reward;
+          prof.xp += 60;
+          sfx.coinClink(2);
+          saveProfileStore();
+          updateLobbyUI();
+          renderQuestsAndVault();
+        });
+      } else {
+        claimBtn.setAttribute('data-btn-style', 'navy');
+        claimBtn.innerHTML = '<span class="btn-content">IN PROGRESS</span>';
+      }
+
+      bottom.appendChild(claimBtn);
+      card.appendChild(top);
+      card.appendChild(track);
+      card.appendChild(bottom);
+      container.appendChild(card);
+    });
+  } else {
+    ACHIEVEMENT_DEFS.forEach(a => {
+      const unlocked = prof.achievements.includes(a.id);
+      const card = document.createElement('div');
+      card.className = 'quest-card';
+      card.style.borderColor = unlocked ? '#f5b932' : 'rgba(255,255,255,0.12)';
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:900;color:${unlocked ? '#fff3b0' : '#94a3b8'};">
+            ${SVG_ICONS.trophy}<span>${a.title}</span>
+          </span>
+          <span style="font-size:10px;font-weight:900;color:${unlocked ? '#10b981' : '#f5b932'};">
+            ${unlocked ? 'UNLOCKED' : `+${a.reward.toLocaleString()} Coins`}
+          </span>
+        </div>
+        <div style="font-size:10px;color:var(--text-muted);">${a.desc}</div>
+      `;
+      container.appendChild(card);
+    });
+  }
+
+  refreshAllCanvasButtons();
+}
+
+let activeArmoryTab = 'dice';
+
+function drawMiniatureBoardPreview(pctx, item, w, h) {
+  const padX = 12, padY = 4;
+  const size = Math.min(w - padX * 2, h - padY * 2);
+  const bx = (w - size) / 2;
+  const by = (h - size) / 2;
+  const cell = size / 15;
+
+  const palettes = {
+    marble:          { bg: '#fcfaf2', grid: '#cbd5e1', frame: '#f5b932', q: ['#ef3340', '#10b981', '#f59e0b', '#3b82f6'], home: ['#ef3340', '#10b981', '#f59e0b', '#3b82f6'], star: '#fde68a' },
+    winter_crystal:  { bg: '#262352', grid: '#5a8bb8', frame: '#93e1ff', q: ['#cf3648', '#2fa374', '#e3a62b', '#3888d1'], home: ['#e04f5f', '#3ec48d', '#f5be42', '#4da3f0'], star: '#bde8ff' },
+    atlantis_ocean:  { bg: '#0b2d4a', grid: '#286485', frame: '#ffd369', q: ['#cf634e', '#48a888', '#e8c882', '#1a588f'], home: ['#e87861', '#5cc9a4', '#f7da97', '#2b7bc2'], star: '#4dc4ff' },
+    cybernetic_mech: { bg: '#131820', grid: '#2f3d4d', frame: '#47bdff', q: ['#a32629', '#324f40', '#9c6e1e', '#324966'], home: ['#ef4444', '#10b981', '#f59e0b', '#38bdf8'], star: '#47bdff' },
+    celestial_cosmos:{ bg: '#151936', grid: '#463f6e', frame: '#eab854', q: ['#8c2438', '#1d6654', '#694c1d', '#1e427a'], home: ['#d93856', '#2aa889', '#d49a35', '#3474d9'], star: '#fde047' },
+    desert_oasis:    { bg: '#f6e7c4', grid: '#b89258', frame: '#d97706', q: ['#d47b50', '#6d9c58', '#ecc46d', '#3c7bb5'], home: ['#e0875c', '#7eb366', '#f5cf76', '#4a8ecc'], star: '#fde68a' },
+    cyber:           { bg: '#334155', grid: '#0f172a', frame: '#94a3b8', q: ['#dc2626', '#059669', '#d97706', '#2563eb'], home: ['#ef4444', '#10b981', '#f59e0b', '#3b82f6'], star: '#38bdf8' },
+    forest:          { bg: '#5a6347', grid: '#29301e', frame: '#a3b87c', q: ['#b84339', '#3d7a47', '#c99336', '#3b6c8c'], home: ['#d95348', '#4fa35d', '#e8ad46', '#4a89b3'], star: '#fef08a' },
+    glacier:         { bg: '#e0f2fe', grid: '#7dd3fc', frame: '#0284c7', q: ['#f43f5e', '#14b8a6', '#f59e0b', '#0284c7'], home: ['#fb7185', '#2dd4bf', '#fbbf24', '#38bdf8'], star: '#bae6fd' },
+    oasis:           { bg: '#f3e1b8', grid: '#926c34', frame: '#eab308', q: ['#c2593f', '#2f855a', '#d69e2e', '#2b6cb0'], home: ['#dd6b4f', '#38a169', '#ecc94b', '#3182ce'], star: '#fef08a' },
+    emerald:         { bg: '#064e3b', grid: '#022c22', frame: '#f5b932', q: ['#be123c', '#059669', '#d97706', '#1d4ed8'], home: ['#e11d48', '#10b981', '#f59e0b', '#3b82f6'], star: '#fde047' },
+    desert:          { bg: '#fef3c7', grid: '#d97706', frame: '#b45309', q: ['#dc2626', '#15803d', '#ca8a04', '#1d4ed8'], home: ['#ef4444', '#22c55e', '#eab308', '#3b82f6'], star: '#fde68a' }
+  };
+
+  const pal = palettes[item.id] || {
+    bg: item.c1 || '#fcfaf2',
+    grid: item.line || '#cbd5e1',
+    frame: '#f5b932',
+    q: ['#ef3340', '#10b981', '#f59e0b', '#3b82f6'],
+    home: ['#ef3340', '#10b981', '#f59e0b', '#3b82f6'],
+    star: item.starTile || '#fef3c7'
+  };
+
+  pctx.save();
+  pctx.fillStyle = 'rgba(0,0,0,0.45)';
+  pctx.fillRect(bx + 2, by + 3, size, size);
+
+  pctx.fillStyle = pal.bg;
+  pctx.fillRect(bx, by, size, size);
+
+  if (item.id === 'celestial_cosmos') {
+    pctx.fillStyle = 'rgba(255,255,255,0.75)';
+    [[7.2, 1.5], [7.8, 3.5], [1.5, 7.2], [13.4, 7.6], [7.3, 12.4], [11.5, 7.2]].forEach(([sx, sy]) => {
+      pctx.beginPath(); pctx.arc(bx + sx * cell, by + sy * cell, 0.8, 0, Math.PI * 2); pctx.fill();
+    });
+  } else if (item.id === 'atlantis_ocean') {
+    const og = pctx.createLinearGradient(bx, by, bx + size, by + size);
+    og.addColorStop(0, 'rgba(56,189,248,0.18)');
+    og.addColorStop(1, 'rgba(6,182,212,0.05)');
+    pctx.fillStyle = og;
+    pctx.fillRect(bx, by, size, size);
+  } else if (item.id === 'winter_crystal') {
+    const wg = pctx.createLinearGradient(bx, by, bx + size, by + size);
+    wg.addColorStop(0, 'rgba(186,230,253,0.22)');
+    wg.addColorStop(1, 'rgba(125,211,252,0.04)');
+    pctx.fillStyle = wg;
+    pctx.fillRect(bx, by, size, size);
+  }
+
+  pctx.fillStyle = pal.home[0];
+  pctx.fillRect(bx + 1 * cell, by + 7 * cell, 5 * cell, cell);
+  pctx.fillRect(bx + 1 * cell, by + 6 * cell, cell, cell);
+
+  pctx.fillStyle = pal.home[1];
+  pctx.fillRect(bx + 7 * cell, by + 1 * cell, cell, 5 * cell);
+  pctx.fillRect(bx + 8 * cell, by + 1 * cell, cell, cell);
+
+  pctx.fillStyle = pal.home[2];
+  pctx.fillRect(bx + 9 * cell, by + 7 * cell, 5 * cell, cell);
+  pctx.fillRect(bx + 13 * cell, by + 8 * cell, cell, cell);
+
+  pctx.fillStyle = pal.home[3];
+  pctx.fillRect(bx + 7 * cell, by + 9 * cell, cell, 5 * cell);
+  pctx.fillRect(bx + 6 * cell, by + 13 * cell, cell, cell);
+
+  pctx.fillStyle = pal.star;
+  [[6, 2], [12, 6], [8, 12], [2, 8]].forEach(([gx, gy]) => {
+    pctx.fillRect(bx + gx * cell, by + gy * cell, cell, cell);
+  });
+
+  pctx.strokeStyle = pal.grid;
+  pctx.lineWidth = 0.65;
+  for (let i = 0; i <= 15; i++) {
+    pctx.beginPath();
+    pctx.moveTo(bx + i * cell, by);
+    pctx.lineTo(bx + i * cell, by + size);
+    pctx.stroke();
+
+    pctx.beginPath();
+    pctx.moveTo(bx, by + i * cell);
+    pctx.lineTo(bx + size, by + i * cell);
+    pctx.stroke();
+  }
+
+  const yards = [
+    { gx: 0, gy: 0, col: pal.q[0] },
+    { gx: 9, gy: 0, col: pal.q[1] },
+    { gx: 9, gy: 9, col: pal.q[2] },
+    { gx: 0, gy: 9, col: pal.q[3] }
+  ];
+
+  yards.forEach(y => {
+    const yx = bx + y.gx * cell;
+    const yy = by + y.gy * cell;
+    const yw = 6 * cell;
+
+    pctx.fillStyle = y.col;
+    pctx.fillRect(yx, yy, yw, yw);
+
+    pctx.strokeStyle = pal.frame;
+    pctx.lineWidth = 1;
+    pctx.strokeRect(yx + 0.5, yy + 0.5, yw - 1, yw - 1);
+
+    const inset = cell * 1.15;
+    pctx.fillStyle = (item.id === 'cybernetic_mech' || item.id === 'celestial_cosmos')
+      ? 'rgba(15, 23, 42, 0.78)'
+      : 'rgba(255, 255, 255, 0.9)';
+    pctx.beginPath();
+    pctx.roundRect(yx + inset, yy + inset, yw - inset * 2, yw - inset * 2, 3);
+    pctx.fill();
+
+    const offsets = [[2.1, 2.1], [3.9, 2.1], [2.1, 3.9], [3.9, 3.9]];
+    offsets.forEach(([ox, oy]) => {
+      pctx.beginPath();
+      pctx.arc(yx + ox * cell, yy + oy * cell, cell * 0.52, 0, Math.PI * 2);
+      pctx.fillStyle = y.col;
+      pctx.fill();
+      pctx.strokeStyle = '#ffffff';
+      pctx.lineWidth = 0.7;
+      pctx.stroke();
+    });
+  });
+
+  const cx = bx + 7.5 * cell;
+  const cy = by + 7.5 * cell;
+  const x0 = bx + 6 * cell, y0 = by + 6 * cell;
+  const x1 = bx + 9 * cell, y1 = by + 9 * cell;
+
+  const tris = [
+    { pts: [[x0, y0], [x0, y1], [cx, cy]], col: pal.home[0] },
+    { pts: [[x0, y0], [x1, y0], [cx, cy]], col: pal.home[1] },
+    { pts: [[x1, y0], [x1, y1], [cx, cy]], col: pal.home[2] },
+    { pts: [[x0, y1], [x1, y1], [cx, cy]], col: pal.home[3] }
+  ];
+
+  tris.forEach(t => {
+    pctx.beginPath();
+    pctx.moveTo(t.pts[0][0], t.pts[0][1]);
+    pctx.lineTo(t.pts[1][0], t.pts[1][1]);
+    pctx.lineTo(t.pts[2][0], t.pts[2][1]);
+    pctx.closePath();
+    pctx.fillStyle = t.col;
+    pctx.fill();
+  });
+
+  pctx.beginPath();
+  pctx.arc(cx, cy, cell * 0.42, 0, Math.PI * 2);
+  pctx.fillStyle = pal.frame;
+  pctx.fill();
+
+  pctx.strokeStyle = pal.frame;
+  pctx.lineWidth = 2.2;
+  pctx.strokeRect(bx, by, size, size);
+
+  pctx.restore();
+}
+
+function renderArmoryShop() {
+  document.querySelectorAll('.armory-tab').forEach(btn => {
+    btn.setAttribute('data-btn-style', btn.getAttribute('data-tab') === activeArmoryTab ? 'gold' : 'slate');
+  });
+
+  const grid = document.getElementById('armory-items-grid');
+  grid.innerHTML = '';
+  const prof = getActiveProfile();
+  const items = ARMORY_CATALOG[activeArmoryTab];
+
+  items.forEach(item => {
+    const isUnlocked = prof.unlocked[activeArmoryTab].includes(item.id);
+    const isEquipped = prof.equipped[activeArmoryTab] === item.id;
+
+    const card = document.createElement('div');
+    card.className = `armory-item ${isEquipped ? 'equipped' : ''}`;
+
+    const preview = document.createElement('canvas');
+    preview.width = 144;
+    preview.height = 108;
+    preview.style.width = '72px';
+    preview.style.height = '54px';
+    const pctx = preview.getContext('2d');
+    pctx.scale(2, 2);
+
+    if (activeArmoryTab === 'dice') {
+      pctx.save();
+      pctx.beginPath();
+      pctx.roundRect(16, 7, 40, 40, 8);
+      pctx.clip();
+
+      if (item.id === 'royal_teal') {
+        pctx.fillStyle = '#0d1522';
+        pctx.fillRect(16, 7, 40, 40);
+        pctx.fillStyle = '#cbd5e1';
+        pctx.beginPath(); pctx.arc(36, 27, 14.5, 0, Math.PI * 2); pctx.fill();
+        pctx.fillStyle = '#0f172a';
+        pctx.beginPath(); pctx.arc(36, 27, 12.2, 0, Math.PI * 2); pctx.fill();
+        const tGrad = pctx.createRadialGradient(34, 24, 2, 36, 27, 11);
+        tGrad.addColorStop(0, '#2dd4bf');
+        tGrad.addColorStop(0.55, '#0f766e');
+        tGrad.addColorStop(1, '#042f2e');
+        pctx.fillStyle = tGrad;
+        pctx.beginPath(); pctx.arc(36, 27, 11, 0, Math.PI * 2); pctx.fill();
+      } else if (item.id === 'desert_cactus') {
+        const sky = pctx.createLinearGradient(0, 7, 0, 47);
+        sky.addColorStop(0, '#fde68a');
+        sky.addColorStop(0.45, '#f59e0b');
+        sky.addColorStop(0.75, '#dc2626');
+        sky.addColorStop(1, '#450a0a');
+        pctx.fillStyle = sky;
+        pctx.fillRect(16, 7, 40, 40);
+
+        pctx.fillStyle = 'rgba(254, 249, 195, 0.85)';
+        pctx.beginPath(); pctx.arc(41, 21, 7, 0, Math.PI * 2); pctx.fill();
+
+        pctx.fillStyle = '#3b0707';
+        pctx.fillRect(16, 37, 40, 10);
+
+        pctx.strokeStyle = '#450a0a';
+        pctx.lineCap = 'round';
+        pctx.lineWidth = 2.4;
+        pctx.beginPath(); pctx.moveTo(24, 39); pctx.lineTo(24, 27); pctx.stroke();
+        pctx.beginPath(); pctx.moveTo(24, 33); pctx.lineTo(21, 33); pctx.lineTo(21, 30); pctx.stroke();
+        pctx.beginPath(); pctx.moveTo(24, 31); pctx.lineTo(27, 31); pctx.lineTo(27, 28); pctx.stroke();
+
+        pctx.lineWidth = 2;
+        pctx.beginPath(); pctx.moveTo(48, 39); pctx.lineTo(48, 29); pctx.stroke();
+        pctx.beginPath(); pctx.moveTo(48, 34); pctx.lineTo(45.5, 34); pctx.lineTo(45.5, 31.5); pctx.stroke();
+      } else if (item.id === 'citrus_orange') {
+        pctx.fillStyle = '#facc15';
+        pctx.fillRect(16, 7, 40, 40);
+
+        [[-Math.PI/4, -18], [Math.PI/4, -18], [3*Math.PI/4, -18], [-3*Math.PI/4, -18]].forEach(([ang, dist]) => {
+          pctx.save();
+          pctx.translate(36, 27);
+          pctx.rotate(ang);
+          pctx.fillStyle = '#4d7c0f';
+          pctx.beginPath(); pctx.ellipse(0, dist, 3.2, 6, 0.3, 0, Math.PI * 2); pctx.fill();
+          pctx.restore();
+        });
+
+        pctx.fillStyle = '#ea580c';
+        pctx.beginPath(); pctx.arc(36, 27, 16.5, 0, Math.PI * 2); pctx.fill();
+        pctx.fillStyle = '#fffbeb';
+        pctx.beginPath(); pctx.arc(36, 27, 14.5, 0, Math.PI * 2); pctx.fill();
+
+        for (let w = 0; w < 8; w++) {
+          const a1 = (w * 2 * Math.PI) / 8 + 0.08;
+          const a2 = ((w + 1) * 2 * Math.PI) / 8 - 0.08;
+          pctx.fillStyle = (w % 2 === 0) ? '#f97316' : '#fb923c';
+          pctx.beginPath();
+          pctx.moveTo(36, 27);
+          pctx.arc(36, 27, 13, a1, a2);
+          pctx.closePath();
+          pctx.fill();
+        }
+        pctx.fillStyle = '#fffbeb';
+        pctx.beginPath(); pctx.arc(36, 27, 2.5, 0, Math.PI * 2); pctx.fill();
+      } else if (item.id === 'cobalt_mandala') {
+        const bgG = pctx.createRadialGradient(36, 27, 2, 36, 27, 26);
+        bgG.addColorStop(0, '#1e40af');
+        bgG.addColorStop(1, '#0f172a');
+        pctx.fillStyle = bgG;
+        pctx.fillRect(16, 7, 40, 40);
+
+        pctx.save();
+        pctx.translate(36, 27);
+        for (let i = 0; i < 12; i++) {
+          pctx.rotate(Math.PI / 6);
+          pctx.fillStyle = (i % 2 === 0) ? '#f97316' : '#38bdf8';
+          pctx.beginPath();
+          pctx.moveTo(0, -15);
+          pctx.lineTo(2.2, -11);
+          pctx.lineTo(-2.2, -11);
+          pctx.closePath();
+          pctx.fill();
+        }
+        for (let r = 0; r < 2; r++) {
+          pctx.save();
+          pctx.rotate((r * Math.PI) / 4);
+          pctx.fillStyle = '#1d4ed8';
+          pctx.strokeStyle = '#f8fafc';
+          pctx.lineWidth = 1.2;
+          pctx.fillRect(-9.5, -9.5, 19, 19);
+          pctx.strokeRect(-9.5, -9.5, 19, 19);
+          pctx.restore();
+        }
+        pctx.fillStyle = '#1e3a8a';
+        pctx.beginPath(); pctx.arc(0, 0, 8.2, 0, Math.PI * 2); pctx.fill();
+        pctx.strokeStyle = '#fde047';
+        pctx.lineWidth = 1;
+        pctx.stroke();
+        pctx.restore();
+      } else if (item.id === 'ruby_sunburst') {
+        const bgG = pctx.createRadialGradient(36, 27, 2, 36, 27, 26);
+        bgG.addColorStop(0, '#b91c1c');
+        bgG.addColorStop(1, '#450a0a');
+        pctx.fillStyle = bgG;
+        pctx.fillRect(16, 7, 40, 40);
+
+        pctx.save();
+        pctx.translate(36, 27);
+        pctx.fillStyle = '#fecdd3';
+        pctx.beginPath(); pctx.arc(0, 0, 14, 0, Math.PI * 2); pctx.fill();
+        pctx.fillStyle = '#9f1239';
+        pctx.beginPath(); pctx.arc(0, 0, 12.2, 0, Math.PI * 2); pctx.fill();
+
+        const sunG = pctx.createRadialGradient(0, 0, 1, 0, 0, 11.5);
+        sunG.addColorStop(0, '#fef08a');
+        sunG.addColorStop(0.55, '#f59e0b');
+        sunG.addColorStop(1, '#dc2626');
+        pctx.fillStyle = sunG;
+        pctx.beginPath(); pctx.arc(0, 0, 11.2, 0, Math.PI * 2); pctx.fill();
+
+        pctx.fillStyle = 'rgba(255, 251, 235, 0.55)';
+        for (let i = 0; i < 12; i++) {
+          pctx.rotate(Math.PI / 6);
+          pctx.beginPath();
+          pctx.moveTo(0, -10.8);
+          pctx.lineTo(1.6, -4);
+          pctx.lineTo(-1.6, -4);
+          pctx.closePath();
+          pctx.fill();
+        }
+        pctx.restore();
+      } else if (item.id === 'antique_crimson') {
+        pctx.fillStyle = '#ead8a8';
+        pctx.fillRect(16, 7, 40, 40);
+
+        pctx.strokeStyle = '#78350f';
+        pctx.lineWidth = 1.8;
+        pctx.strokeRect(18.5, 9.5, 35, 35);
+
+        const bezG = pctx.createLinearGradient(20, 11, 52, 43);
+        bezG.addColorStop(0, '#fef08a');
+        bezG.addColorStop(0.5, '#d97706');
+        bezG.addColorStop(1, '#78350f');
+        pctx.fillStyle = bezG;
+        pctx.beginPath(); pctx.arc(36, 27, 13.2, 0, Math.PI * 2); pctx.fill();
+
+        pctx.fillStyle = '#450a0a';
+        pctx.beginPath(); pctx.arc(36, 27, 11.4, 0, Math.PI * 2); pctx.fill();
+
+        const crimG = pctx.createRadialGradient(34, 25, 1.5, 36, 27, 10.6);
+        crimG.addColorStop(0, '#dc2626');
+        crimG.addColorStop(0.6, '#991b1b');
+        crimG.addColorStop(1, '#450a0a');
+        pctx.fillStyle = crimG;
+        pctx.beginPath(); pctx.arc(36, 27, 10.5, 0, Math.PI * 2); pctx.fill();
+      } else if (item.id === 'imperial_gold_red') {
+        const bgG = pctx.createRadialGradient(36, 27, 3, 36, 27, 26);
+        bgG.addColorStop(0, '#dc2626');
+        bgG.addColorStop(1, '#7f1d1d');
+        pctx.fillStyle = bgG;
+        pctx.fillRect(16, 7, 40, 40);
+
+        pctx.strokeStyle = '#fde047';
+        pctx.lineWidth = 1.4;
+        pctx.strokeRect(19, 10, 34, 34);
+
+        pctx.strokeStyle = '#fde047';
+        pctx.lineWidth = 2;
+        pctx.beginPath(); pctx.arc(36, 27, 12.6, 0, Math.PI * 2); pctx.stroke();
+
+        const inG = pctx.createRadialGradient(36, 27, 1, 36, 27, 11);
+        inG.addColorStop(0, '#ef4444');
+        inG.addColorStop(1, '#991b1b');
+        pctx.fillStyle = inG;
+        pctx.beginPath(); pctx.arc(36, 27, 10.8, 0, Math.PI * 2); pctx.fill();
+      } else if (item.id === 'moroccan_blue') {
+        pctx.fillStyle = '#e7cf9b';
+        pctx.fillRect(16, 7, 40, 40);
+
+        pctx.strokeStyle = '#1e3a8a';
+        pctx.lineWidth = 1.6;
+        pctx.strokeRect(18.5, 9.5, 35, 35);
+
+        pctx.save();
+        pctx.translate(36, 27);
+        for (let r = 0; r < 2; r++) {
+          pctx.save();
+          pctx.rotate((r * Math.PI) / 4);
+          pctx.fillStyle = '#1e3a8a';
+          pctx.strokeStyle = '#f59e0b';
+          pctx.lineWidth = 1.2;
+          pctx.fillRect(-9, -9, 18, 18);
+          pctx.strokeRect(-9, -9, 18, 18);
+          pctx.restore();
+        }
+        const blG = pctx.createRadialGradient(0, 0, 1, 0, 0, 8.5);
+        blG.addColorStop(0, '#2563eb');
+        blG.addColorStop(1, '#172554');
+        pctx.fillStyle = blG;
+        pctx.beginPath(); pctx.arc(0, 0, 8.2, 0, Math.PI * 2); pctx.fill();
+        pctx.restore();
+      } else if (item.id === 'violet_lotus') {
+        const bgG = pctx.createRadialGradient(36, 27, 2, 36, 27, 26);
+        bgG.addColorStop(0, '#6d28d9');
+        bgG.addColorStop(1, '#2e1065');
+        pctx.fillStyle = bgG;
+        pctx.fillRect(16, 7, 40, 40);
+
+        pctx.save();
+        pctx.translate(36, 27);
+        for (let i = 0; i < 8; i++) {
+          pctx.rotate(Math.PI / 4);
+          const pGrad = pctx.createLinearGradient(0, -5, 0, -17);
+          pGrad.addColorStop(0, '#facc15');
+          pGrad.addColorStop(0.5, '#f97316');
+          pGrad.addColorStop(1, '#db2777');
+          pctx.fillStyle = pGrad;
+          pctx.beginPath();
+          pctx.moveTo(0, -5);
+          pctx.quadraticCurveTo(4.8, -11, 0, -17.5);
+          pctx.quadraticCurveTo(-4.8, -11, 0, -5);
+          pctx.fill();
+        }
+        for (let i = 0; i < 8; i++) {
+          pctx.rotate(Math.PI / 4);
+          pctx.fillStyle = '#22d3ee';
+          pctx.beginPath();
+          pctx.moveTo(0, -13);
+          pctx.lineTo(1.8, -10);
+          pctx.lineTo(0, -8);
+          pctx.lineTo(-1.8, -10);
+          pctx.closePath();
+          pctx.fill();
+        }
+        pctx.fillStyle = '#ffffff';
+        pctx.beginPath(); pctx.arc(0, 0, 7.6, 0, Math.PI * 2); pctx.fill();
+        pctx.restore();
+      } else {
+        pctx.fillStyle = item.bg;
+        pctx.fillRect(16, 7, 40, 40);
+      }
+      pctx.restore();
+
+      const borderMap = {
+        royal_teal: '#d8d3c8',
+        desert_cactus: '#fef3c7',
+        citrus_orange: '#eab308',
+        cobalt_mandala: '#93c5fd',
+        ruby_sunburst: '#fecdd3',
+        antique_crimson: '#78350f',
+        imperial_gold_red: '#fde047',
+        moroccan_blue: '#1e3a8a',
+        violet_lotus: '#f0abfc'
+      };
+      pctx.beginPath(); pctx.roundRect(16, 7, 40, 40, 8);
+      pctx.strokeStyle = borderMap[item.id] || item.aura || '#f5b932';
+      pctx.lineWidth = 2.2; pctx.stroke();
+
+      const customPipStrokes = {
+        royal_teal: '#271400',
+        desert_cactus: '#581c0c',
+        citrus_orange: '#9a3412',
+        cobalt_mandala: '#172554',
+        ruby_sunburst: '#7f1d1d',
+        antique_crimson: '#3b0707',
+        imperial_gold_red: '#450a0a',
+        moroccan_blue: '#172554',
+        violet_lotus: '#581c87'
+      };
+      pctx.fillStyle = item.pip;
+      [[26,17],[46,17],[36,27],[26,37],[46,37]].forEach(([px, py]) => {
+        pctx.beginPath(); pctx.arc(px, py, 2.9, 0, Math.PI * 2); pctx.fill();
+        if (customPipStrokes[item.id]) {
+          pctx.strokeStyle = customPipStrokes[item.id];
+          pctx.lineWidth = 0.9;
+          pctx.stroke();
+        }
+      });
+    } else if (activeArmoryTab === 'pawn') {
+      if (item.id === 'classic_pawn' || item.id === 'astral_pawn' || item.id === 'cyber_pawn' || item.id === 'ocean_pawn') {
+        const isAstral = item.id === 'astral_pawn';
+        const isCyber = item.id === 'cyber_pawn';
+        const isOcean = item.id === 'ocean_pawn';
+        const mainCol = isOcean ? '#2d8ce0' : (isCyber ? '#ff4757' : (isAstral ? '#2d8ce0' : '#ff4733'));
+        const strokeCol = isOcean ? '#102840' : (isCyber ? '#111822' : (isAstral ? '#181d38' : '#2b1605'));
+        const rimCol = isOcean ? '#c7f2ff' : (isCyber ? '#ffd269' : (isAstral ? '#c7f2ff' : '#ffd269'));
+
+        pctx.beginPath();
+        pctx.ellipse(36, 44, 13, 6, 0, 0, Math.PI * 2);
+        pctx.fillStyle = mainCol; pctx.fill();
+        pctx.strokeStyle = strokeCol; pctx.lineWidth = 1.5; pctx.stroke();
+
+        pctx.beginPath();
+        pctx.moveTo(25, 43);
+        pctx.quadraticCurveTo(28, 25, 36, 22);
+        pctx.quadraticCurveTo(44, 25, 47, 43);
+        pctx.closePath();
+        pctx.fillStyle = mainCol; pctx.fill(); pctx.stroke();
+
+        pctx.beginPath();
+        pctx.ellipse(36, 25, 7, 3, 0, 0, Math.PI * 2);
+        pctx.fillStyle = rimCol; pctx.fill(); pctx.stroke();
+
+        pctx.beginPath();
+        pctx.arc(36, 16, 8.5, 0, Math.PI * 2);
+        pctx.fillStyle = mainCol; pctx.fill(); pctx.stroke();
+
+        pctx.beginPath();
+        pctx.arc(33, 13, 2.4, 0, Math.PI * 2);
+        pctx.fillStyle = 'rgba(255,255,255,0.85)'; pctx.fill();
+      } else {
+        const grad = pctx.createRadialGradient(31, 21, 2, 36, 27, 18);
+        grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.5, '#ef3340'); grad.addColorStop(1, '#7f1d1d');
+        pctx.beginPath(); pctx.arc(36, 27, 17, 0, Math.PI * 2); pctx.fillStyle = grad; pctx.fill();
+        pctx.strokeStyle = '#fff3b0'; pctx.lineWidth = 2; pctx.stroke();
+        if (item.id === 'knight') drawStarOnCtx(pctx, 36, 27, 9, 4, '#fff7b8');
+      }
+    } else {
+      drawMiniatureBoardPreview(pctx, item, 72, 54);
+    }
+
+    const title = document.createElement('div');
+    title.style.fontSize = '11px';
+    title.style.fontWeight = '800';
+    title.textContent = item.name;
+
+    const actionBtn = document.createElement('button');
+    actionBtn.className = 'canvas-btn btn-xs';
+    actionBtn.style.width = '100%';
+
+    if (isEquipped) {
+      actionBtn.setAttribute('data-btn-style', 'emerald');
+      actionBtn.innerHTML = '<span class="btn-content">EQUIPPED</span>';
+    } else if (isUnlocked) {
+      actionBtn.setAttribute('data-btn-style', 'navy');
+      actionBtn.innerHTML = '<span class="btn-content">EQUIP</span>';
+      actionBtn.addEventListener('click', () => {
+        prof.equipped[activeArmoryTab] = item.id;
+        saveProfileStore();
+        updateLobbyUI();
+        renderArmoryShop();
+      });
+    } else {
+      actionBtn.setAttribute('data-btn-style', 'gold');
+      actionBtn.innerHTML = `<span class="btn-content">${item.price.toLocaleString()}</span>`;
+      actionBtn.addEventListener('click', () => {
+        if (prof.coins >= item.price) {
+          prof.coins -= item.price;
+          prof.unlocked[activeArmoryTab].push(item.id);
+          prof.equipped[activeArmoryTab] = item.id;
+          sfx.coinClink(1);
+          saveProfileStore();
+          const totalUnlocked = prof.unlocked.dice.length + prof.unlocked.pawn.length + prof.unlocked.board.length;
+          if (totalUnlocked >= 6) unlockAchievement('ach_architect');
+          updateLobbyUI();
+          renderArmoryShop();
+        } else {
+          title.textContent = 'Need More Coins!';
+          setTimeout(() => { title.textContent = item.name; }, 1100);
+        }
+      });
+    }
+
+    card.appendChild(preview);
+    card.appendChild(title);
+    card.appendChild(actionBtn);
+    grid.appendChild(card);
+  });
+
+  refreshAllCanvasButtons();
+}
+
+let wheelAngle = 0;
+let wheelSpinning = false;
+
+function drawFortuneWheel() {
+  const wc = document.getElementById('wheel-canvas');
+  const wctx = wc.getContext('2d');
+  const cx = 130, cy = 130, r = 118;
+  wctx.clearRect(0, 0, 260, 260);
+
+  const sliceAngle = (Math.PI * 2) / WHEEL_PRIZES.length;
+  for (let i = 0; i < WHEEL_PRIZES.length; i++) {
+    const a0 = wheelAngle + i * sliceAngle;
+    const a1 = a0 + sliceAngle;
+    wctx.beginPath(); wctx.moveTo(cx, cy); wctx.arc(cx, cy, r, a0, a1); wctx.closePath();
+    wctx.fillStyle = WHEEL_COLORS[i]; wctx.fill();
+    wctx.lineWidth = 2; wctx.strokeStyle = '#fff3b0'; wctx.stroke();
+
+    wctx.save();
+    wctx.translate(cx, cy);
+    wctx.rotate(a0 + sliceAngle / 2);
+    wctx.fillStyle = '#ffffff';
+    wctx.font = '900 13px sans-serif';
+    wctx.textAlign = 'right';
+    wctx.fillText(WHEEL_PRIZES[i].toLocaleString(), r - 14, 4);
+    wctx.restore();
+  }
+
+  wctx.beginPath(); wctx.arc(cx, cy, r, 0, Math.PI * 2);
+  wctx.lineWidth = 6; wctx.strokeStyle = '#f5b932'; wctx.stroke();
+
+  wctx.beginPath(); wctx.arc(cx, cy, 20, 0, Math.PI * 2);
+  wctx.fillStyle = '#0f172a'; wctx.fill();
+  wctx.lineWidth = 3; wctx.strokeStyle = '#fff3b0'; wctx.stroke();
+
+  wctx.beginPath();
+  wctx.moveTo(cx - 10, 4); wctx.lineTo(cx + 10, 4); wctx.lineTo(cx, 24);
+  wctx.closePath(); wctx.fillStyle = '#fff3b0'; wctx.fill();
+}
+
+function spinFortuneWheel() {
+  if (wheelSpinning) return;
+  const prof = getActiveProfile();
+  const today = new Date().toDateString();
+  if (prof.lastWheelDate === today) {
+    document.getElementById('wheel-status-text').textContent = 'Come back tomorrow for your next free spin!';
+    return;
+  }
+
+  wheelSpinning = true;
+  let vel = 0.42 + Math.random() * 0.18;
+  let lastTickSlice = -1;
+
+  const stepWheel = () => {
+    wheelAngle += vel;
+    vel *= 0.985;
+    drawFortuneWheel();
+
+    const sliceAngle = (Math.PI * 2) / WHEEL_PRIZES.length;
+    const normAngle = ((-Math.PI / 2 - wheelAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    const currentSlice = Math.floor(normAngle / sliceAngle);
+    if (currentSlice !== lastTickSlice) { lastTickSlice = currentSlice; sfx.wheelTick(); }
+
+    if (vel > 0.0025) {
+      requestAnimationFrame(stepWheel);
+    } else {
+      wheelSpinning = false;
+      const wonCoins = WHEEL_PRIZES[currentSlice];
+      prof.coins += wonCoins;
+      prof.xp += 50;
+      prof.lastWheelDate = today;
+      saveProfileStore();
+      updateLobbyUI();
+      sfx.victoryFanfare();
+      document.getElementById('wheel-status-text').textContent = `Congratulations! You won ${wonCoins.toLocaleString()} Coins!`;
+    }
+  };
+  requestAnimationFrame(stepWheel);
+}
+
+// Ensure speech bubble appears directly on the reacting player's pod
+window.showPlayerSpeech = function(seat, sticker) {
+  const pod = document.getElementById(`player-pod-${seat}`) || document.querySelectorAll('.player-pod')[seat];
+  if (!pod || !sticker) return;
+
+  let bubble = pod.querySelector('.speech-bubble');
+  if (!bubble) {
+    bubble = document.createElement('div');
+    bubble.className = 'speech-bubble';
+    pod.appendChild(bubble);
+  }
+
+  bubble.classList.remove('pod-right', 'pod-bottom', 'show');
+  if (seat === 1 || seat === 3) bubble.classList.add('pod-right');
+  if (seat === 2 || seat === 3) bubble.classList.add('pod-bottom');
+
+  bubble.innerHTML = `${sticker.icon || ''}<span>${sticker.label || ''}</span>`;
+  void bubble.offsetWidth;
+  bubble.classList.add('show');
+
+  clearTimeout(bubble._hideTimer);
+  bubble._hideTimer = setTimeout(() => {
+    bubble.classList.remove('show');
+  }, 2400);
+};

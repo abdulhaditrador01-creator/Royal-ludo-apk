@@ -1,0 +1,1450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ludo Royale — Grand Imperial Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Rajdhani:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="dice-styles.css" />
+  <style>
+    /* Professional Royal Bounties & Daily Tasks Popup Styling */
+    #modal-quests .modal-box {
+      max-width: 440px;
+      background: linear-gradient(165deg, rgba(14, 24, 52, 0.97) 0%, rgba(7, 13, 30, 0.99) 100%);
+      border: 1.5px solid rgba(245, 185, 50, 0.55);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 243, 176, 0.25);
+    }
+    .rq-summary-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, rgba(245, 185, 50, 0.16) 0%, rgba(16, 185, 129, 0.10) 100%);
+      border: 1px solid rgba(245, 185, 50, 0.38);
+    }
+    .rq-summary-eyebrow {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: #ffd978;
+    }
+    .rq-summary-title {
+      font-family: 'Cinzel', serif;
+      font-size: 14px;
+      font-weight: 900;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+    .rq-summary-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: rgba(6, 12, 28, 0.85);
+      border: 1px solid rgba(245, 185, 50, 0.5);
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff3b0;
+      white-space: nowrap;
+    }
+    .rq-coin-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fff3a8, #f59e0b);
+      box-shadow: 0 0 8px rgba(245, 185, 50, 0.8);
+    }
+    #quests-vault-container {
+      max-height: 58vh;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .rq-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 13px;
+      border-radius: 13px;
+      background: rgba(12, 21, 46, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .rq-card.is-ready {
+      background: linear-gradient(135deg, rgba(245, 185, 50, 0.15), rgba(16, 28, 60, 0.94));
+      border-color: rgba(245, 185, 50, 0.72);
+      box-shadow: 0 6px 20px rgba(245, 185, 50, 0.16);
+    }
+    .rq-card.is-claimed {
+      opacity: 0.72;
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+    .rq-card-main {
+      flex: 1;
+      min-width: 0;
+    }
+    .rq-card-top {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 4px;
+    }
+    .rq-tag {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(59, 130, 246, 0.22);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.4);
+    }
+    .rq-card.is-ready .rq-tag {
+      background: rgba(245, 185, 50, 0.24);
+      color: #fde68a;
+      border-color: rgba(245, 185, 50, 0.5);
+    }
+    .rq-reward-chip {
+      font-size: 11px;
+      font-weight: 800;
+      color: #34d399;
+    }
+    .rq-card-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #f8fafc;
+      line-height: 1.2;
+    }
+    .rq-card-desc {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 2px;
+      line-height: 1.3;
+    }
+    .rq-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 7px;
+    }
+    .rq-bar-track {
+      flex: 1;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.10);
+      overflow: hidden;
+    }
+    .rq-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3b82f6, #38bdf8);
+      transition: width 0.3s ease;
+    }
+    .rq-bar-fill.full {
+      background: linear-gradient(90deg, #f59e0b, #fde047);
+    }
+    .rq-bar-num {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #cbd5e1;
+      min-width: 28px;
+      text-align: right;
+    }
+    .rq-card-action {
+      flex-shrink: 0;
+    }
+    .rq-claim-btn {
+      cursor: pointer;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 12.5px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      color: #2b1400;
+      background: linear-gradient(180deg, #ffe787 0%, #f59e0b 100%);
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.45), inset 0 1px 0 #ffffff;
+      animation: rqPulse 1.5s infinite;
+    }
+    .rq-claim-btn:active {
+      transform: scale(0.95);
+    }
+    .rq-claimed-badge {
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .rq-progress-label {
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #94a3b8;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    @keyframes rqPulse {
+      0%, 100% { box-shadow: 0 4px 14px rgba(245, 158, 11, 0.45); }
+      50% { box-shadow: 0 4px 22px rgba(255, 231, 135, 0.85); }
+    }
+
+    /* ==================== GRAND IMPERIAL ENTRY GATEWAY ==================== */
+    #entry-screen {
+      justify-content: center;
+      padding: 18px 14px;
+      overflow-y: auto;
+    }
+    .entry-shell {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .entry-gateway-card {
+      width: 100%;
+      padding: 20px 18px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+      background: linear-gradient(170deg, rgba(16, 36, 74, 0.96) 0%, rgba(7, 15, 34, 0.99) 100%);
+    }
+    .entry-headline {
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 900;
+      color: var(--gold-light);
+      letter-spacing: 0.6px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+    }
+    .entry-subcopy {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #b7c8eb;
+      line-height: 1.45;
+      max-width: 340px;
+    }
+    .entry-pillars {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .entry-pillar {
+      padding: 8px 6px;
+      border-radius: 11px;
+      background: rgba(6, 13, 30, 0.72);
+      border: 1px solid rgba(245, 184, 46, 0.28);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .entry-pillar-title {
+      font-size: 11px;
+      font-weight: 800;
+      color: #fde68a;
+      letter-spacing: 0.3px;
+    }
+    .entry-pillar-desc {
+      font-size: 10px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .google-royal-btn {
+      width: 100%;
+      height: 48px;
+      border-radius: 13px;
+      border: 2px solid #fff3b0;
+      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+      color: #0f172a;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 11px;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55), 0 0 18px rgba(245, 185, 50, 0.28);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .google-royal-btn:hover { filter: brightness(1.03); }
+    .google-royal-btn:active { transform: translateY(2px) scale(0.985); }
+    .google-royal-btn:disabled { opacity: 0.65; cursor: wait; }
+    .guest-entry-btn {
+      width: 100%;
+      height: 40px;
+      border-radius: 11px;
+      border: 1.5px solid rgba(245, 184, 46, 0.45);
+      background: rgba(15, 31, 66, 0.72);
+      color: #e2e8f0;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .guest-entry-btn:hover {
+      border-color: var(--gold-mid);
+      background: rgba(23, 47, 98, 0.85);
+    }
+    .entry-auth-status {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #fde68a;
+      min-height: 16px;
+    }
+    .entry-auth-status.is-error {
+      color: #fca5a5;
+    }
+
+    /* Live Room Badge & Roster */
+    .badge-live {
+      background: linear-gradient(180deg, #34d399, #059669);
+      color: #022c22;
+      border: 1px solid #a7f3d0;
+    }
+    .room-roster-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+    .room-seat-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: rgba(6, 12, 28, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+    .room-seat-pill.occupied {
+      border-color: rgba(245, 185, 50, 0.55);
+      background: rgba(23, 43, 88, 0.75);
+    }
+    .room-seat-pill.inactive-slot {
+      opacity: 0.45;
+    }
+    .cloud-acct-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(245, 185, 50, 0.14), rgba(11, 22, 48, 0.92));
+      border: 1px solid rgba(245, 185, 50, 0.45);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="ambient-backdrop"></canvas>
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Royal Floating Achievement / Room Notification Toast -->
+  <div id="royal-toast">
+    <span id="royal-toast-icon"></span>
+    <span id="royal-toast-text">Achievement Unlocked!</span>
+  </div>
+
+  <!-- ==================== GRAND IMPERIAL ENTRY SCREEN ==================== -->
+  <section id="entry-screen" class="screen active">
+    <div class="imperial-sunburst"></div>
+
+    <div class="entry-shell">
+      <div class="hero-crest-wrapper anim-stagger" style="animation-delay:0.03s;">
+        <svg class="crest-svg" viewBox="0 0 260 112" fill="none">
+          <defs>
+            <linearGradient id="entryGoldFiligree" x1="0" y1="0" x2="260" y2="112" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#fff4b8"/>
+              <stop offset="45%" stop-color="#f5b82e"/>
+              <stop offset="100%" stop-color="#9e5e04"/>
+            </linearGradient>
+            <linearGradient id="entryShieldRoyal" x1="130" y1="24" x2="130" y2="98" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#3b66c4"/>
+              <stop offset="55%" stop-color="#172f6b"/>
+              <stop offset="100%" stop-color="#091536"/>
+            </linearGradient>
+            <linearGradient id="entryDiceFaceG" x1="114" y1="54" x2="146" y2="86" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#fff8dc"/>
+              <stop offset="100%" stop-color="#e6c47a"/>
+            </linearGradient>
+          </defs>
+          <path d="M84 94L168 18" stroke="url(#entryGoldFiligree)" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M176 94L92 18" stroke="url(#entryGoldFiligree)" stroke-width="4.5" stroke-linecap="round"/>
+          <circle cx="169" cy="17" r="5" fill="#9d4edd" stroke="#fff3a8" stroke-width="1.5"/>
+          <circle cx="91" cy="17" r="5" fill="#9d4edd" stroke="#fff3a8" stroke-width="1.5"/>
+          <path d="M108 26L103 10L117 17L130 5L143 17L157 10L152 26H108Z" fill="url(#entryGoldFiligree)" stroke="#5c2d00" stroke-width="1.3"/>
+          <path d="M130 25L162 36V63C162 82 147 94 130 101C113 94 98 82 98 63V36L130 25Z" fill="url(#entryShieldRoyal)" stroke="url(#entryGoldFiligree)" stroke-width="3.5"/>
+          <path d="M116 50L113 39L122 44L130 36L138 44L147 39L144 50H116Z" fill="url(#entryGoldFiligree)"/>
+          <rect x="115" y="54" width="30" height="28" rx="6" fill="url(#entryDiceFaceG)" stroke="#8c5200" stroke-width="2"/>
+          <circle cx="122" cy="61" r="2.4" fill="#d91e36"/>
+          <circle cx="138" cy="61" r="2.4" fill="#15459c"/>
+          <circle cx="130" cy="68" r="2.6" fill="#d91e36"/>
+          <circle cx="122" cy="75" r="2.4" fill="#0b8750"/>
+          <circle cx="138" cy="75" r="2.4" fill="#b45309"/>
+        </svg>
+
+        <div class="royal-panel hero-banner">
+          <span class="corner-filigree tl"></span>
+          <span class="corner-filigree tr"></span>
+          <span class="corner-filigree bl"></span>
+          <span class="corner-filigree br"></span>
+          <h1 class="hero-title">LUDO ROYALE</h1>
+        </div>
+
+        <div class="imperial-ribbon">
+          <span class="ribbon-wing left"></span>
+          <div class="ribbon-body">GRAND IMPERIAL EDITION • CLOUD ARENA</div>
+          <span class="ribbon-wing right"></span>
+        </div>
+      </div>
+
+      <div class="royal-panel entry-gateway-card anim-stagger" style="animation-delay:0.09s;">
+        <span class="corner-filigree tl"></span>
+        <span class="corner-filigree tr"></span>
+        <span class="corner-filigree bl"></span>
+        <span class="corner-filigree br"></span>
+
+        <div class="entry-headline">ENTER THE ROYAL REALM</div>
+        <p class="entry-subcopy">
+          Sign in with your Google account to sync your treasury, unlock Live Multiplayer Rooms, and compete on the global Hall of Fame.
+        </p>
+
+        <div class="entry-pillars">
+          <div class="entry-pillar">
+            <span class="entry-pillar-title">CLOUD VAULT</span>
+            <span class="entry-pillar-desc">Synced Coins &amp; Skins</span>
+          </div>
+          <div class="entry-pillar">
+            <span class="entry-pillar-title">LIVE ROOMS</span>
+            <span class="entry-pillar-desc">Real-Time 2P &amp; 4P</span>
+          </div>
+          <div class="entry-pillar">
+            <span class="entry-pillar-title">RANKINGS</span>
+            <span class="entry-pillar-desc">Global Hall of Fame</span>
+          </div>
+        </div>
+
+        <button type="button" class="google-royal-btn" id="btn-google-signin">
+          <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+
+        <button type="button" class="guest-entry-btn" id="btn-guest-play">
+          Play Offline as Guest
+        </button>
+
+        <div class="entry-auth-status" id="entry-auth-status">Checking royal session...</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== GRAND IMPERIAL LOBBY SCREEN ==================== -->
+  <section id="lobby-screen" class="screen">
+    <div class="imperial-sunburst"></div>
+
+    <div class="imperial-shell">
+      <!-- TOP PROFILE & ECONOMY BAR -->
+      <div class="imperial-top-bar anim-stagger" style="animation-delay:0.02s;">
+        <div class="profile-cluster" id="btn-open-profiles" title="Switch Local Profile">
+          <div class="avatar-frame">
+            <!-- Top Miniature Crown -->
+            <svg class="avatar-mini-crown" viewBox="0 0 24 14" fill="none">
+              <path d="M2 12L1 3L7 7L12 1L17 7L23 3L22 12H2Z" fill="url(#miniCrownG)" stroke="#5c2d00" stroke-width="1"/>
+              <defs>
+                <linearGradient id="miniCrownG" x1="12" y1="1" x2="12" y2="12" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#fff6b3"/><stop offset="1" stop-color="#d98200"/>
+                </linearGradient>
+              </defs>
+            </svg>
+            <div class="avatar-inner">
+              <!-- Royal Sultan Character Avatar -->
+              <svg width="32" height="32" viewBox="0 0 36 36" fill="none">
+                <circle cx="18" cy="18" r="17" fill="#183668"/>
+                <path d="M6 34C7 27 11 24 18 24C25 24 29 27 30 34H6Z" fill="#b91c1c" stroke="#fbbf24" stroke-width="1.3"/>
+                <path d="M13 24L18 30L23 24" fill="#fef3c7"/>
+                <circle cx="18" cy="16.5" r="6.5" fill="#f1c27d"/>
+                <path d="M13 18.5C14.5 21 21.5 21 23 18.5C22.5 22 19.5 23.2 18 23.2C16.5 23.2 13.5 22 13 18.5Z" fill="#3b2314"/>
+                <circle cx="15.8" cy="15.5" r="1" fill="#1e293b"/>
+                <circle cx="20.2" cy="15.5" r="1" fill="#1e293b"/>
+                <path d="M11 11.5L10 6.5L14.5 9L18 5.5L21.5 9L26 6.5L25 11.5H11Z" fill="#ffd447" stroke="#92400e" stroke-width="1"/>
+              </svg>
+            </div>
+            <span class="lvl-tag" id="pill-level">LVL 1</span>
+          </div>
+
+          <div class="profile-ribbon-box">
+            <div class="player-name" id="pill-profile-name">Hadi</div>
+            <div class="xp-row">
+              <span class="xp-badge">XP</span>
+              <div class="xp-track"><div class="xp-fill" id="xp-bar-fill"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="currency-cluster">
+          <div class="pill-counter coin-pill" id="pill-coins"></div>
+          <div class="pill-counter trophy-pill" id="pill-trophies"></div>
+        </div>
+
+        <div class="icon-controls">
+          <button class="sq-btn" id="btn-hall-lobby" title="Toggle Royal Hall Ambience" aria-label="Music">
+            <span id="icon-hall-lobby"></span>
+          </button>
+          <button class="sq-btn" id="btn-sound-lobby" title="Toggle SFX" aria-label="Sound">
+            <span id="icon-sound-lobby"></span>
+          </button>
+          <button class="sq-btn" id="btn-rules-open" title="Royal Rules" aria-label="Rules">
+            <span id="icon-rules-lobby"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- HERO CREST, FILIGREE FRAME & RIBBON BANNER -->
+      <div class="hero-crest-wrapper anim-stagger" style="animation-delay:0.06s;">
+        <!-- Floating Heraldic Crown + Shield + Filigree Scrollwork -->
+        <svg class="crest-svg" viewBox="0 0 260 112" fill="none">
+          <defs>
+            <linearGradient id="goldFiligree" x1="0" y1="0" x2="260" y2="112" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#fff4b8"/>
+              <stop offset="45%" stop-color="#f5b82e"/>
+              <stop offset="100%" stop-color="#9e5e04"/>
+            </linearGradient>
+            <linearGradient id="shieldRoyal" x1="130" y1="24" x2="130" y2="98" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#3b66c4"/>
+              <stop offset="55%" stop-color="#172f6b"/>
+              <stop offset="100%" stop-color="#091536"/>
+            </linearGradient>
+            <linearGradient id="diceFaceG" x1="114" y1="54" x2="146" y2="86" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#fff8dc"/>
+              <stop offset="100%" stop-color="#e6c47a"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Crossed Golden Royal Scepters -->
+          <path d="M84 94L168 18" stroke="url(#goldFiligree)" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M176 94L92 18" stroke="url(#goldFiligree)" stroke-width="4.5" stroke-linecap="round"/>
+          <circle cx="169" cy="17" r="5" fill="#9d4edd" stroke="#fff3a8" stroke-width="1.5"/>
+          <circle cx="91" cy="17" r="5" fill="#9d4edd" stroke="#fff3a8" stroke-width="1.5"/>
+
+          <!-- Ornate Golden Side Filigree Curls -->
+          <path d="M95 76C75 74 62 84 48 84C38 84 34 76 42 71C48 67 56 72 52 78" stroke="url(#goldFiligree)" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+          <path d="M88 86C72 88 64 98 52 96C45 95 44 89 50 87" stroke="url(#goldFiligree)" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <path d="M165 76C185 74 198 84 212 84C222 84 226 76 218 71C212 67 204 72 208 78" stroke="url(#goldFiligree)" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+          <path d="M172 86C188 88 196 98 208 96C215 95 216 89 210 87" stroke="url(#goldFiligree)" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+
+          <!-- Top Imperial Crown -->
+          <path d="M108 26L103 10L117 17L130 5L143 17L157 10L152 26H108Z" fill="url(#goldFiligree)" stroke="#5c2d00" stroke-width="1.3"/>
+          <circle cx="130" cy="4" r="2.5" fill="#fff8c4"/>
+          <circle cx="102" cy="9" r="2" fill="#fff8c4"/>
+          <circle cx="158" cy="9" r="2" fill="#fff8c4"/>
+          <circle cx="130" cy="19" r="2.5" fill="#ef3340"/>
+          <circle cx="118" cy="20" r="2" fill="#10b981"/>
+          <circle cx="142" cy="20" r="2" fill="#3b82f6"/>
+
+          <!-- Royal Shield -->
+          <path d="M130 25L162 36V63C162 82 147 94 130 101C113 94 98 82 98 63V36L130 25Z" fill="url(#shieldRoyal)" stroke="url(#goldFiligree)" stroke-width="3.5"/>
+          <path d="M130 30L156 39V62C156 78 144 88 130 94C116 88 104 78 104 62V39L130 30Z" stroke="rgba(255,243,168,0.35)" stroke-width="1"/>
+
+          <!-- Inner Shield Mini Crown -->
+          <path d="M116 50L113 39L122 44L130 36L138 44L147 39L144 50H116Z" fill="url(#goldFiligree)"/>
+
+          <!-- 3D Golden-Trimmed Ludo Die -->
+          <rect x="115" y="54" width="30" height="28" rx="6" fill="url(#diceFaceG)" stroke="#8c5200" stroke-width="2"/>
+          <circle cx="122" cy="61" r="2.4" fill="#d91e36"/>
+          <circle cx="138" cy="61" r="2.4" fill="#15459c"/>
+          <circle cx="130" cy="68" r="2.6" fill="#d91e36"/>
+          <circle cx="122" cy="75" r="2.4" fill="#0b8750"/>
+          <circle cx="138" cy="75" r="2.4" fill="#b45309"/>
+        </svg>
+
+        <!-- Framed Title Panel with Corner Flourishes -->
+        <div class="royal-panel hero-banner">
+          <span class="corner-filigree tl"></span>
+          <span class="corner-filigree tr"></span>
+          <span class="corner-filigree bl"></span>
+          <span class="corner-filigree br"></span>
+
+          <h1 class="hero-title">LUDO ROYALE</h1>
+        </div>
+
+        <!-- Curved Golden Ribbon Banner -->
+        <div class="imperial-ribbon">
+          <span class="ribbon-wing left"></span>
+          <div class="ribbon-body">GRAND IMPERIAL EDITION • POWER-UPS &amp; LIVE ROOMS</div>
+          <span class="ribbon-wing right"></span>
+        </div>
+
+        <!-- Ornamental Bottom Filigree + Settings Gear -->
+        <div class="hero-sub-bar">
+          <svg class="bottom-scrollwork" viewBox="0 0 120 22" fill="none">
+            <path d="M60 3C52 3 48 12 40 12C33 12 31 6 36 4M60 3C68 3 72 12 80 12C87 12 89 6 84 4M60 3V18M52 15C56 19 64 19 68 15" stroke="#f5b82e" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <button class="sq-btn gear-btn" id="btn-open-profiles-gear" title="Settings & Profiles" aria-label="Settings">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3D ILLUSTRATED FEATURE CARDS -->
+      <div class="quick-grid anim-stagger" style="animation-delay:0.10s;">
+        <button class="tactile-btn btn-emerald glint-sweep" id="btn-open-wheel">
+          <span class="pill-badge badge-new" id="spin-notif-dot">NEW</span>
+          <span class="tactile-content" id="label-wheel-btn"></span>
+        </button>
+
+        <button class="tactile-btn btn-royal-purple" id="btn-open-armory">
+          <span class="tactile-content" id="label-armory-btn"></span>
+        </button>
+
+        <button class="tactile-btn btn-sapphire" id="btn-open-quests">
+          <span class="pill-badge badge-alert" id="quest-notif-dot">!</span>
+          <span class="tactile-content" id="label-quests-btn"></span>
+        </button>
+
+        <button class="tactile-btn btn-crimson" id="btn-open-room" title="Create or Join Live Multiplayer Rooms">
+          <span class="pill-badge badge-live">LIVE</span>
+          <span class="tactile-content" id="label-room-btn"></span>
+        </button>
+      </div>
+
+      <!-- ORNATE BATTLE MODE SELECTOR -->
+      <div class="royal-panel mode-selector-panel anim-stagger" style="animation-delay:0.14s;">
+        <span class="corner-filigree tl"></span>
+        <span class="corner-filigree tr"></span>
+        <span class="corner-filigree bl"></span>
+        <span class="corner-filigree br"></span>
+
+        <div class="section-head">
+          <span>SELECT BATTLE MODE</span>
+          <span class="head-divider"></span>
+          <span id="variant-tag">CLASSIC ARENA</span>
+        </div>
+
+        <div class="mode-cards">
+          <!-- CLASSIC 3D BOARD CARD -->
+          <div class="mode-card variant-btn active" data-variant="CLASSIC">
+            <div class="mode-art">
+              <svg viewBox="0 0 90 68" fill="none">
+                <polygon points="45,8 84,32 45,56 6,32" fill="#d97706" stroke="#fff3a8" stroke-width="2"/>
+                <polygon points="45,11 79,32 45,53 11,32" fill="#fcfaf2"/>
+                <!-- 4 Colored Quadrants -->
+                <polygon points="45,13 61,23 45,32 29,23" fill="#10b981"/>
+                <polygon points="63,24 76,32 63,40 49,32" fill="#f59e0b"/>
+                <polygon points="45,33 61,42 45,51 29,42" fill="#3b82f6"/>
+                <polygon points="27,24 41,32 27,40 14,32" fill="#ef3340"/>
+                <!-- Center Crown -->
+                <polygon points="45,27 52,32 45,37 38,32" fill="#ffd447" stroke="#78350f" stroke-width="1"/>
+                <!-- 3D Pawns Standing on Board -->
+                <g transform="translate(24,18)">
+                  <ellipse cx="0" cy="8" rx="4" ry="2" fill="#1e3a8a"/>
+                  <path d="M-3 8L-1.5 1H1.5L3 8Z" fill="#3b82f6"/>
+                  <circle cx="0" cy="0" r="3" fill="#60a5fa" stroke="#fff" stroke-width="0.7"/>
+                </g>
+                <g transform="translate(45,10)">
+                  <ellipse cx="0" cy="8" rx="4" ry="2" fill="#064e3b"/>
+                  <path d="M-3 8L-1.5 1H1.5L3 8Z" fill="#10b981"/>
+                  <circle cx="0" cy="0" r="3" fill="#34d399" stroke="#fff" stroke-width="0.7"/>
+                </g>
+                <g transform="translate(66,18)">
+                  <ellipse cx="0" cy="8" rx="4" ry="2" fill="#7f1d1d"/>
+                  <path d="M-3 8L-1.5 1H1.5L3 8Z" fill="#ef3340"/>
+                  <circle cx="0" cy="0" r="3" fill="#f87171" stroke="#fff" stroke-width="0.7"/>
+                </g>
+                <g transform="translate(33,31)">
+                  <ellipse cx="0" cy="8" rx="4" ry="2" fill="#78350f"/>
+                  <path d="M-3 8L-1.5 1H1.5L3 8Z" fill="#f59e0b"/>
+                  <circle cx="0" cy="0" r="3" fill="#fbbf24" stroke="#fff" stroke-width="0.7"/>
+                </g>
+              </svg>
+            </div>
+            <div class="mode-name">CLASSIC</div>
+            <div class="mode-desc">4-Pawn Battle</div>
+            <div class="mode-sub">Traditional Strategy</div>
+          </div>
+
+          <!-- QUICK RUSH LIGHTNING PAWN CARD -->
+          <div class="mode-card variant-btn" data-variant="RUSH">
+            <div class="mode-art">
+              <svg viewBox="0 0 90 68" fill="none">
+                <defs>
+                  <radialGradient id="rushGlow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#5eead4" stop-opacity="0.75"/>
+                    <stop offset="100%" stop-color="#0d9488" stop-opacity="0"/>
+                  </radialGradient>
+                  <linearGradient id="tealPawn" x1="35" y1="12" x2="55" y2="56" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#99f6e4"/>
+                    <stop offset="45%" stop-color="#14b8a6"/>
+                    <stop offset="100%" stop-color="#042f2e"/>
+                  </linearGradient>
+                </defs>
+                <circle cx="45" cy="34" r="28" fill="url(#rushGlow)"/>
+                <!-- Electric Lightning Bolts -->
+                <path d="M22 18L34 26L27 31L39 39" stroke="#a7f3d0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M68 15L55 25L63 30L51 41" stroke="#a7f3d0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M24 47L36 42L32 49" stroke="#5eead4" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M66 46L54 41L59 49" stroke="#5eead4" stroke-width="1.8" stroke-linecap="round"/>
+                <!-- 3D Emerald Pawn -->
+                <ellipse cx="45" cy="54" rx="15" ry="5.5" fill="#042f2e" stroke="#99f6e4" stroke-width="1.4"/>
+                <path d="M33 52C35 37 39 30 45 28C51 30 55 37 57 52Z" fill="url(#tealPawn)" stroke="#ccfbf1" stroke-width="1.4"/>
+                <ellipse cx="45" cy="29" rx="8" ry="3" fill="#5eead4" stroke="#042f2e" stroke-width="1"/>
+                <circle cx="45" cy="19" r="9.5" fill="url(#tealPawn)" stroke="#ccfbf1" stroke-width="1.5"/>
+                <circle cx="42" cy="16" r="2.8" fill="rgba(255,255,255,0.75)"/>
+              </svg>
+            </div>
+            <div class="mode-name">QUICK RUSH</div>
+            <div class="mode-desc">Fast 1-Kill Win</div>
+            <div class="mode-sub">Blitz Action</div>
+          </div>
+
+          <!-- POWER-UPS CARDS & SHIELD CARD -->
+          <div class="mode-card variant-btn" data-variant="POWER">
+            <div class="mode-art">
+              <svg viewBox="0 0 90 68" fill="none">
+                <!-- Left Spell Card -->
+                <g transform="rotate(-14 34 36)">
+                  <rect x="18" y="14" width="26" height="36" rx="4" fill="#1e3a8a" stroke="#ffd447" stroke-width="2"/>
+                  <path d="M32 22L26 32H31L29 41L37 30H32L32 22Z" fill="#38bdf8"/>
+                </g>
+                <!-- Center Fire Spell Card -->
+                <g transform="rotate(-2 45 34)">
+                  <rect x="31" y="11" width="28" height="38" rx="4" fill="#581c87" stroke="#fff3a8" stroke-width="2.2"/>
+                  <path d="M45 19C49 24 52 28 52 33C52 37 49 40 45 40C41 40 38 37 38 33C38 29 41 26 42 24C42 27 44 28 45 26C46 24 45 21 45 19Z" fill="#f472b6" stroke="#fde047" stroke-width="1"/>
+                </g>
+                <!-- Right Golden Arcane Shield -->
+                <path d="M62 24L75 29V41C75 49 69 54 62 57C55 54 49 49 49 41V29L62 24Z" fill="#b45309" stroke="#fff3a8" stroke-width="2.2"/>
+                <path d="M62 28L71 32V40C71 46 67 50 62 52C57 50 53 46 53 40V32L62 28Z" fill="#f59e0b"/>
+              </svg>
+            </div>
+            <div class="mode-name">POWER-UPS</div>
+            <div class="mode-desc">Spells &amp; Traps</div>
+            <div class="mode-sub">Tactical Magic</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PRIMARY PLAQUE PLAY CTA -->
+      <button class="arena-cta anim-stagger" id="btn-open-setup" style="animation-delay:0.18s;">
+        <span class="cta-inner-frame">
+          <span class="cta-star">★</span>
+          <span class="arena-cta-text">ENTER ROYAL ARENA</span>
+          <span class="cta-star">★</span>
+        </span>
+      </button>
+    </div>
+
+    <!-- BOTTOM ROYAL NAVIGATION BAR -->
+    <nav class="imperial-bottom-nav" aria-label="Lobby Navigation">
+      <button type="button" class="nav-tab-btn" id="nav-btn-shop">
+        <span class="nav-tab-icon">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M4 10V20H20V10" stroke="#ffd447" stroke-width="2" stroke-linecap="round"/>
+            <path d="M2 6L4 3H20L22 6V9C22 10.5 20.5 11.5 19 11.5C17.5 11.5 16.5 10.5 16.5 9C16.5 10.5 15 11.5 13.5 11.5C12 11.5 11 10.5 11 9C11 10.5 9.5 11.5 8 11.5C6.5 11.5 5.5 10.5 5.5 9C5.5 10.5 4.5 11.5 3 11.5C2.3 11.5 2 10.5 2 9V6Z" fill="#f5b82e" stroke="#fff3a8" stroke-width="1.3"/>
+            <rect x="9" y="14" width="6" height="6" rx="1" fill="#ffd447"/>
+          </svg>
+        </span>
+        <span class="nav-tab-label">SHOP</span>
+      </button>
+
+      <button type="button" class="nav-tab-btn" id="nav-btn-events">
+        <span class="nav-tab-icon">
+          <svg viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="5" width="18" height="16" rx="3" fill="#e2c07d" stroke="#fff3a8" stroke-width="1.5"/>
+            <path d="M3 9H21" stroke="#78350f" stroke-width="2"/>
+            <path d="M8 3V6M16 3V6" stroke="#ffd447" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M8.5 14.5L11 17L16 12" stroke="#1e293b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="nav-tab-label">EVENTS</span>
+      </button>
+
+      <button type="button" class="nav-tab-btn active" id="nav-btn-arena">
+        <span class="nav-tab-icon">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M5 19L19 5M19 5H14M19 5V10" stroke="#fff3a8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M19 19L5 5M5 5H10M5 5V10" stroke="#ffd447" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M4 16L8 20M20 16L16 20" stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="nav-tab-label">ARENA</span>
+      </button>
+
+      <button type="button" class="nav-tab-btn" id="nav-btn-leaderboard">
+        <span class="nav-tab-icon">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M7 4H17V10C17 12.8 14.8 15 12 15C9.2 15 7 12.8 7 10V4Z" fill="#f5b82e" stroke="#fff3a8" stroke-width="1.5"/>
+            <path d="M7 6H4C4 9 5.2 10.5 7 11M17 6H20C20 9 18.8 10.5 17 11" stroke="#ffd447" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M12 15V19M8 20H16" stroke="#ffd447" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M12 7L12.9 8.8L14.8 9.1L13.4 10.4L13.7 12.3L12 11.4L10.3 12.3L10.6 10.4L9.2 9.1L11.1 8.8L12 7Z" fill="#451a03"/>
+          </svg>
+        </span>
+        <span class="nav-tab-label">LEADERBOARD</span>
+      </button>
+
+      <button type="button" class="nav-tab-btn" id="nav-btn-friends">
+        <span class="nav-tab-icon">
+          <svg viewBox="0 0 24 24" fill="none">
+            <circle cx="9" cy="8" r="3.5" fill="#ffd447" stroke="#78350f" stroke-width="1.2"/>
+            <circle cx="16.5" cy="9.5" r="2.8" fill="#f5b82e" stroke="#78350f" stroke-width="1.2"/>
+            <path d="M3 19C3 15.8 5.7 14 9 14C12.3 14 15 15.8 15 19H3Z" fill="#ffd447" stroke="#78350f" stroke-width="1.2"/>
+            <path d="M14 19C14.3 16.7 16 15.5 18 15.5C20 15.5 21.5 16.8 21.5 19H14Z" fill="#f5b82e" stroke="#78350f" stroke-width="1.2"/>
+          </svg>
+        </span>
+        <span class="nav-tab-label">FRIENDS</span>
+      </button>
+    </nav>
+  </section>
+
+  <!-- ==================== MATCH SETUP DRAWER MODAL ==================== -->
+  <div class="modal-backdrop" id="setup-modal">
+    <div class="setup-sheet">
+      <div class="sheet-header">
+        <div class="sheet-title">Configure Royal Match</div>
+        <button class="sq-btn" id="btn-close-setup" aria-label="Close">✕</button>
+      </div>
+
+      <div>
+        <div class="section-head">
+          <span>Battle Format</span>
+          <span id="cup-round-badge" style="color:#ffd978;"></span>
+        </div>
+        <div class="pill-row">
+          <button type="button" class="opt-pill mode-btn selected" data-mode="2P">2P Duel</button>
+          <button type="button" class="opt-pill mode-btn" data-mode="4P">4P Arena</button>
+          <button type="button" class="opt-pill mode-btn" data-mode="2V2">2v2 Team</button>
+          <button type="button" class="opt-pill mode-btn" data-mode="CUP">Royal Cup</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-head">
+          <span>Entry Stake</span>
+          <span id="pot-preview-label" style="color:#38ff9c;">Friendly Match (+500 Win Bonus)</span>
+        </div>
+        <div class="pill-row">
+          <button type="button" class="opt-pill stake-btn selected" data-stake="0">Practice</button>
+          <button type="button" class="opt-pill stake-btn" data-stake="500">500</button>
+          <button type="button" class="opt-pill stake-btn" data-stake="2500">2,500</button>
+          <button type="button" class="opt-pill stake-btn" data-stake="10000">10,000</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-head"><span>Royal Seats (Tap AI / Human)</span></div>
+        <div class="seats-grid">
+          <div class="seat-card" id="seat-card-0">
+            <div class="seat-left">
+              <div class="seat-dot" style="background:#ef3340;" id="seat-icon-0"></div>
+              <input type="text" class="seat-name-input" id="seat-name-0" value="Hadi" maxlength="11" />
+            </div>
+            <button type="button" class="role-badge human seat-type-btn" data-seat="0">
+              <span id="seat-type-label-0">HUMAN</span>
+            </button>
+          </div>
+
+          <div class="seat-card inactive" id="seat-card-1">
+            <div class="seat-left">
+              <div class="seat-dot" style="background:#10b981;" id="seat-icon-1"></div>
+              <input type="text" class="seat-name-input" id="seat-name-1" value="Vizier" maxlength="11" />
+            </div>
+            <button type="button" class="role-badge seat-type-btn" data-seat="1">
+              <span id="seat-type-label-1">BOT</span>
+            </button>
+          </div>
+
+          <div class="seat-card" id="seat-card-2">
+            <div class="seat-left">
+              <div class="seat-dot" style="background:#f59e0b;" id="seat-icon-2"></div>
+              <input type="text" class="seat-name-input" id="seat-name-2" value="Emir" maxlength="11" />
+            </div>
+            <button type="button" class="role-badge seat-type-btn" data-seat="2">
+              <span id="seat-type-label-2">BOT</span>
+            </button>
+          </div>
+
+          <div class="seat-card inactive" id="seat-card-3">
+            <div class="seat-left">
+              <div class="seat-dot" style="background:#3b82f6;" id="seat-icon-3"></div>
+              <input type="text" class="seat-name-input" id="seat-name-3" value="Pasha" maxlength="11" />
+            </div>
+            <button type="button" class="role-badge seat-type-btn" data-seat="3">
+              <span id="seat-type-label-3">BOT</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <button class="arena-cta" id="btn-start-match" style="animation:none; padding: 11px;">
+        <span class="cta-inner-frame">
+          <span class="arena-cta-text" id="label-start-btn">START BATTLE</span>
+        </span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== ROYAL LEADERBOARD MODAL ==================== -->
+  <div class="modal-overlay" id="modal-leaderboard">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">Imperial Hall of Fame</span>
+        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-leaderboard">
+          <span class="btn-content">Close</span>
+        </button>
+      </div>
+      <div id="leaderboard-list-container" class="podium-list"></div>
+    </div>
+  </div>
+
+  <!-- ==================== GAME ARENA SCREEN ==================== -->
+  <section id="game-screen" class="screen">
+    <div class="arena-topbar anim-stagger" style="animation-delay:0.02s;">
+      <button class="canvas-btn btn-xs" data-btn-style="crimson" id="btn-leave-match">
+        <span class="btn-content">Exit</span>
+      </button>
+
+      <div class="pot-badge" id="match-pot-badge">
+        <span id="pot-coin-icon"></span>
+        <span id="match-pot-text">WIN REWARD: +500</span>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:4px;">
+        <button class="canvas-btn btn-xs" data-btn-style="slate" id="btn-afk-toggle" title="Toggle Auto-Play AI">
+          <span class="btn-content" id="label-afk-btn">Auto: OFF</span>
+        </button>
+        <button class="canvas-btn btn-icon-only" data-btn-style="navy" id="btn-hall-game" title="Toggle Royal Hall Ambience">
+          <span class="btn-content" id="icon-hall-game"></span>
+        </button>
+        <button class="canvas-btn btn-icon-only" data-btn-style="navy" id="btn-sound-game" title="Toggle Sound">
+          <span class="btn-content" id="icon-sound-game"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Top Player Pods (Red 0 & Green 1) -->
+    <div class="players-row anim-stagger" style="animation-delay:0.06s;">
+      <div class="player-pod" id="pod-0">
+        <div class="speech-bubble" id="bubble-0"></div>
+        <div class="pod-avatar-wrap" style="background:#ef3340;" id="pod-avatar-0">
+          <canvas class="pod-ring-canvas" id="ring-0" width="84" height="84"></canvas>
+        </div>
+        <div class="pod-info">
+          <div class="pod-name" id="pod-name-0">Hadi</div>
+          <div class="pod-sub" id="pod-home-0">Home: 0/4</div>
+        </div>
+        <div class="pod-last-roll" id="pod-last-0">-</div>
+        <div id="dice-pedestal-0" class="dice-pedestal pod-dice can-roll" data-seat="0" title="Tap or Flick Dice">
+          <canvas id="dice-aura-canvas-0" class="dice-aura-canvas" width="192" height="192"></canvas>
+          <span class="flick-hint-tag">ROLL</span>
+          <div id="dice-floor-shadow-0" class="dice-floor-shadow"></div>
+          <div id="dice-bounce-wrap-0" class="dice-bounce-wrap">
+            <div id="dice-cube-0" class="dice-cube">
+              <div class="dice-face face-1">
+                <span></span><span></span><span></span>
+                <span></span><span class="pip red"></span><span></span>
+                <span></span><span></span><span></span>
+              </div>
+              <div class="dice-face face-6">
+                <span class="pip"></span><span></span><span class="pip"></span>
+                <span class="pip"></span><span></span><span class="pip"></span>
+                <span class="pip"></span><span></span><span class="pip"></span>
+              </div>
+              <div class="dice-face face-2">
+                <span></span><span></span><span class="pip"></span>
+                <span></span><span></span><span></span>
+                <span class="pip"></span><span></span><span></span>
+              </div>
+              <div class="dice-face face-5">
+                <span class="pip"></span><span></span><span class="pip"></span>
+                <span></span><span class="pip"></span><span></span>
+                <span class="pip"></span><span></span><span class="pip"></span>
+              </div>
+              <div class="dice-face face-3">
+                <span class="pip"></span><span></span><span></span>
+                <span></span><span class="pip"></span><span></span>
+                <span></span><span></span><span class="pip"></span>
+              </div>
+              <div class="dice-face face-4">
+                <span class="pip"></span><span></span><span class="pip"></span>
+                <span></span><span></span><span></span>
+                <span class="pip"></span><span></span><span class="pip"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="turn-timer-bar"><div class="turn-timer-fill" id="pod-timer-0"></div></div>
+      </div>
+
+      <div class="player-pod" id="pod-1">
+        <div class="speech-bubble" id="bubble-1"></div>
+        <div class="pod-avatar-wrap" style="background:#10b981;" id="pod-avatar-1">
+          <canvas class="pod-ring-canvas" id="ring-1" width="84" height="84"></canvas>
+        </div>
+        <div class="pod-info">
+          <div class="pod-name" id="pod-name-1">Vizier</div>
+          <div class="pod-sub" id="pod-home-1">Home: 0/4</div>
+        </div>
+        <div class="pod-last-roll" id="pod-last-1">-</div>
+        <div id="dice-pedestal-1" class="dice-pedestal pod-dice" data-seat="1" title="Tap or Flick Dice">
+          <canvas id="dice-aura-canvas-1" class="dice-aura-canvas" width="192" height="192"></canvas>
+          <span class="flick-hint-tag">ROLL</span>
+          <div id="dice-floor-shadow-1" class="dice-floor-shadow"></div>
+          <div id="dice-bounce-wrap-1" class="dice-bounce-wrap">
+            <div id="dice-cube-1" class="dice-cube">
+              <div class="dice-face face-1">
+                <span></span><span></span><span></span>
+                <span></span><span class="pip red"></span><span></span>
+                <span></span><span></span><span></span>
+              </div>
+              <div class="dice-face face-6">
+                <span class="pip"></span><span></span><span class="pip"></span>
+                <span class="pip"></span><span></span><span class="pip"></span>
+                <span class="pip"></span><span></span><span class="pip"></span>
+              </div>
+              <div class="dice-face face-2">
+                <span></span><span></span><span class="pip"></span>
+                <span></span><span></span><span></span>
+                <span class="pip"></span><span></span><span></span>
+              </div>
+              <div class="dice-face face-5">
+                <span class="pip"></span><span></span><span class="pip"></span>
+                <span></span><span class="pip"></span><span></span>
+                <span class="pip"></span><span></span><span class="pip"></span>
+              </div>
+              <div class="dice-face face-3">
+                <span class="pip"></span><span></span><span></span>
+                <span></span><span class="pip"></span><span></span>
+                <span></span><span></span><span class="pip"></span>
+              </div>
+              <div class="dice-face face-4">
+                <span class="pip"></span><span></span><span class="pip"></span>
+                <span></span><span></span><span></span>
+                <span class="pip"></span><span></span><span class="pip"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="turn-timer-bar"><div class="turn-timer-fill" id="pod-timer-1"></div></div>
+      </div>
+    </div>
+
+    <!-- Central 15x15 High-DPI Ludo Board -->
+    <div class="board-container anim-stagger" id="board-container" style="animation-delay:0.10s;">
+      <canvas id="ludo-board"></canvas>
+      <div class="turn-banner" id="turn-banner">Hadi's Turn — Tap or Flick Dice</div>
+    </div>
+
+    <!-- Bottom Player Pods (Blue 3 & Yellow 2) -->
+    <div class="players-row anim-stagger" style="animation-delay:0.14s;">
+      <div class="player-pod" id="pod-3">
+        <div class="speech-bubble" id="bubble-3"></div>
+        <div class="pod-avatar-wrap" style="background:#3b82f6;" id="pod-avatar-3">
+          <canvas class="pod-ring-canvas" id="ring-3" width="84" height="84"></canvas>
+        </div>
+        <div class="pod-info">
+          <div class="pod-name" id="pod-name-3">Pasha</div>
+          <div class="pod-sub" id="pod-home-3">Home: 0/4</div>
+        </div>
+        <div class="pod-last-roll" id="pod-last-3">-</div>
+        <div id="dice-pedestal-3" class="dice-pedestal pod-dice" data-seat="3" title="Tap or Flick Dice">
+          <canvas id="dice-aura-canvas-3" class="dice-aura-canvas" width="192" height="192"></canvas>
+          <span class="flick-hint-tag">ROLL</span>
+          <div id="dice-floor-shadow-3" class="dice-floor-shadow"></div>
+          <div id="dice-bounce-wrap-3" class="dice-bounce-wrap">
+            <div id="dice-cube-3" class="dice-cube">
+              <div class="dice-face face-1">
+                <span></span><span></span><span></span>
+                <span></span><span class="pip red"></span><span></span>
+                <span></span><span></span><span></span>
+              </div>
+              <div class="dice-face face-6">
+                <span class="pip"></span><span></span><span class="pip"></span>
+                <span class="pip"></span><span></span><span class="pip"></span>
+                <span class="pip"></span><span></span><span class="pip"></span>
+              </div>
+              <div class="dice-face face-2">
+                <span></span><span></span><span class="pip"></span>
+                <span></span><span></span><span></span>
+                <span class="pip"></span><span></span><span></span>
+              </div>
+              <div class="dice-face face-5">
+                <span class="pip"></span><span></span><span class="pip"></span>
+                <span></span><span class="pip"></span><span></span>
+                <span class="pip"></span><span></span><span class="pip"></span>
+              </div>
+              <div class="dice-face face-3">
+                <span class="pip"></span><span></span><span></span>
+                <span></span><span class="pip"></span><span></span>
+                <span></span><span></span><span class="pip"></span>
+              </div>
+              <div class="dice-face face-4">
+                <span class="pip"></span><span></span><span class="pip"></span>
+                <span></span><span></span><span></span>
+                <span class="pip"></span><span></span><span class="pip"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="turn-timer-bar"><div class="turn-timer-fill" id="pod-timer-3"></div></div>
+      </div>
+
+      <div class="player-pod" id="pod-2">
+        <div class="speech-bubble" id="bubble-2"></div>
+        <div class="pod-avatar-wrap" style="background:#f59e0b;" id="pod-avatar-2">
+          <canvas class="pod-ring-canvas" id="ring-2" width="84" height="84"></canvas>
+        </div>
+        <div class="pod-info">
+          <div class="pod-name" id="pod-name-2">Emir</div>
+          <div class="pod-sub" id="pod-home-2">Home: 0/4</div>
+        </div>
+        <div class="pod-last-roll" id="pod-last-2">-</div>
+        <div id="dice-pedestal-2" class="dice-pedestal pod-dice" data-seat="2" title="Tap or Flick Dice">
+          <canvas id="dice-aura-canvas-2" class="dice-aura-canvas" width="192" height="192"></canvas>
+          <span class="flick-hint-tag">ROLL</span>
+          <div id="dice-floor-shadow-2" class="dice-floor-shadow"></div>
+          <div id="dice-bounce-wrap-2" class="dice-bounce-wrap">
+            <div id="dice-cube-2" class="dice-cube">
+              <div class="dice-face face-1">
+                <span></span><span></span><span></span>
+                <span></span><span class="pip red"></span><span></span>
+                <span></span><span></span><span></span>
+              </div>
+              <div class="dice-face face-6">
+                <span class="pip"></span><span></span><span class="pip"></span>
+                <span class="pip"></span><span></span><span class="pip"></span>
+                <span class="pip"></span><span></span><span class="pip"></span>
+              </div>
+              <div class="dice-face face-2">
+                <span></span><span></span><span class="pip"></span>
+                <span></span><span></span><span></span>
+                <span class="pip"></span><span></span><span></span>
+              </div>
+              <div class="dice-face face-5">
+                <span class="pip"></span><span></span><span class="pip"></span>
+                <span></span><span class="pip"></span><span></span>
+                <span class="pip"></span><span></span><span class="pip"></span>
+              </div>
+              <div class="dice-face face-3">
+                <span class="pip"></span><span></span><span></span>
+                <span></span><span class="pip"></span><span></span>
+                <span></span><span></span><span class="pip"></span>
+              </div>
+              <div class="dice-face face-4">
+                <span class="pip"></span><span></span><span class="pip"></span>
+                <span></span><span></span><span></span>
+                <span class="pip"></span><span></span><span class="pip"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="turn-timer-bar"><div class="turn-timer-fill" id="pod-timer-2"></div></div>
+      </div>
+    </div>
+
+    <!-- Tactical Power-Up Cards Bar (Active in Power-Up Mode) -->
+    <div class="powerup-bar" id="powerup-bar">
+      <button class="canvas-btn btn-xs" data-btn-style="emerald" id="btn-card-shield" title="Shield lead pawn for 1 round">
+        <span class="btn-content" id="label-card-shield">SHIELD</span>
+      </button>
+      <button class="canvas-btn btn-xs" data-btn-style="gold" id="btn-card-boost" title="Add +2 steps to your roll">
+        <span class="btn-content" id="label-card-boost">BOOST +2</span>
+      </button>
+      <button class="canvas-btn btn-xs" data-btn-style="purple" id="btn-card-swap" title="Swap lead pawn with vulnerable foe">
+        <span class="btn-content" id="label-card-swap">SWAP</span>
+      </button>
+    </div>
+
+    <!-- Bottom Dock with Reactions, PTT Mic & Quick Roll -->
+    <div class="arena-dock anim-stagger" style="animation-delay:0.18s;">
+      <div class="dock-cluster">
+        <button class="canvas-btn btn-xs" data-btn-style="navy" id="btn-toggle-chat">
+          <span class="btn-content" id="label-chat-btn">React</span>
+        </button>
+        <button class="canvas-btn btn-xs" data-btn-style="slate" id="btn-ptt-mic" title="Push-to-Talk Voice Equalizer">
+          <span class="btn-content" id="label-mic-btn">Mic</span>
+        </button>
+      </div>
+
+      <button class="canvas-btn btn-sm" data-btn-style="gold" id="btn-quick-roll">
+        <span class="btn-content">Roll</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- AFK Auto-Pilot Banner -->
+  <div class="afk-banner" id="afk-banner">
+    <span>Royal Bot Auto-Pilot Active</span>
+    <button class="canvas-btn btn-xs" data-btn-style="gold" id="btn-resume-manual">
+      <span class="btn-content">Resume Manual</span>
+    </button>
+  </div>
+
+  <!-- Quick Reaction Drawer -->
+  <div class="chat-drawer" id="chat-drawer">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-size:12px;font-weight:800;color:var(--gold-light);">Royal Heraldic Reactions</span>
+      <button class="canvas-btn btn-xs" data-btn-style="slate" id="btn-close-chat">
+        <span class="btn-content">Close</span>
+      </button>
+    </div>
+    <div class="sticker-grid" id="sticker-grid"></div>
+  </div>
+
+  <!-- ==================== MULTI-PROFILE MANAGER MODAL ==================== -->
+  <div class="modal-overlay" id="modal-profiles">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">Royal Profiles &amp; Cloud Account</span>
+        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-profiles">
+          <span class="btn-content">Done</span>
+        </button>
+      </div>
+      <div class="cloud-acct-card" id="cloud-account-box">
+        <div style="min-width:0;">
+          <div style="font-size:12px;font-weight:900;color:#fff3b0;" id="cloud-acct-name">Guest Mode (Offline)</div>
+          <div style="font-size:10.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="cloud-acct-email">Sign in with Google for cloud save &amp; Live Rooms</div>
+        </div>
+        <button type="button" class="canvas-btn btn-xs" data-btn-style="gold" id="btn-cloud-auth-action">
+          <span class="btn-content" id="label-cloud-auth-action">Sign In</span>
+        </button>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <input type="text" class="royal-input" id="new-profile-input" placeholder="Enter new royal name..." maxlength="12" />
+        <button class="canvas-btn btn-sm" data-btn-style="gold" id="btn-create-profile">
+          <span class="btn-content">Create</span>
+        </button>
+      </div>
+      <div id="profiles-list-container" style="display:flex;flex-direction:column;gap:7px;"></div>
+    </div>
+  </div>
+
+  <!-- ==================== DAILY QUESTS & ACHIEVEMENTS VAULT MODAL ==================== -->
+  <div class="modal-overlay" id="modal-quests">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">Royal Bounties &amp; Vault</span>
+        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-quests">
+          <span class="btn-content">Close</span>
+        </button>
+      </div>
+      <div class="btn-row-2">
+        <button class="canvas-btn btn-sm quest-tab" data-btn-style="gold" data-qtab="quests">
+          <span class="btn-content">Daily Bounties</span>
+        </button>
+        <button class="canvas-btn btn-sm quest-tab" data-btn-style="slate" data-qtab="achievements">
+          <span class="btn-content">Achievements Vault</span>
+        </button>
+      </div>
+      <div id="quests-vault-container" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
+  <!-- ==================== LIVE ROOM CODE & MULTIPLAYER MODAL ==================== -->
+  <div class="modal-overlay" id="modal-room">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">Live Royal Rooms</span>
+        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-room">
+          <span class="btn-content">Close</span>
+        </button>
+      </div>
+
+      <div id="room-auth-gate" style="display:none;flex-direction:column;gap:10px;text-align:center;padding:8px 4px;">
+        <div style="font-size:12.5px;color:#cbd5e1;line-height:1.45;">
+          Sign in with your Google account to create or join real-time Live Multiplayer Rooms across devices.
+        </div>
+        <button type="button" class="google-royal-btn" id="btn-room-google-signin" style="height:42px;font-size:14px;">
+          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+          </svg>
+          <span>Sign in with Google</span>
+        </button>
+      </div>
+
+      <div id="room-live-panel" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;background:rgba(6,12,28,0.85);padding:10px 12px;border-radius:12px;border:1.5px solid var(--gold-mid);">
+          <div>
+            <div style="font-size:10px;color:var(--text-muted);font-weight:700;">ROYAL ROOM CODE</div>
+            <div id="room-code-display" style="font-size:20px;font-weight:900;letter-spacing:3px;color:var(--gold-light);">------</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="canvas-btn btn-xs" data-btn-style="slate" id="btn-copy-room">
+              <span class="btn-content">Copy</span>
+            </button>
+            <button type="button" class="canvas-btn btn-xs" data-btn-style="navy" id="btn-regen-room">
+              <span class="btn-content">Create New</span>
+            </button>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:6px;">
+          <input type="text" class="royal-input" id="join-room-input" placeholder="Enter 6-digit code..." maxlength="6" inputmode="numeric" />
+          <button type="button" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-join-room">
+            <span class="btn-content">Join Room</span>
+          </button>
+        </div>
+
+        <div id="room-host-controls" style="display:flex;flex-direction:column;gap:6px;">
+          <div class="pill-row">
+            <button type="button" class="opt-pill room-mode-pill selected" data-rmode="2P">2P Duel</button>
+            <button type="button" class="opt-pill room-mode-pill" data-rmode="4P">4P Arena</button>
+            <button type="button" class="opt-pill room-mode-pill" data-rmode="2V2">2v2 Team</button>
+          </div>
+          <div class="pill-row">
+            <button type="button" class="opt-pill room-var-pill selected" data-rvar="CLASSIC">Classic</button>
+            <button type="button" class="opt-pill room-var-pill" data-rvar="RUSH">Quick Rush</button>
+            <button type="button" class="opt-pill room-var-pill" data-rvar="POWER">Power-Ups</button>
+          </div>
+        </div>
+
+        <div class="room-roster-grid" id="room-seats-roster"></div>
+
+        <div id="room-status-banner" style="font-size:11.5px;font-weight:800;color:#34d399;text-align:center;">
+          Create a room or enter a 6-digit code to battle live!
+        </div>
+
+        <div class="btn-row-2" id="room-action-row" style="display:none;">
+          <button type="button" class="canvas-btn btn-sm" data-btn-style="crimson" id="btn-leave-live-room">
+            <span class="btn-content">Leave Room</span>
+          </button>
+          <button type="button" class="canvas-btn btn-sm" data-btn-style="gold" id="btn-start-live-room">
+            <span class="btn-content">Start Live Match</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ARMORY SHOP MODAL ==================== -->
+  <div class="modal-overlay" id="modal-armory">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">Royal Armory &amp; Skins</span>
+        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-armory">
+          <span class="btn-content">Done</span>
+        </button>
+      </div>
+      <div class="btn-row-3">
+        <button class="canvas-btn btn-sm armory-tab" data-btn-style="gold" data-tab="dice">
+          <span class="btn-content">3D Dice</span>
+        </button>
+        <button class="canvas-btn btn-sm armory-tab" data-btn-style="slate" data-tab="pawn">
+          <span class="btn-content">Pawns</span>
+        </button>
+        <button class="canvas-btn btn-sm armory-tab" data-btn-style="slate" data-tab="board">
+          <span class="btn-content">Boards</span>
+        </button>
+      </div>
+      <div class="armory-grid" id="armory-items-grid"></div>
+    </div>
+  </div>
+
+  <!-- ==================== DAILY SPIN WHEEL MODAL ==================== -->
+  <div class="modal-overlay" id="modal-wheel">
+    <div class="modal-box" style="align-items:center;text-align:center;">
+      <div class="modal-header" style="width:100%;">
+        <span class="modal-title">Daily Royal Fortune Wheel</span>
+        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-wheel">
+          <span class="btn-content">Close</span>
+        </button>
+      </div>
+      <canvas id="wheel-canvas" width="260" height="260" style="width:230px;height:230px;border-radius:50%;"></canvas>
+      <div id="wheel-status-text" style="font-size:12px;font-weight:800;color:var(--gold-light);">Spin for up to 10,000 Royal Coins!</div>
+      <button class="canvas-btn btn-lg" data-btn-style="gold" data-btn-sheen="true" id="btn-spin-now" style="width:100%;">
+        <span class="btn-content">SPIN FORTUNE WHEEL</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== RULES MODAL ==================== -->
+  <div class="modal-overlay" id="modal-rules">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">Grand Imperial Rules</span>
+        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-rules">
+          <span class="btn-content">Got It</span>
+        </button>
+      </div>
+      <div class="rules-list">
+        <p><strong>1. Classic &amp; Quick Rush:</strong> Roll a <strong>6</strong> to deploy pawns from your yard. Quick Rush starts with 1 pawn already deployed on your start square.</p>
+        <p><strong>2. Power-Up Cards Mode:</strong> Each player commands 3 one-time tactical cards: <strong>SHIELD</strong> (1-round capture immunity), <strong>BOOST +2</strong> (+2 steps on your roll), and <strong>SWAP</strong> (teleport-swap with a vulnerable opponent pawn).</p>
+        <p><strong>3. Bonus Rolls &amp; Triple-Six:</strong> Rolling a <strong>6</strong>, capturing an opponent, or entering the central crown grants +1 extra roll. Three consecutive 6s forfeit your turn.</p>
+        <p><strong>4. Kill Cam &amp; Replay:</strong> Captures trigger a 1.32x cinematic zoom-in kill cam and are saved for instant highlight replay on the victory podium.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== VICTORY PODIUM & HIGHLIGHT REPLAY MODAL ==================== -->
+  <div class="modal-overlay" id="modal-victory">
+    <div class="modal-box" style="text-align:center;">
+      <div class="modal-header" style="justify-content:center;">
+        <span class="modal-title" id="victory-headline">ROYAL VICTORY!</span>
+      </div>
+      <div id="victory-reward-banner" style="font-size:13px;font-weight:900;color:#10b981;"></div>
+
+      <!-- Mini Highlight Replay Canvas -->
+      <div id="replay-wrapper" style="display:none;flex-direction:column;align-items:center;gap:5px;background:rgba(6,12,28,0.85);padding:8px;border-radius:14px;border:1.5px solid var(--gold-mid);">
+        <div style="font-size:10px;font-weight:800;color:var(--gold-light);letter-spacing:0.5px;">DECISIVE KILL CAM HIGHLIGHT</div>
+        <canvas id="replay-canvas" width="220" height="220" style="width:180px;height:180px;border-radius:10px;border:1.5px solid rgba(245,185,50,0.4);"></canvas>
+      </div>
+
+      <div class="podium-list" id="victory-podium-list"></div>
+
+      <button class="canvas-btn btn-sm" data-btn-style="purple" id="btn-watch-replay" style="display:none;width:100%;">
+        <span class="btn-content" id="label-watch-replay">Watch Best Capture Replay</span>
+      </button>
+
+      <div class="btn-row-2" style="margin-top:2px;">
+        <button class="canvas-btn" data-btn-style="slate" id="btn-victory-lobby">
+          <span class="btn-content">Main Lobby</span>
+        </button>
+        <button class="canvas-btn" data-btn-style="gold" data-btn-sheen="true" id="btn-victory-next">
+          <span class="btn-content" id="label-victory-next">Play Again</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="storage.js"></script>
+  <script src="assets.js"></script>
+  <script src="audio.js"></script>
+  <script src="dice.js"></script>
+  <script src="board.js"></script>
+  <script src="lobby.js"></script>
+  <script src="game.js"></script>
+  <script type="module" src="firebase-sync.js"></script>
+</body>
+  </html>

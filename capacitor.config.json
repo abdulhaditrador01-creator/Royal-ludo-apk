@@ -1,0 +1,8 @@
+{
+"appId": "com.easehub.ludoroyal",
+"appName": "Ludo royal",
+"webDir": "www",
+"server": {
+"androidScheme": "https"
+}
+}

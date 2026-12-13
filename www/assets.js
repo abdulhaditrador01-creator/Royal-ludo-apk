@@ -1,0 +1,341 @@
+/**
+ * =========================================================================
+ * BESPOKE SVG ICONS, BUTTON METALLIC SHADER & PROCEDURAL PBR TEXTURES
+ * =========================================================================
+ */
+const SVG_ICONS = {
+  crown: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><path d="M3 18L2 7l5.5 4L12 4l4.5 7L22 7l-1 11H3zm0 2h18v2H3v-2z" fill="#f5b932" stroke="#fff3b0" stroke-width="1.2"/></svg>`,
+  coin: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" fill="#f5b932" stroke="#fff3b0" stroke-width="1.8"/><circle cx="12" cy="12" r="6" stroke="#92400e" stroke-width="1.4"/><path d="M12 8.5v7M10 10.5h4M10 13.5h4" stroke="#78350f" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+  trophy: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><path d="M7 4h10v6a5 5 0 01-10 0V4z" fill="#f5b932" stroke="#fff3b0" stroke-width="1.4"/><path d="M7 6H4a2 2 0 000 4h3M17 6h3a2 2 0 010 4h-3M12 15v4M8 20h8" stroke="#fff3b0" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+  star: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><polygon points="12,2 15,8.8 22,9.5 16.8,14.2 18.2,21 12,17.4 5.8,21 7.2,14.2 2,9.5 9,8.8" fill="#f5b932" stroke="#fff3b0" stroke-width="1.3"/></svg>`,
+  soundOn: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="#fff3b0"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12" stroke="#f5b932" stroke-width="2" stroke-linecap="round"/></svg>`,
+  soundOff: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="#94a3b8"/><path d="M16 9l5 6M21 9l-5 6" stroke="#ef3340" stroke-width="2" stroke-linecap="round"/></svg>`,
+  hallOn: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><path d="M9 18V5l12-2v13" stroke="#fff3b0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" fill="#f5b932"/><circle cx="18" cy="16" r="3" fill="#f5b932"/></svg>`,
+  hallOff: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><path d="M9 18V5l12-2v13" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" fill="#64748b"/><circle cx="18" cy="16" r="3" fill="#64748b"/><path d="M3 3l18 18" stroke="#ef3340" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+  book: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><path d="M4 5a2 2 0 012-2h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5z" fill="#1e3a8a" stroke="#f5b932" stroke-width="1.6"/><path d="M8 7h8M8 11h8M8 15h5" stroke="#fff3b0" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+  wheel: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" fill="#065f46" stroke="#fff3b0" stroke-width="1.6"/><path d="M12 2.5v19M2.5 12h19M5.3 5.3l13.4 13.4M18.7 5.3L5.3 18.7" stroke="#f5b932" stroke-width="1.3"/><circle cx="12" cy="12" r="2.8" fill="#f5b932"/></svg>`,
+  shield: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><path d="M12 2l8 3.5v6.5c0 5.2-3.4 9.2-8 10.5-4.6-1.3-8-5.3-8-10.5V5.5L12 2z" fill="#6d28d9" stroke="#fff3b0" stroke-width="1.5"/><path d="M12 7v10M8.5 11h7" stroke="#f5b932" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+  scroll: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><rect x="5" y="3" width="14" height="18" rx="3" fill="#1d4ed8" stroke="#fff3b0" stroke-width="1.5"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#f5b932" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+  antenna: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="2.5" fill="#fff3b0"/><path d="M8.5 8.5a5 5 0 000 7M15.5 8.5a5 5 0 010 7M5.5 5.5a9 9 0 000 13M18.5 5.5a9 9 0 010 13" stroke="#f5b932" stroke-width="1.7" stroke-linecap="round"/></svg>`,
+  mic: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><rect x="9" y="3" width="6" height="10" rx="3" fill="#fff3b0"/><path d="M5 11a7 7 0 0014 0M12 18v3M9 21h6" stroke="#f5b932" stroke-width="1.7" stroke-linecap="round"/></svg>`,
+  bolt: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><polygon points="13,2 4,14 11,14 10,22 20,10 13,10" fill="#fff3b0" stroke="#78350f" stroke-width="1.2"/></svg>`,
+  swap: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><path d="M7 7h12l-3-3M17 17H5l3 3" stroke="#fff3b0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  chat: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><path d="M4 5h16a2 2 0 012 2v8a2 2 0 01-2 2H9l-5 4v-4H4a2 2 0 01-2-2V7a2 2 0 012-2z" fill="#1d4ed8" stroke="#fff3b0" stroke-width="1.5"/><circle cx="8.5" cy="11" r="1.2" fill="#fff3b0"/><circle cx="12" cy="11" r="1.2" fill="#fff3b0"/><circle cx="15.5" cy="11" r="1.2" fill="#fff3b0"/></svg>`,
+  stickerCrown: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><path d="M3 18L2 7l5.5 4L12 4l4.5 7L22 7l-1 11H3z" fill="#f5b932" stroke="#78350f" stroke-width="1.3"/></svg>`,
+  stickerSix: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="4" fill="#10b981" stroke="#fff3b0" stroke-width="1.4"/><circle cx="8" cy="8" r="1.5" fill="#fff"/><circle cx="16" cy="8" r="1.5" fill="#fff"/><circle cx="8" cy="12" r="1.5" fill="#fff"/><circle cx="16" cy="12" r="1.5" fill="#fff"/><circle cx="8" cy="16" r="1.5" fill="#fff"/><circle cx="16" cy="16" r="1.5" fill="#fff"/></svg>`,
+  stickerClock: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="#2563eb" stroke="#fff3b0" stroke-width="1.5"/><path d="M12 7v5l3.5 2" stroke="#fff3b0" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+  stickerShield: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6l7-3z" fill="#9333ea" stroke="#fff3b0" stroke-width="1.4"/></svg>`,
+  stickerSword: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><path d="M19 4L9 14M15 4h4v4M6 15l3 3M4 20l4-2" stroke="#ef3340" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  stickerStar: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><polygon points="12,2.5 14.9,8.8 21.8,9.5 16.5,14 18.1,20.8 12,17.2 5.9,20.8 7.5,14 2.2,9.5 9.1,8.8" fill="#eab308" stroke="#fff3b0" stroke-width="1.2"/></svg>`,
+  avatar0: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8.5" r="4" fill="#fff3b0"/><path d="M5 20c0-3.8 3.1-6.5 7-6.5s7 2.7 7 6.5" fill="#fff3b0"/><path d="M8 4l2 2 2-2.5L14 6l2-2" stroke="#f5b932" stroke-width="1.5"/></svg>`,
+  avatar1: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8.5" r="4" fill="#ecfdf5"/><path d="M5 20c0-3.8 3.1-6.5 7-6.5s7 2.7 7 6.5" fill="#ecfdf5"/><polygon points="12,2 14,5 10,5" fill="#fff3b0"/></svg>`,
+  avatar2: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8.5" r="4" fill="#fffbeb"/><path d="M5 20c0-3.8 3.1-6.5 7-6.5s7 2.7 7 6.5" fill="#fffbeb"/><rect x="8" y="3" width="8" height="2" rx="1" fill="#78350f"/></svg>`,
+  avatar3: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8.5" r="4" fill="#eff6ff"/><path d="M5 20c0-3.8 3.1-6.5 7-6.5s7 2.7 7 6.5" fill="#eff6ff"/><circle cx="12" cy="3.5" r="1.5" fill="#fff3b0"/></svg>`
+};
+
+const STICKER_PACK = [
+  { id: 0, label: 'Well Played!', icon: SVG_ICONS.stickerCrown },
+  { id: 1, label: 'Royal Six!', icon: SVG_ICONS.stickerSix },
+  { id: 2, label: 'Hurry Up!', icon: SVG_ICONS.stickerClock },
+  { id: 3, label: 'Oops! Sorry', icon: SVG_ICONS.stickerShield },
+  { id: 4, label: 'Revenge Soon!', icon: SVG_ICONS.stickerSword },
+  { id: 5, label: 'Good Luck!', icon: SVG_ICONS.stickerStar }
+];
+
+const BTN_PALETTES = {
+  gold:    { top: '#fff2a6', mid: '#f5b932', bot: '#b46908', lip: '#6b3b02', border: '#fff9d2' },
+  navy:    { top: '#2b4c9b', mid: '#172b5e', bot: '#0c1736', lip: '#050a18', border: '#f5b932' },
+  slate:   { top: '#334155', mid: '#1e293b', bot: '#0f172a', lip: '#060a12', border: 'rgba(255,255,255,0.28)' },
+  emerald: { top: '#34d399', mid: '#059669', bot: '#065f46', lip: '#022c22', border: '#a7f3d0' },
+  purple:  { top: '#a78bfa', mid: '#6d28d9', bot: '#4c1d95', lip: '#2e1065', border: '#ddd6fe' },
+  crimson: { top: '#f87171', mid: '#dc2626', bot: '#991b1b', lip: '#450a0a', border: '#fecaca' }
+};
+
+function renderCanvasButton(btn, sheenProgress = -1) {
+  try {
+    const rect = btn.getBoundingClientRect();
+    const w = Math.max(24, Math.round(rect.width || btn.offsetWidth || 72));
+    const h = Math.max(24, Math.round(rect.height || btn.offsetHeight || 32));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    let c = btn.querySelector('canvas.btn-bg-canvas');
+    if (!c) {
+      c = document.createElement('canvas');
+      c.className = 'btn-bg-canvas';
+      btn.insertBefore(c, btn.firstChild);
+    }
+
+    if (c.width !== w * dpr || c.height !== h * dpr) {
+      c.width = w * dpr;
+      c.height = h * dpr;
+    }
+
+    const bctx = c.getContext('2d');
+    bctx.save();
+    bctx.scale(dpr, dpr);
+    bctx.clearRect(0, 0, w, h);
+
+    const styleName = btn.getAttribute('data-btn-style') || 'navy';
+    const pal = BTN_PALETTES[styleName] || BTN_PALETTES.navy;
+    const r = Math.min(11, h * 0.32);
+    const lipH = 3.0;
+
+    bctx.beginPath();
+    bctx.roundRect(0, lipH, w, h - lipH, r);
+    bctx.fillStyle = pal.lip;
+    bctx.fill();
+
+    const bodyGrad = bctx.createLinearGradient(0, 0, 0, h - lipH);
+    bodyGrad.addColorStop(0, pal.top);
+    bodyGrad.addColorStop(0.45, pal.mid);
+    bodyGrad.addColorStop(1, pal.bot);
+
+    bctx.beginPath();
+    bctx.roundRect(0, 0, w, h - lipH, r);
+    bctx.fillStyle = bodyGrad;
+    bctx.fill();
+
+    bctx.save();
+    bctx.beginPath();
+    bctx.roundRect(1.5, 1.5, w - 3, (h - lipH) * 0.48, r);
+    const gloss = bctx.createLinearGradient(0, 0, 0, (h - lipH) * 0.48);
+    gloss.addColorStop(0, 'rgba(255,255,255,0.45)');
+    gloss.addColorStop(1, 'rgba(255,255,255,0.03)');
+    bctx.fillStyle = gloss;
+    bctx.fill();
+    bctx.restore();
+
+    if (sheenProgress >= 0 && sheenProgress <= 1) {
+      bctx.save();
+      bctx.beginPath();
+      bctx.roundRect(0, 0, w, h - lipH, r);
+      bctx.clip();
+      const sx = -w * 0.3 + sheenProgress * (w * 1.6);
+      const sGrad = bctx.createLinearGradient(sx - 24, 0, sx + 24, h);
+      sGrad.addColorStop(0, 'rgba(255,255,255,0)');
+      sGrad.addColorStop(0.5, 'rgba(255,255,255,0.48)');
+      sGrad.addColorStop(1, 'rgba(255,255,255,0)');
+      bctx.fillStyle = sGrad;
+      bctx.fillRect(0, 0, w, h);
+      bctx.restore();
+    }
+
+    bctx.beginPath();
+    bctx.roundRect(0.75, 0.75, w - 1.5, h - lipH - 1.5, r);
+    bctx.lineWidth = 1.25;
+    bctx.strokeStyle = pal.border;
+    bctx.stroke();
+    bctx.restore();
+  } catch (e) {}
+}
+
+function refreshAllCanvasButtons() {
+  document.querySelectorAll('.canvas-btn').forEach(btn => renderCanvasButton(btn, -1));
+}
+
+const PBR_TEXTURES = {
+  marble: null, emerald: null, desert: null, goldLeaf: null,
+  cyber: null, forest: null, glacier: null, oasis: null
+};
+
+function generateProceduralTexturesAsync() {
+  const texSize = 128;
+  const grid = new Float32Array(1024);
+  let seed = 48271;
+  for (let i = 0; i < 1024; i++) {
+    seed = (seed * 16807) % 2147483647;
+    grid[i] = (seed - 1) / 2147483646;
+  }
+
+  const sampleNoise = (x, y) => {
+    const xi = Math.floor(x) & 31, yi = Math.floor(y) & 31;
+    const xf = x - Math.floor(x), yf = y - Math.floor(y);
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const x1 = (xi + 1) & 31, y1 = (yi + 1) & 31;
+    const a = grid[(yi << 5) + xi], b = grid[(yi << 5) + x1];
+    const c = grid[(y1 << 5) + xi], d = grid[(y1 << 5) + x1];
+    return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+  };
+
+  const fbm = (x, y) => 0.55 * sampleNoise(x, y) + 0.30 * sampleNoise(x * 2.03, y * 2.03) + 0.15 * sampleNoise(x * 4.07, y * 4.07);
+
+  const buildTex = (pixelFn) => {
+    const off = document.createElement('canvas');
+    off.width = texSize;
+    off.height = texSize;
+    const octx = off.getContext('2d');
+    const img = octx.createImageData(texSize, texSize);
+    const data = img.data;
+    for (let y = 0; y < texSize; y++) {
+      const v = y / texSize;
+      for (let x = 0; x < texSize; x++) {
+        const u = x / texSize;
+        const idx = (y * texSize + x) << 2;
+        const [r, g, b] = pixelFn(u, v);
+        data[idx] = r; data[idx + 1] = g; data[idx + 2] = b; data[idx + 3] = 255;
+      }
+    }
+    octx.putImageData(img, 0, 0);
+    return off;
+  };
+
+  const tasks = [
+    () => {
+      PBR_TEXTURES.marble = buildTex((u, v) => {
+        const n = fbm(u * 6, v * 6);
+        const vein = Math.pow(Math.abs(Math.sin((u * 3.5 + v * 2.5 + n * 2.6) * Math.PI)), 0.28);
+        return [Math.round(220 + vein * 34), Math.round(213 + vein * 38), Math.round(198 + vein * 44)];
+      });
+    },
+    () => {
+      PBR_TEXTURES.emerald = buildTex((u, v) => {
+        const n = fbm(u * 7, v * 7);
+        const band = Math.pow(Math.abs(Math.sin((u * 4 + v * 3 + n * 3.2) * Math.PI)), 0.45);
+        return [Math.round(8 + band * 16), Math.round(36 + band * 46), Math.round(28 + band * 34)];
+      });
+    },
+    () => {
+      PBR_TEXTURES.desert = buildTex((u, v) => {
+        const n = fbm(u * 5, v * 12);
+        const strata = Math.sin((v * 16 + n * 3.0) * Math.PI) * 0.5 + 0.5;
+        return [Math.round(226 + strata * 22), Math.round(198 + strata * 24), Math.round(150 + strata * 26)];
+      });
+    },
+    () => {
+      PBR_TEXTURES.goldLeaf = buildTex((u, v) => {
+        const gleam = 0.74 + fbm(u * 18, v * 3) * 0.26;
+        return [Math.min(255, Math.round(250 * gleam)), Math.min(255, Math.round(194 * gleam)), Math.min(255, Math.round(62 * gleam))];
+      });
+    },
+    () => {
+      PBR_TEXTURES.cyber = buildTex((u, v) => {
+        const grain = fbm(u * 26, v * 4);
+        const rivet = ((Math.floor(u * 30) % 4 === 0) && (Math.floor(v * 30) % 4 === 0)) ? 26 : 0;
+        const base = 115 + grain * 42 + rivet;
+        return [Math.min(255, Math.round(base)), Math.min(255, Math.round(base + 8)), Math.min(255, Math.round(base + 22))];
+      });
+    },
+    () => {
+      PBR_TEXTURES.forest = buildTex((u, v) => {
+        const n = fbm(u * 9, v * 9);
+        const moss = Math.max(0, Math.sin((u * 7 + n * 3.1) * Math.PI));
+        return [
+          Math.round(88 + n * 44 - moss * 22),
+          Math.round(98 + n * 48 + moss * 28),
+          Math.round(74 + n * 34 - moss * 14)
+        ];
+      });
+    },
+    () => {
+      PBR_TEXTURES.glacier = buildTex((u, v) => {
+        const n = fbm(u * 8, v * 8);
+        const facet = Math.pow(Math.abs(Math.cos((u * 5 - v * 4 + n * 2.5) * Math.PI)), 0.35);
+        return [
+          Math.round(182 + facet * 64),
+          Math.round(224 + facet * 28),
+          Math.round(244 + facet * 11)
+        ];
+      });
+    },
+    () => {
+      PBR_TEXTURES.oasis = buildTex((u, v) => {
+        const n = fbm(u * 6, v * 10);
+        const ripple = Math.sin((u * 6 + v * 12 + n * 2.4) * Math.PI) * 0.5 + 0.5;
+        return [
+          Math.round(224 + ripple * 24),
+          Math.round(192 + ripple * 26),
+          Math.round(138 + ripple * 28)
+        ];
+      });
+    }
+  ];
+
+  let step = 0;
+  const runStep = () => {
+    if (step < tasks.length) {
+      tasks[step++]();
+      requestAnimationFrame(runStep);
+    }
+  };
+  requestAnimationFrame(runStep);
+}
+
+// Ambient Backdrop Renderer
+const ambientEmbers = Array.from({ length: 32 }, () => ({
+  x: Math.random(),
+  y: Math.random(),
+  vx: (Math.random() - 0.5) * 0.00045,
+  vy: -0.00035 - Math.random() * 0.00065,
+  size: 1.5 + Math.random() * 2.6,
+  alpha: 0.25 + Math.random() * 0.6,
+  phase: Math.random() * Math.PI * 2,
+  isBokeh: Math.random() < 0.24
+}));
+
+function resizeBackdropCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  backdropCanvas.width = w * dpr;
+  backdropCanvas.height = h * dpr;
+  abctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function renderAmbientBackdrop() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  abctx.clearRect(0, 0, w, h);
+
+  const bgGrad = abctx.createRadialGradient(w * 0.5, h * 0.22, 20, w * 0.5, h * 0.55, Math.max(w, h) * 0.85);
+  bgGrad.addColorStop(0, '#1c336b');
+  bgGrad.addColorStop(0.55, '#0b142c');
+  bgGrad.addColorStop(1, '#040812');
+  abctx.fillStyle = bgGrad;
+  abctx.fillRect(0, 0, w, h);
+
+  abctx.save();
+  abctx.translate(w * 0.5, h * 0.16);
+  abctx.rotate(state.animPulse * 0.0022);
+  for (let i = 0; i < 6; i++) {
+    abctx.save();
+    abctx.rotate((Math.PI * 2 * i) / 6);
+    const rayGrad = abctx.createLinearGradient(0, 0, 0, Math.max(w, h) * 0.9);
+    rayGrad.addColorStop(0, 'rgba(245, 185, 50, 0.10)');
+    rayGrad.addColorStop(1, 'rgba(245, 185, 50, 0)');
+    abctx.fillStyle = rayGrad;
+    abctx.beginPath();
+    abctx.moveTo(-14, 0);
+    abctx.lineTo(14, 0);
+    abctx.lineTo(95, Math.max(w, h) * 0.9);
+    abctx.lineTo(-95, Math.max(w, h) * 0.9);
+    abctx.closePath();
+    abctx.fill();
+    abctx.restore();
+  }
+  abctx.restore();
+
+  ambientEmbers.forEach(em => {
+    em.x = (em.x + em.vx + 1) % 1;
+    em.y += em.vy;
+    if (em.y < -0.05) { em.y = 1.05; em.x = Math.random(); }
+    const px = em.x * w, py = em.y * h;
+    const pulse = 0.55 + Math.sin(state.animPulse * 0.04 + em.phase) * 0.45;
+    abctx.save();
+    abctx.globalAlpha = em.alpha * pulse;
+    if (em.isBokeh) {
+      const bGrad = abctx.createRadialGradient(px, py, 1, px, py, em.size * 5.2);
+      bGrad.addColorStop(0, 'rgba(255, 243, 176, 0.55)');
+      bGrad.addColorStop(1, 'rgba(245, 185, 50, 0)');
+      abctx.fillStyle = bGrad;
+      abctx.beginPath();
+      abctx.arc(px, py, em.size * 5.2, 0, Math.PI * 2);
+      abctx.fill();
+    } else {
+      abctx.fillStyle = '#fff0a6';
+      abctx.beginPath();
+      abctx.arc(px, py, em.size, 0, Math.PI * 2);
+      abctx.fill();
+    }
+    abctx.restore();
+  });
+}

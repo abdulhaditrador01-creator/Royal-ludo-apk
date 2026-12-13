@@ -1,0 +1,102 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated player profile, economy, quests, achievements, and Armory cosmetics.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "coins": { "type": "integer" },
+        "trophies": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "totalSixes": { "type": "integer" },
+        "loginStreak": { "type": "integer" },
+        "lastWheelDate": { "type": "string", "maxLength": 40 },
+        "questDate": { "type": "string", "maxLength": 40 },
+        "quests": { "type": "object" },
+        "claimedQuests": { "type": "array" },
+        "achievements": { "type": "array" },
+        "unlocked": { "type": "object" },
+        "equipped": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "coins", "trophies", "xp", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII player ranking entry for the Imperial Hall of Fame.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "trophies": { "type": "integer" },
+        "coins": { "type": "integer" },
+        "level": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "trophies", "coins", "level", "updatedAt"]
+    },
+    "LiveRoom": {
+      "title": "LiveRoom",
+      "description": "Real-time multiplayer Ludo room state synchronized across connected players.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["waiting", "playing", "finished"] },
+        "mode": { "type": "string", "enum": ["2P", "4P", "2V2"] },
+        "variant": { "type": "string", "enum": ["CLASSIC", "RUSH", "POWER"] },
+        "stake": { "type": "integer" },
+        "playerUids": { "type": "array" },
+        "seats": { "type": "array" },
+        "currentTurn": { "type": "integer" },
+        "phase": { "type": "string", "enum": ["ROLL", "ROLLING", "SELECT", "MOVING", "GAMEOVER"] },
+        "diceValue": { "type": "integer" },
+        "rawRoll": { "type": "integer" },
+        "consecutiveSixes": { "type": "integer" },
+        "boostActive": { "type": "boolean" },
+        "powerCards": { "type": "array" },
+        "tokens": { "type": "array" },
+        "validMoves": { "type": "array" },
+        "rankings": { "type": "array" },
+        "stats": { "type": "array" },
+        "lastEvent": { "type": "object" },
+        "winnerOrder": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomCode",
+        "hostUid",
+        "status",
+        "mode",
+        "variant",
+        "stake",
+        "playerUids",
+        "seats",
+        "currentTurn",
+        "phase",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner-only user profile document storing coins, trophies, quests, achievements, and Armory gear."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public-to-signed-in Imperial Hall of Fame ranking entries (no PII)."
+    },
+    "/rooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/LiveRoom" },
+      "description": "Real-time multiplayer Ludo room state keyed by 6-digit roomCode."
+    }
+  }
+}
