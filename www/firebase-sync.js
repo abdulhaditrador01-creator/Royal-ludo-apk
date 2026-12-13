@@ -44,6 +44,8 @@ let app = null;
 let auth = null;
 let db = null;
 let googleProvider = null;
+let firebaseCfg = null;
+let authorizedDomainsList = null;
 let currentUser = null;
 let authReady = false;
 let cloudSyncTimer = null;
@@ -96,10 +98,38 @@ function showScreen(targetId) {
 }
 
 function setEntryStatus(msg, isError = false) {
-  const el = document.getElementById('entry-auth-status');
-  if (!el) return;
-  el.textContent = msg;
-  el.classList.toggle('is-error', isError);
+  ['entry-auth-status', 'room-auth-status'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.toggle('is-error', isError);
+  });
+}
+
+function isHostAllowedByFirebase(hostname, domains) {
+  if (!Array.isArray(domains) || domains.length === 0) return true;
+  const host = String(hostname || '').toLowerCase();
+  if (!host) return false;
+  return domains.some((d) => {
+    const domain = String(d || '').toLowerCase();
+    if (!domain) return false;
+    return host === domain || host.endsWith(`.${domain}`);
+  });
+}
+
+async function prefetchAuthorizedDomains(apiKey) {
+  if (!apiKey) return;
+  try {
+    const url = `https://www.googleapis.com/identitytoolkit/v3/relyingparty/getProjectConfig?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (Array.isArray(data?.authorizedDomains)) {
+      authorizedDomainsList = data.authorizedDomains;
+    }
+  } catch (_err) {
+    // Keep null so we do not falsely block signInWithPopup when offline
+  }
 }
 
 function updateAccountUI() {
@@ -306,23 +336,69 @@ window.refreshCloudLeaderboard = async function () {
 
 // ==================== GOOGLE SIGN-IN & SIGN-OUT ====================
 async function handleGoogleSignIn() {
-  if (!auth || !googleProvider) return;
-  const btn = document.getElementById('btn-google-signin');
-  if (btn) btn.disabled = true;
+  if (!auth || !googleProvider) {
+    setEntryStatus('Cloud connection unavailable. Play Offline as Guest or check your connection.', true);
+    return;
+  }
+
+  const isNativeCap = Boolean(
+    window.Capacitor &&
+      typeof window.Capacitor.isNativePlatform === 'function' &&
+      window.Capacitor.isNativePlatform()
+  );
+  const currentHost = window.location.hostname || 'localhost';
+  const currentProto = window.location.protocol || '';
+
+  if (
+    authorizedDomainsList &&
+    (!isHostAllowedByFirebase(currentHost, authorizedDomainsList) ||
+      (currentProto !== 'http:' && currentProto !== 'https:'))
+  ) {
+    const projId = firebaseCfg?.projectId || 'your Firebase project';
+    if (isNativeCap) {
+      setEntryStatus(
+        `Android APK runs on "${currentHost}", which is not authorized in Firebase Auth (${projId}) yet. Use Play Offline as Guest or test Google Login on the web app.`,
+        true
+      );
+    } else {
+      setEntryStatus(
+        `Domain "${currentHost}" is not authorized in Firebase Auth (${projId}). Add "${currentHost}" under Firebase Console → Authentication → Settings → Authorized domains.`,
+        true
+      );
+    }
+    return;
+  }
+
+  const btns = [
+    document.getElementById('btn-google-signin'),
+    document.getElementById('btn-room-google-signin')
+  ].filter(Boolean);
+  btns.forEach((b) => {
+    b.disabled = true;
+  });
   setEntryStatus('Opening Google Royal Gate...');
+
   try {
     await signInWithPopup(auth, googleProvider);
   } catch (err) {
     const code = err?.code || '';
-    const isNativeCap = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
-    if (isNativeCap && (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment')) {
+    if (
+      isNativeCap &&
+      (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment')
+    ) {
       try {
         await signInWithRedirect(auth, googleProvider);
         return;
       } catch (redirErr) {
         setEntryStatus(`Sign-in failed: ${redirErr?.message || 'Please try again.'}`, true);
       }
-    } else if (code === 'auth/popup-closed-by-user') {
+    } else if (code === 'auth/unauthorized-domain') {
+      const projId = firebaseCfg?.projectId || 'your Firebase project';
+      setEntryStatus(
+        `Domain "${currentHost}" is not authorized in Firebase Auth (${projId}). Add it in Firebase Console → Authentication → Settings → Authorized domains.`,
+        true
+      );
+    } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
       setEntryStatus('Sign-in popup closed. Tap Continue with Google to try again.', true);
     } else if (code === 'auth/popup-blocked') {
       setEntryStatus('Popup was blocked by browser. Please allow popups and try again.', true);
@@ -330,7 +406,9 @@ async function handleGoogleSignIn() {
       setEntryStatus(`Sign-in failed: ${err?.message || 'Please try again.'}`, true);
     }
   } finally {
-    if (btn) btn.disabled = false;
+    btns.forEach((b) => {
+      b.disabled = false;
+    });
   }
 }
 
@@ -906,12 +984,14 @@ async function initFirebase() {
   try {
     const res = await fetch('./firebase-applet-config.json');
     const cfg = await res.json();
+    firebaseCfg = cfg;
     app = initializeApp(cfg);
     auth = getAuth(app);
     db = getFirestore(app, cfg.firestoreDatabaseId);
     googleProvider = new GoogleAuthProvider();
     googleProvider.setCustomParameters({ prompt: 'select_account' });
 
+    prefetchAuthorizedDomains(cfg.apiKey);
     testConnection();
     getRedirectResult(auth).catch(() => {});
 
