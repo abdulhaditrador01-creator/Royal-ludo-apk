@@ -267,28 +267,6 @@
       color: #94a3b8;
       font-weight: 600;
     }
-    .google-royal-btn {
-      width: 100%;
-      height: 48px;
-      border-radius: 13px;
-      border: 2px solid #fff3b0;
-      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
-      color: #0f172a;
-      font-family: var(--font-sans);
-      font-size: 15px;
-      font-weight: 800;
-      letter-spacing: 0.4px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 11px;
-      cursor: pointer;
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55), 0 0 18px rgba(245, 185, 50, 0.28);
-      transition: transform 0.1s ease, filter 0.15s ease;
-    }
-    .google-royal-btn:hover { filter: brightness(1.03); }
-    .google-royal-btn:active { transform: translateY(2px) scale(0.985); }
-    .google-royal-btn:disabled { opacity: 0.65; cursor: wait; }
     .guest-entry-btn {
       width: 100%;
       height: 40px;
@@ -318,20 +296,43 @@
     }
     .email-auth-box {
       width: 100%;
-      display: none;
+      display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 9px;
       padding: 12px;
       border-radius: 12px;
       background: rgba(6, 13, 30, 0.82);
       border: 1px solid rgba(245, 184, 46, 0.35);
     }
-    .email-auth-box.open {
-      display: flex;
+    .auth-mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 10px;
+      background: rgba(11, 22, 48, 0.9);
+      border: 1px solid rgba(245, 184, 46, 0.25);
+    }
+    .auth-mode-tab {
+      height: 32px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .auth-mode-tab.active {
+      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+      color: #1c1000;
     }
     .royal-auth-input {
       width: 100%;
-      height: 39px;
+      height: 40px;
       padding: 0 11px;
       border-radius: 9px;
       border: 1px solid rgba(245, 184, 46, 0.38);
@@ -348,35 +349,23 @@
     .royal-auth-input:focus {
       border-color: var(--gold-mid);
     }
-    .email-auth-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
     .email-primary-btn {
-      height: 38px;
-      border-radius: 9px;
+      width: 100%;
+      height: 44px;
+      border-radius: 11px;
       border: 1.5px solid #fff3b0;
       background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
       color: #1c1000;
       font-family: var(--font-sans);
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 800;
+      letter-spacing: 0.3px;
       cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 14px rgba(245, 185, 50, 0.22);
     }
-    .email-secondary-btn {
-      height: 38px;
-      border-radius: 9px;
-      border: 1.5px solid rgba(245, 184, 46, 0.48);
-      background: rgba(23, 47, 98, 0.78);
-      color: #fde68a;
-      font-family: var(--font-sans);
-      font-size: 13px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .email-primary-btn:disabled,
-    .email-secondary-btn:disabled {
+    .email-primary-btn:hover { filter: brightness(1.04); }
+    .email-primary-btn:active { transform: translateY(1px) scale(0.99); }
+    .email-primary-btn:disabled {
       opacity: 0.65;
       cursor: wait;
     }
@@ -494,7 +483,7 @@
 
         <div class="entry-headline">ENTER THE ROYAL REALM</div>
         <p class="entry-subcopy">
-          Sign in with your Google account to sync your treasury, unlock Live Multiplayer Rooms, and compete on the global Hall of Fame.
+          Sign in with your Email &amp; Password to sync your treasury, unlock Live Multiplayer Rooms, and compete on the global Hall of Fame.
         </p>
 
         <div class="entry-pillars">
@@ -512,28 +501,15 @@
           </div>
         </div>
 
-        <button type="button" class="google-royal-btn" id="btn-google-signin">
-          <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
-            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-          </svg>
-          <span>Continue with Google</span>
-        </button>
-
-        <button type="button" class="guest-entry-btn" id="btn-toggle-email-auth">
-          Sign in with Email &amp; Password
-        </button>
-
-        <form class="email-auth-box" id="email-auth-box" onsubmit="return false;">
-          <input type="text" class="royal-auth-input" id="auth-display-name" placeholder="Player Name (for new account)" maxlength="24" autocomplete="name" />
+        <form class="email-auth-box" id="email-auth-box">
+          <div class="auth-mode-tabs">
+            <button type="button" class="auth-mode-tab active" id="tab-auth-login">Log In</button>
+            <button type="button" class="auth-mode-tab" id="tab-auth-signup">Sign Up</button>
+          </div>
+          <input type="text" class="royal-auth-input" id="auth-display-name" placeholder="Player Name (for new account)" maxlength="24" autocomplete="name" style="display:none;" />
           <input type="email" class="royal-auth-input" id="auth-email-input" placeholder="Email address" maxlength="120" autocomplete="email" required />
           <input type="password" class="royal-auth-input" id="auth-password-input" placeholder="Password (min 6 characters)" maxlength="80" autocomplete="current-password" required />
-          <div class="email-auth-actions">
-            <button type="button" class="email-primary-btn" id="btn-email-signin">Sign In</button>
-            <button type="button" class="email-secondary-btn" id="btn-email-signup">Create Account</button>
-          </div>
+          <button type="submit" class="email-primary-btn" id="btn-email-submit">Sign in with Email &amp; Password</button>
         </form>
 
         <button type="button" class="guest-entry-btn" id="btn-guest-play">
@@ -1309,7 +1285,7 @@
       <div class="cloud-acct-card" id="cloud-account-box">
         <div style="min-width:0;">
           <div style="font-size:12px;font-weight:900;color:#fff3b0;" id="cloud-acct-name">Guest Mode (Offline)</div>
-          <div style="font-size:10.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="cloud-acct-email">Sign in with Google for cloud save &amp; Live Rooms</div>
+          <div style="font-size:10.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="cloud-acct-email">Sign in with Email for cloud save &amp; Live Rooms</div>
         </div>
         <button type="button" class="canvas-btn btn-xs" data-btn-style="gold" id="btn-cloud-auth-action">
           <span class="btn-content" id="label-cloud-auth-action">Sign In</span>
@@ -1358,19 +1334,10 @@
 
       <div id="room-auth-gate" style="display:none;flex-direction:column;gap:10px;text-align:center;padding:8px 4px;">
         <div style="font-size:12.5px;color:#cbd5e1;line-height:1.45;">
-          Sign in with your Google account to create or join real-time Live Multiplayer Rooms across devices.
+          Sign in with your Email &amp; Password to create or join real-time Live Multiplayer Rooms across devices.
         </div>
-        <button type="button" class="google-royal-btn" id="btn-room-google-signin" style="height:42px;font-size:14px;">
-          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
-            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-          </svg>
-          <span>Sign in with Google</span>
-        </button>
-        <button type="button" class="guest-entry-btn" id="btn-room-email-signin" style="height:38px;font-size:12.5px;">
-          Use Email &amp; Password Instead
+        <button type="button" class="email-primary-btn" id="btn-room-email-signin" style="height:42px;">
+          Sign in with Email &amp; Password
         </button>
         <div class="entry-auth-status" id="room-auth-status"></div>
       </div>
