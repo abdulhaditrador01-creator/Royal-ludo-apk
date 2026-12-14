@@ -18,7 +18,15 @@ jobs:
           npm install
           cp -f firebase-applet-config.json www/firebase-applet-config.json || true
           npx cap add android
-          cp -f google-services.json android/app/google-services.json
+          if [ -f "google-services.json" ]; then
+            cp -f google-services.json android/app/google-services.json
+          elif [ -f ".github/google-services.json" ]; then
+            cp -f .github/google-services.json android/app/google-services.json
+          elif [ -f "public/assets/aistudio/google-services_7fdd6e06.json" ]; then
+            cp -f public/assets/aistudio/google-services_7fdd6e06.json android/app/google-services.json
+          else
+            echo "ERROR: google-services.json not found in workspace" && exit 1
+          fi
           grep -q '"client_type": 1' android/app/google-services.json
           grep -q 'com.easehub.ludoroyal' android/app/google-services.json
           grep -q '7881e8c88b80ad9ee5ada5f2ee835745c4879c8e' android/app/google-services.json
