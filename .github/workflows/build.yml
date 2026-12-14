@@ -18,6 +18,7 @@ jobs:
           npm install
           cp -f firebase-applet-config.json www/firebase-applet-config.json || true
           npx cap add android
+          cp -f google-services.json android/app/google-services.json || true
           npx capacitor-assets generate --android
           npx cap sync android
           mkdir -p android/app/src/main/res/values

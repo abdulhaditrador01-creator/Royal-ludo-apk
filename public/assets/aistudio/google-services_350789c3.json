@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "93950174789",
+    "project_id": "academic-throne-xlhpf",
+    "storage_bucket": "academic-throne-xlhpf.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:93950174789:android:92d43cf7d9c241c48da52c",
+        "android_client_info": {
+          "package_name": "com.easehub.ludoroyal"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "93950174789-ctqc6a4nvg3l41t2cjchf57tgj3s7aan.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBD2qLoHs2bepGo9B05IQUCDKArmTqJ8rM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "93950174789-ctqc6a4nvg3l41t2cjchf57tgj3s7aan.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
