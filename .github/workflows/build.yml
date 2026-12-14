@@ -18,7 +18,11 @@ jobs:
           npm install
           cp -f firebase-applet-config.json www/firebase-applet-config.json || true
           npx cap add android
-          cp -f google-services.json android/app/google-services.json || true
+          cp -f google-services.json android/app/google-services.json
+          grep -q '"client_type": 1' android/app/google-services.json
+          grep -q 'com.easehub.ludoroyal' android/app/google-services.json
+          grep -q '7881e8c88b80ad9ee5ada5f2ee835745c4879c8e' android/app/google-services.json
+          echo "Verified android/app/google-services.json contains Android client_type 1 + SHA-1 hash."
           npx capacitor-assets generate --android
           npx cap sync android
           mkdir -p android/app/src/main/res/values

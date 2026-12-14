@@ -7,10 +7,9 @@
   },
   "plugins": {
     "GoogleAuth": {
-      "scopes": ["profile", "email"],
-      "clientId": "93950174789-ctqc6a4nvg3l41t2cjchf57tgj3s7aan.apps.googleusercontent.com",
       "serverClientId": "93950174789-ctqc6a4nvg3l41t2cjchf57tgj3s7aan.apps.googleusercontent.com",
-      "forceCodeForRefreshToken": false
+      "scopes": ["profile", "email"],
+      "forceCodeForRefreshToken": true
     }
   }
 }

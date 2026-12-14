@@ -12,6 +12,9 @@ import {
   signInWithRedirect,
   signInWithCredential,
   getRedirectResult,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  updateProfile,
   signOut
 } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
 import {
@@ -361,13 +364,8 @@ async function ensureNativeGoogleAuthInitialized() {
   const GoogleAuth = window.Capacitor?.Plugins?.GoogleAuth;
   if (!GoogleAuth || nativeGoogleAuthInitialized) return Boolean(GoogleAuth);
 
-  const clientId = firebaseCfg?.oAuthClientId || '';
-  if (typeof GoogleAuth.initialize === 'function' && clientId) {
-    await GoogleAuth.initialize({
-      clientId,
-      scopes: ['profile', 'email'],
-      grantOfflineAccess: false
-    });
+  if (typeof GoogleAuth.initialize === 'function') {
+    await GoogleAuth.initialize();
     nativeGoogleAuthInitialized = true;
   }
   return Boolean(GoogleAuth);
@@ -493,6 +491,72 @@ async function handleGoogleSignIn() {
     }
   } finally {
     btns.forEach((b) => {
+      b.disabled = false;
+    });
+  }
+}
+
+async function handleEmailAuth(isCreate) {
+  if (!auth) {
+    setEntryStatus('Cloud connection unavailable. Play Offline as Guest or check your connection.', true);
+    return;
+  }
+
+  const emailEl = document.getElementById('auth-email-input');
+  const passEl = document.getElementById('auth-password-input');
+  const nameEl = document.getElementById('auth-display-name');
+  const signInBtn = document.getElementById('btn-email-signin');
+  const signUpBtn = document.getElementById('btn-email-signup');
+
+  const email = String(emailEl?.value || '').trim();
+  const password = String(passEl?.value || '');
+  const displayName = String(nameEl?.value || '').trim().slice(0, 24);
+
+  if (!email || !email.includes('@')) {
+    setEntryStatus('Enter a valid email address.', true);
+    return;
+  }
+  if (password.length < 6) {
+    setEntryStatus('Password must be at least 6 characters.', true);
+    return;
+  }
+
+  [signInBtn, signUpBtn].filter(Boolean).forEach((b) => {
+    b.disabled = true;
+  });
+  setEntryStatus(isCreate ? 'Creating your Royal account...' : 'Signing in with Email...');
+
+  try {
+    if (isCreate) {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      const fallbackName = displayName || email.split('@')[0].slice(0, 14) || 'Sultan';
+      if (cred?.user && fallbackName) {
+        await updateProfile(cred.user, { displayName: fallbackName }).catch(() => {});
+      }
+    } else {
+      await signInWithEmailAndPassword(auth, email, password);
+    }
+  } catch (err) {
+    const code = err?.code || '';
+    if (code === 'auth/operation-not-allowed') {
+      const projId = firebaseCfg?.projectId || 'academic-throne-xlhpf';
+      setEntryStatus(
+        `Email/Password login is disabled in Firebase Console (${projId}) → Authentication → Sign-in method.`,
+        true
+      );
+    } else if (code === 'auth/email-already-in-use') {
+      setEntryStatus('That email is already registered. Tap Sign In instead.', true);
+    } else if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+      setEntryStatus('Invalid email or password. Check your credentials or tap Create Account.', true);
+    } else if (code === 'auth/weak-password') {
+      setEntryStatus('Password is too weak. Use at least 6 characters.', true);
+    } else if (code === 'auth/invalid-email') {
+      setEntryStatus('Please enter a valid email address.', true);
+    } else {
+      setEntryStatus(`Email sign-in failed: ${err?.message || 'Please try again.'}`, true);
+    }
+  } finally {
+    [signInBtn, signUpBtn].filter(Boolean).forEach((b) => {
       b.disabled = false;
     });
   }
@@ -1305,6 +1369,33 @@ function bindAuthAndRoomEvents() {
 
   const btnRoomGoogle = document.getElementById('btn-room-google-signin');
   if (btnRoomGoogle) btnRoomGoogle.addEventListener('click', handleGoogleSignIn);
+
+  const btnToggleEmail = document.getElementById('btn-toggle-email-auth');
+  const emailBox = document.getElementById('email-auth-box');
+  if (btnToggleEmail && emailBox) {
+    btnToggleEmail.addEventListener('click', () => {
+      const willOpen = !emailBox.classList.contains('open');
+      emailBox.classList.toggle('open', willOpen);
+      btnToggleEmail.textContent = willOpen ? 'Hide Email & Password' : 'Sign in with Email & Password';
+    });
+  }
+
+  const btnEmailSignIn = document.getElementById('btn-email-signin');
+  if (btnEmailSignIn) btnEmailSignIn.addEventListener('click', () => handleEmailAuth(false));
+
+  const btnEmailSignUp = document.getElementById('btn-email-signup');
+  if (btnEmailSignUp) btnEmailSignUp.addEventListener('click', () => handleEmailAuth(true));
+
+  const btnRoomEmail = document.getElementById('btn-room-email-signin');
+  if (btnRoomEmail) {
+    btnRoomEmail.addEventListener('click', () => {
+      document.getElementById('modal-room')?.classList.remove('open');
+      showScreen('entry-screen');
+      if (emailBox) emailBox.classList.add('open');
+      if (btnToggleEmail) btnToggleEmail.textContent = 'Hide Email & Password';
+      document.getElementById('auth-email-input')?.focus();
+    });
+  }
 
   const btnGuest = document.getElementById('btn-guest-play');
   if (btnGuest) {
