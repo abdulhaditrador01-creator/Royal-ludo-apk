@@ -1,15 +1,67 @@
 /**
  * =========================================================================
- * NATIVE ANDROID CAPACITOR BRIDGE, BACK HANDLER, STATUS BAR & WAKE LOCK
+ * NATIVE CAPACITOR BRIDGE (ANDROID + iOS SAFE), BACK HANDLER & WAKE LOCK
  * =========================================================================
  */
 (function () {
   let wakeLockSentinel = null;
 
+  function getPlatform() {
+    try {
+      if (window.Capacitor && typeof window.Capacitor.getPlatform === 'function') {
+        return String(window.Capacitor.getPlatform() || 'web').toLowerCase();
+      }
+    } catch (_e) {}
+    const ua = navigator.userAgent || '';
+    if (/iPad|iPhone|iPod/.test(ua)) return 'ios';
+    if (/Android/i.test(ua)) return 'android';
+    return 'web';
+  }
+
+  function isIOS() {
+    return getPlatform() === 'ios';
+  }
+
+  function isAndroid() {
+    return getPlatform() === 'android';
+  }
+
+  function isNativePlatform() {
+    try {
+      if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function') {
+        return Boolean(window.Capacitor.isNativePlatform());
+      }
+    } catch (_e) {}
+    return false;
+  }
+
+  function supportsNativeGoogleAuth() {
+    if (!isNativePlatform() || isIOS()) return false;
+    try {
+      return Boolean(
+        window.Capacitor &&
+        window.Capacitor.Plugins &&
+        window.Capacitor.Plugins.GoogleAuth &&
+        typeof window.Capacitor.Plugins.GoogleAuth.signIn === 'function'
+      );
+    } catch (_e) {
+      return false;
+    }
+  }
+
   async function initNativeStatusBar() {
     try {
       const sb = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.StatusBar;
       if (!sb) return;
+      if (isIOS()) {
+        if (typeof sb.setOverlaysWebView === 'function') {
+          await sb.setOverlaysWebView({ overlay: true }).catch(() => {});
+        }
+        if (typeof sb.setStyle === 'function') {
+          await sb.setStyle({ style: 'DARK' }).catch(() => {});
+        }
+        return;
+      }
       if (typeof sb.setOverlaysWebView === 'function') {
         await sb.setOverlaysWebView({ overlay: false }).catch(() => {});
       }
@@ -143,6 +195,10 @@
     }
 
     if (typeof state !== 'undefined' && state.inMatch && state.phase !== 'GAMEOVER') {
+      if (state.spectating && typeof window.leaveSpectateMatch === 'function') {
+        window.leaveSpectateMatch();
+        return true;
+      }
       if (typeof window.openConfirmExitModal === 'function') {
         window.openConfirmExitModal();
         return true;
@@ -154,7 +210,7 @@
 
   function bindBackAndLifecycleHandlers() {
     const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
-    if (capApp && typeof capApp.addListener === 'function') {
+    if (isAndroid() && capApp && typeof capApp.addListener === 'function') {
       capApp.addListener('backButton', () => {
         const handled = handleBackNavigation();
         if (!handled && typeof capApp.minimizeApp === 'function') {
@@ -182,6 +238,11 @@
   }
 
   window.royalNative = {
+    getPlatform,
+    isIOS,
+    isAndroid,
+    isNativePlatform,
+    supportsNativeGoogleAuth,
     initNativeStatusBar,
     hideNativeSplash,
     acquireMatchWakeLock,

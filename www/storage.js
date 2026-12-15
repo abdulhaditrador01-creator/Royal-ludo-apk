@@ -27,6 +27,8 @@ function createDefaultProfileData(id, name) {
     quests: { q_login: 1, q_captures: 0, q_sixes: 0, q_wins: 0, q_home: 0 },
     claimedQuests: [],
     achievements: [],
+    claimedSeasonMilestones: [],
+    matchHistory: [],
     unlocked: { dice: ['ivory'], pawn: ['royal'], board: ['marble'] },
     equipped: { dice: 'ivory', pawn: 'royal', board: 'marble' }
   };
@@ -50,6 +52,8 @@ function loadProfileStore() {
           if (!Array.isArray(p.friends)) p.friends = [];
           if (!Array.isArray(p.recentOpponents)) p.recentOpponents = [];
           if (!Array.isArray(p.blockedUids)) p.blockedUids = [];
+          if (!Array.isArray(p.claimedSeasonMilestones)) p.claimedSeasonMilestones = [];
+          if (!Array.isArray(p.matchHistory)) p.matchHistory = [];
           if (!p.quests) p.quests = {};
           if (p.questDate !== today) {
             p.questDate = today;
@@ -86,6 +90,26 @@ function saveProfileStore() {
   if (typeof window.onProfileStoreSaved === 'function') {
     window.onProfileStoreSaved();
   }
+}
+
+function recordMatchHistoryEntry(entry) {
+  const prof = getActiveProfile();
+  if (!Array.isArray(prof.matchHistory)) prof.matchHistory = [];
+  const item = {
+    mode: String(entry.mode || '2P').slice(0, 12),
+    variant: String(entry.variant || 'CLASSIC').slice(0, 14),
+    placement: Number(entry.placement) || 1,
+    players: Number(entry.players) || 2,
+    stake: Math.max(0, Number(entry.stake) || 0),
+    reward: Math.max(0, Number(entry.reward) || 0),
+    isLive: Boolean(entry.isLive),
+    date: new Date().toISOString().slice(0, 10)
+  };
+  prof.matchHistory.unshift(item);
+  if (prof.matchHistory.length > 15) {
+    prof.matchHistory = prof.matchHistory.slice(0, 15);
+  }
+  saveProfileStore();
 }
 
 let toastTimer = null;
@@ -134,6 +158,36 @@ function claimDailyQuestReward(questId) {
   return true;
 }
 
+function getClaimableSeasonCount() {
+  const prof = getActiveProfile();
+  const trophies = Number(prof.trophies) || 0;
+  const claimed = Array.isArray(prof.claimedSeasonMilestones) ? prof.claimedSeasonMilestones : [];
+  if (typeof SEASON_ROAD_MILESTONES === 'undefined') return 0;
+  return SEASON_ROAD_MILESTONES.filter(m => trophies >= m.trophies && !claimed.includes(m.id)).length;
+}
+
+function claimSeasonMilestone(milestoneId) {
+  const prof = getActiveProfile();
+  if (typeof SEASON_ROAD_MILESTONES === 'undefined') return false;
+  const ms = SEASON_ROAD_MILESTONES.find(m => m.id === milestoneId);
+  if (!ms) return false;
+  if (!Array.isArray(prof.claimedSeasonMilestones)) prof.claimedSeasonMilestones = [];
+  if ((Number(prof.trophies) || 0) < ms.trophies || prof.claimedSeasonMilestones.includes(ms.id)) return false;
+
+  prof.claimedSeasonMilestones.push(ms.id);
+  prof.coins += ms.reward;
+  prof.xp = (prof.xp || 0) + 100;
+  saveProfileStore();
+
+  if (typeof sfx !== 'undefined' && sfx.victoryFanfare) {
+    sfx.victoryFanfare();
+  }
+  showRoyalToast(`Season Milestone Claimed: +${ms.reward.toLocaleString()} Coins!`, SVG_ICONS.trophy);
+  if (typeof updateLobbyUI === 'function') updateLobbyUI();
+  renderProQuestsVault();
+  return true;
+}
+
 function getUnclaimedQuestsCount() {
   const prof = getActiveProfile();
   let count = 0;
@@ -141,10 +195,10 @@ function getUnclaimedQuestsCount() {
     const cur = prof.quests[q.id] || 0;
     if (cur >= q.target && !prof.claimedQuests.includes(q.id)) count++;
   });
-  return count;
+  return count + getClaimableSeasonCount();
 }
 
-// Professional Royal Bounties & Achievements Modal Renderer
+// Professional Royal Bounties, Season Trophy Road & Achievements Modal Renderer
 function renderProQuestsVault() {
   const container = document.getElementById('quests-vault-container');
   if (!container) return;
@@ -167,7 +221,6 @@ function renderProQuestsVault() {
     const claimedCount = prof.claimedQuests.length;
     const totalCount = DAILY_QUEST_DEFS.length;
 
-    // Top Summary Header Banner inside Modal
     const summaryEl = document.createElement('div');
     summaryEl.className = 'rq-summary-banner';
     summaryEl.innerHTML = `
@@ -223,6 +276,66 @@ function renderProQuestsVault() {
       const claimBtn = card.querySelector('.rq-claim-btn');
       if (claimBtn) {
         claimBtn.addEventListener('click', () => claimDailyQuestReward(q.id));
+      }
+      container.appendChild(card);
+    });
+  } else if (tab === 'season') {
+    const trophies = Number(prof.trophies) || 0;
+    const claimedList = Array.isArray(prof.claimedSeasonMilestones) ? prof.claimedSeasonMilestones : [];
+    const tier = typeof getRankTier === 'function' ? getRankTier(trophies) : { name: 'Bronze Guard', short: 'GUARD' };
+    const summaryEl = document.createElement('div');
+    summaryEl.className = 'rq-summary-banner';
+    summaryEl.innerHTML = `
+      <div class="rq-summary-left">
+        <div class="rq-summary-eyebrow">SEASON TROPHY ROAD • ${tier.name.toUpperCase()}</div>
+        <div class="rq-summary-title">${claimedList.length} of ${SEASON_ROAD_MILESTONES.length} Royal Tiers Claimed</div>
+      </div>
+      <div class="rq-summary-pill">
+        <span>🏆 ${trophies.toLocaleString()}</span>
+      </div>
+    `;
+    container.appendChild(summaryEl);
+
+    SEASON_ROAD_MILESTONES.forEach(ms => {
+      const isClaimed = claimedList.includes(ms.id);
+      const isReady = trophies >= ms.trophies && !isClaimed;
+      const pct = Math.min(100, Math.round((trophies / ms.trophies) * 100));
+
+      const card = document.createElement('div');
+      card.className = `rq-card ${isReady ? 'is-ready' : ''} ${isClaimed ? 'is-claimed' : ''}`;
+
+      let actionHtml = '';
+      if (isClaimed) {
+        actionHtml = `<div class="rq-claimed-badge">✓ CLAIMED</div>`;
+      } else if (isReady) {
+        actionHtml = `<button type="button" class="rq-claim-btn" data-msid="${ms.id}">CLAIM</button>`;
+      } else {
+        actionHtml = `<div class="rq-progress-label">${trophies}/${ms.trophies}</div>`;
+      }
+
+      card.innerHTML = `
+        <div class="rq-card-main">
+          <div class="rq-card-top">
+            <span class="rq-tag">${ms.trophies} TROPHIES • ${ms.tier.toUpperCase()}</span>
+            <span class="rq-reward-chip">+${ms.reward.toLocaleString()} Coins</span>
+          </div>
+          <div class="rq-card-title">${ms.title}</div>
+          <div class="rq-card-desc">Reach ${ms.trophies.toLocaleString()} Career Trophies in Solo or Live Battles.</div>
+          <div class="rq-bar-wrap">
+            <div class="rq-bar-track">
+              <div class="rq-bar-fill ${isReady || isClaimed ? 'full' : ''}" style="width:${pct}%"></div>
+            </div>
+            <span class="rq-bar-num">${Math.min(trophies, ms.trophies)} / ${ms.trophies}</span>
+          </div>
+        </div>
+        <div class="rq-card-action">
+          ${actionHtml}
+        </div>
+      `;
+
+      const claimBtn = card.querySelector('.rq-claim-btn');
+      if (claimBtn) {
+        claimBtn.addEventListener('click', () => claimSeasonMilestone(ms.id));
       }
       container.appendChild(card);
     });

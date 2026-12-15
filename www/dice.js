@@ -123,7 +123,7 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
   spawnDicePedestalSparks(14, diceSkin.spark);
 
   const rawRoll = (forcedRoll !== null) ? forcedRoll : (Math.floor(Math.random() * 6) + 1);
-  if (forcedRoll === null && state.liveRoomActive && typeof window.liveRoomPublishRoll === 'function') {
+  if (forcedRoll === null && state.liveRoomActive && !state.spectating && typeof window.liveRoomPublishRoll === 'function') {
     window.liveRoomPublishRoll(pid, rawRoll, highVelocity);
   }
 
@@ -146,7 +146,7 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
     if (rawRoll === 6) {
       state.consecutiveSixes++;
       state.stats[pid].sixes++;
-      if (pid === findLocalHumanSeat()) {
+      if (!state.spectating && pid === findLocalHumanSeat()) {
         prof.totalSixes = (prof.totalSixes || 0) + 1;
         prof.quests.q_sixes = Math.min(3, (prof.quests.q_sixes || 0) + 1);
         saveProfileStore();
@@ -186,6 +186,8 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
     const isAI = isSeatControlledByAI(pid);
     const canControl = (typeof canLocalControlSeat === 'function') ? canLocalControlSeat(pid) : !isAI;
     const isController = (typeof isLocalControllerForSeat === 'function') ? isLocalControllerForSeat(pid) : true;
+    const autoMoveOn = window.ludoSettings ? window.ludoSettings.autoMove !== false : true;
+    const allInYard = moves.every(idx => getToken(pid, idx)?.step === -1);
 
     if (isAI && isController) {
       turnBanner.textContent = `${state.seats[pid].name} moving...`;
@@ -194,7 +196,7 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
           executeTokenMove(pid, chooseBestAIMove(pid, moves));
         }
       }, 380);
-    } else if (moves.length === 1 && isController) {
+    } else if (autoMoveOn && isController && !state.spectating && (moves.length === 1 || allInYard)) {
       turnBanner.textContent = `Moving ${state.seats[pid].name}'s pawn...`;
       setTimeout(() => {
         if (state.inMatch && state.phase === 'SELECT') executeTokenMove(pid, moves[0]);
@@ -212,6 +214,7 @@ let dicePointerStart = null;
 dicePedestals.forEach((ped, idx) => {
   if (!ped) return;
   ped.addEventListener('pointerdown', e => {
+    if (state.spectating) return;
     const canControl = (typeof canLocalControlSeat === 'function') ? canLocalControlSeat(idx) : !isSeatControlledByAI(idx);
     if (state.phase !== 'ROLL' || state.currentTurn !== idx || !canControl) return;
     dicePointerStart = { x: e.clientX, y: e.clientY, seat: idx };
@@ -220,6 +223,7 @@ dicePedestals.forEach((ped, idx) => {
 
 window.addEventListener('pointerup', e => {
   if (!dicePointerStart) return;
+  if (state.spectating) { dicePointerStart = null; return; }
   const dist = Math.hypot(e.clientX - dicePointerStart.x, e.clientY - dicePointerStart.y);
   const seat = dicePointerStart.seat;
   dicePointerStart = null;

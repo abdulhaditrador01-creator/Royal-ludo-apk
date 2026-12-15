@@ -1,9 +1,15 @@
 {
   "appId": "com.easehub.ludoroyal",
-  "appName": "Ludo royal",
+  "appName": "Ludo Royale",
   "webDir": "www",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "iosScheme": "capacitor"
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "preferredContentMode": "mobile",
+    "scrollEnabled": false
   },
   "plugins": {
     "GoogleAuth": {

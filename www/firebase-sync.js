@@ -217,6 +217,21 @@ function buildSanitizedProfilePayload(prof, includeCreatedAt = false) {
     },
     claimedQuests: Array.isArray(prof.claimedQuests) ? prof.claimedQuests.slice(0, 20).map(String) : [],
     achievements: Array.isArray(prof.achievements) ? prof.achievements.slice(0, 30).map(String) : [],
+    claimedSeasonMilestones: Array.isArray(prof.claimedSeasonMilestones)
+      ? prof.claimedSeasonMilestones.slice(0, 20).map(String)
+      : [],
+    matchHistory: Array.isArray(prof.matchHistory)
+      ? prof.matchHistory.slice(0, 15).map((h) => ({
+          mode: String(h?.mode || '2P').slice(0, 12),
+          variant: String(h?.variant || 'CLASSIC').slice(0, 14),
+          placement: Math.max(1, Math.min(4, Math.floor(Number(h?.placement) || 1))),
+          players: Math.max(2, Math.min(4, Math.floor(Number(h?.players) || 2))),
+          stake: Math.max(0, Math.floor(Number(h?.stake) || 0)),
+          reward: Math.max(0, Math.floor(Number(h?.reward) || 0)),
+          isLive: Boolean(h?.isLive),
+          date: String(h?.date || '').slice(0, 20)
+        }))
+      : [],
     unlocked: {
       dice: Array.isArray(prof.unlocked?.dice) ? prof.unlocked.dice.slice(0, 40).map(String) : ['ivory'],
       pawn: Array.isArray(prof.unlocked?.pawn) ? prof.unlocked.pawn.slice(0, 40).map(String) : ['royal'],
@@ -242,6 +257,20 @@ function getPlayerTagForUid(uid) {
 
 let currentOnlineStatus = 'online';
 
+function getActiveLiveRoomCodeForPresence(status) {
+  if (
+    status === 'in_match' &&
+    typeof state !== 'undefined' &&
+    state.inMatch &&
+    state.liveRoomActive &&
+    !state.spectating &&
+    /^[0-9]{6}$/.test(String(state.liveRoomCode || ''))
+  ) {
+    return String(state.liveRoomCode);
+  }
+  return '';
+}
+
 async function setCloudOnlineStatus(status) {
   const validStatus = status === 'in_match' || status === 'offline' ? status : 'online';
   currentOnlineStatus = validStatus;
@@ -252,6 +281,7 @@ async function setCloudOnlineStatus(status) {
     if (lbSnap.exists()) {
       await updateDoc(lbRef, {
         onlineStatus: validStatus,
+        activeRoomCode: getActiveLiveRoomCodeForPresence(validStatus),
         lastSeenAt: Date.now(),
         updatedAt: serverTimestamp()
       });
@@ -268,7 +298,6 @@ async function syncProfileToCloudNow() {
   const userPath = `users/${currentUser.uid}`;
   const lbPath = `leaderboard/${currentUser.uid}`;
   const tag = getPlayerTagForUid(currentUser.uid);
-  const tagPath = `playerTags/${tag}`;
 
   try {
     const userRef = doc(db, 'users', currentUser.uid);
@@ -288,7 +317,13 @@ async function syncProfileToCloudNow() {
   const cleanTrophies = Math.max(0, Math.min(10000000, Math.floor(Number(prof.trophies) || 0)));
   const cleanCoins = Math.max(0, Math.min(100000000, Math.floor(Number(prof.coins) || 0)));
   const lvl = Math.max(1, Math.floor((Number(prof.xp) || 0) / 250) + 1);
-  const liveStatus = (typeof state !== 'undefined' && state.inMatch && state.liveRoomActive) ? 'in_match' : currentOnlineStatus;
+  const liveStatus = (typeof state !== 'undefined' && state.inMatch && state.liveRoomActive && !state.spectating) ? 'in_match' : currentOnlineStatus;
+  const activeRoomCodeVal = getActiveLiveRoomCodeForPresence(liveStatus);
+  const matchesPlayed = Math.max(0, Math.min(10000000, Math.floor(Number(prof.matchesPlayed) || 0)));
+  const matchesWon = Math.max(0, Math.min(10000000, Math.floor(Number(prof.matchesWon) || 0)));
+  const winStreak = Math.max(0, Math.min(100000, Math.floor(Number(prof.winStreak) || 0)));
+  const bestStreak = Math.max(0, Math.min(100000, Math.floor(Number(prof.bestStreak) || 0)));
+  const totalCaptures = Math.max(0, Math.min(10000000, Math.floor(Number(prof.totalCaptures) || 0)));
 
   try {
     const lbRef = doc(db, 'leaderboard', currentUser.uid);
@@ -298,10 +333,16 @@ async function syncProfileToCloudNow() {
       avatarId: cleanAvatar,
       playerTag: tag,
       onlineStatus: liveStatus,
+      activeRoomCode: activeRoomCodeVal,
       lastSeenAt: Date.now(),
       trophies: cleanTrophies,
       coins: cleanCoins,
       level: lvl,
+      matchesPlayed,
+      matchesWon,
+      winStreak,
+      bestStreak,
+      totalCaptures,
       updatedAt: serverTimestamp()
     };
     const lbSnap = await getDoc(lbRef);
@@ -313,10 +354,16 @@ async function syncProfileToCloudNow() {
         avatarId: lbData.avatarId,
         playerTag: lbData.playerTag,
         onlineStatus: lbData.onlineStatus,
+        activeRoomCode: lbData.activeRoomCode,
         lastSeenAt: lbData.lastSeenAt,
         trophies: lbData.trophies,
         coins: lbData.coins,
         level: lbData.level,
+        matchesPlayed: lbData.matchesPlayed,
+        matchesWon: lbData.matchesWon,
+        winStreak: lbData.winStreak,
+        bestStreak: lbData.bestStreak,
+        totalCaptures: lbData.totalCaptures,
         updatedAt: serverTimestamp()
       });
     }
@@ -387,6 +434,8 @@ async function loadOrInitCloudProfile(user) {
     merged.quests = data.quests || merged.quests;
     merged.claimedQuests = Array.isArray(data.claimedQuests) ? data.claimedQuests : [];
     merged.achievements = Array.isArray(data.achievements) ? data.achievements : [];
+    merged.claimedSeasonMilestones = Array.isArray(data.claimedSeasonMilestones) ? data.claimedSeasonMilestones : [];
+    merged.matchHistory = Array.isArray(data.matchHistory) ? data.matchHistory : [];
     merged.unlocked = data.unlocked || merged.unlocked;
     merged.equipped = data.equipped || merged.equipped;
 
@@ -1060,19 +1109,24 @@ function renderLiveRoomModal() {
   if (codeDisplay) {
     codeDisplay.textContent = room && !room.isPublicMatch ? room.roomCode : '------';
   }
+  const formatSummaryEl = document.getElementById('room-format-summary');
+  if (formatSummaryEl) {
+    formatSummaryEl.textContent =
+      activeMode === '2P'
+        ? '2 Players • 1v1'
+        : activeMode === '2V2'
+        ? '4 Players • 2v2 Teams'
+        : '4 Players • Free-for-All';
+  }
   const stakeBadge = document.getElementById('room-stake-badge');
   if (stakeBadge) {
     const seatsCount = getTargetPlayerCount(activeMode);
     if (activeStake > 0) {
-      stakeBadge.textContent = `STAKE: ${activeStake.toLocaleString()} • POT: ${(activeStake * seatsCount).toLocaleString()}`;
-      stakeBadge.style.color = '#fde68a';
-      stakeBadge.style.borderColor = 'rgba(245,185,50,0.6)';
-      stakeBadge.style.background = 'rgba(245,185,50,0.16)';
+      stakeBadge.textContent = `Stake ${activeStake.toLocaleString()} • Pot ${(activeStake * seatsCount).toLocaleString()}`;
+      stakeBadge.style.color = '#ffd978';
     } else {
-      stakeBadge.textContent = 'FREE MATCH';
+      stakeBadge.textContent = 'Free Match • +500 Win';
       stakeBadge.style.color = '#34d399';
-      stakeBadge.style.borderColor = 'rgba(52,211,153,0.45)';
-      stakeBadge.style.background = 'rgba(16,185,129,0.14)';
     }
   }
   if (timerEl) {
@@ -1095,7 +1149,7 @@ function renderLiveRoomModal() {
     btn.classList.toggle('selected', btn.getAttribute('data-rvar') === activeVariant);
   });
   document.querySelectorAll('.room-stake-pill').forEach((btn) => {
-    const val = Number(btn.getAttribute('data-rstake') || 0);
+    const val = Number(String(btn.getAttribute('data-rstake') || '0').replace(/,/g, ''));
     btn.classList.toggle('selected', val === activeStake);
     btn.style.opacity = val > 0 && Number(prof.coins || 0) < val ? '0.45' : '1';
   });
@@ -1146,22 +1200,21 @@ function renderLiveRoomModal() {
       : buildHumanOnlySeats(currentUser?.uid || '', currentUser?.displayName || 'You', selectedMatchMode);
 
     roster.innerHTML = seatsToRender
-      .map((s, idx) => {
+      .map((s, idx) => ({ s, idx }))
+      .filter(({ s }) => s && s.active)
+      .map(({ s, idx }) => {
         const isYou = currentUser && s.uid === currentUser.uid;
-        const badge = s.uid
-          ? isYou
-            ? 'YOU'
-            : 'HUMAN'
-          : s.active
-          ? 'WAITING...'
-          : 'OFF';
+        const badge = s.uid ? (isYou ? 'YOU' : 'READY') : 'WAITING';
+        const avHtml = s.uid && typeof getRoyalAvatarSvg === 'function'
+          ? `<span style="display:inline-flex;border-radius:50%;overflow:hidden;border:1.5px solid ${colors[idx]};flex-shrink:0;">${getRoyalAvatarSvg(s.avatarId || 'sultan', 22)}</span>`
+          : `<span style="width:18px;height:18px;border-radius:50%;border:2px dashed ${colors[idx]};display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;"><span style="width:6px;height:6px;border-radius:50%;background:${colors[idx]};"></span></span>`;
         return `
-          <div class="room-seat-pill ${s.uid ? 'occupied' : ''} ${!s.active ? 'inactive-slot' : ''}">
-            <span style="display:flex;align-items:center;gap:6px;min-width:0;">
-              <span style="width:9px;height:9px;border-radius:50%;background:${colors[idx]};flex-shrink:0;"></span>
-              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${s.uid ? s.name : `${labels[idx]} (Open)`}</span>
+          <div class="room-seat-pill ${s.uid ? 'occupied' : ''}">
+            <span style="display:flex;align-items:center;gap:7px;min-width:0;">
+              ${avHtml}
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;">${s.uid ? escapeHtml(s.name) : `${labels[idx]} Open`}</span>
             </span>
-            <span style="font-size:10px;color:${s.uid ? '#34d399' : '#94a3b8'};">${badge}</span>
+            <span style="font-size:9.5px;font-weight:900;letter-spacing:0.4px;color:${isYou ? '#ffd978' : s.uid ? '#34d399' : '#94a3b8'};">${badge}</span>
           </div>
         `;
       })
@@ -1571,6 +1624,10 @@ function getDocMillis(ts, fallback = 0) {
   return fallback;
 }
 
+function getGiftDayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
 function updateFriendsNavBadge() {
   const blocked = getBlockedSet();
   const pendingReqCount = (window.cloudFriendRequests?.incoming || []).filter((r) => !blocked.has(r.fromUid)).length;
@@ -1579,7 +1636,8 @@ function updateFriendsNavBadge() {
     0
   );
   const pendingInvCount = (window.cloudPendingRoomInvites || []).filter((inv) => !blocked.has(inv.fromUid)).length;
-  const totalInboxCount = pendingReqCount + unreadDmCount + pendingInvCount;
+  const pendingGiftCount = (window.cloudIncomingGifts || []).filter((g) => !blocked.has(g.fromUid)).length;
+  const totalInboxCount = pendingReqCount + unreadDmCount + pendingInvCount + pendingGiftCount;
 
   const dot = document.getElementById('friends-notif-dot');
   if (dot) {
@@ -1607,8 +1665,11 @@ window.updateFriendsNavBadge = updateFriendsNavBadge;
 let friendReqUnsub = null;
 let roomInviteUnsub = null;
 let friendChatsInboxUnsub = null;
+let incomingGiftsUnsub = null;
+let sentGiftsUnsub = null;
 let activeDmMessagesUnsub = null;
 let pendingDirectInvite = null;
+let pendingFriendRequestBanner = null;
 let lastNotifiedInviteId = null;
 let lastNotifiedReqCount = 0;
 
@@ -1618,12 +1679,16 @@ window.cloudFriendsPresence = {};
 window.cloudChatUnreadMap = {};
 window.cloudFriendThreads = [];
 window.cloudPendingRoomInvites = [];
+window.cloudIncomingGifts = [];
+window.cloudSentGiftsToday = new Set();
 window.activeDmFriend = null;
 
 function teardownSocialCloudListeners() {
   if (friendReqUnsub) { friendReqUnsub(); friendReqUnsub = null; }
   if (roomInviteUnsub) { roomInviteUnsub(); roomInviteUnsub = null; }
   if (friendChatsInboxUnsub) { friendChatsInboxUnsub(); friendChatsInboxUnsub = null; }
+  if (incomingGiftsUnsub) { incomingGiftsUnsub(); incomingGiftsUnsub = null; }
+  if (sentGiftsUnsub) { sentGiftsUnsub(); sentGiftsUnsub = null; }
   if (activeDmMessagesUnsub) { activeDmMessagesUnsub(); activeDmMessagesUnsub = null; }
   window.cloudFriendRequests = { incoming: [], outgoing: [] };
   window.cloudMutualFriends = [];
@@ -1631,10 +1696,13 @@ function teardownSocialCloudListeners() {
   window.cloudChatUnreadMap = {};
   window.cloudFriendThreads = [];
   window.cloudPendingRoomInvites = [];
+  window.cloudIncomingGifts = [];
+  window.cloudSentGiftsToday = new Set();
   window.activeDmFriend = null;
   pendingDirectInvite = null;
-  const invBanner = document.getElementById('direct-invite-banner');
-  if (invBanner) invBanner.classList.remove('show');
+  pendingFriendRequestBanner = null;
+  document.getElementById('direct-invite-banner')?.classList.remove('show');
+  document.getElementById('friend-request-banner')?.classList.remove('show');
   updateFriendsNavBadge();
 }
 
@@ -1674,13 +1742,36 @@ function subscribeSocialInboxListeners(uid) {
       window.cloudFriendRequests = { incoming, outgoing };
       window.cloudMutualFriends = mutual;
 
-      if (incoming.length > lastNotifiedReqCount && typeof sfx !== 'undefined' && sfx.playMessageChime) {
+      const blocked = getBlockedSet();
+      const visibleIncoming = incoming.filter((r) => !blocked.has(r.fromUid));
+      const reqBanner = document.getElementById('friend-request-banner');
+      if (visibleIncoming.length > 0 && !(typeof state !== 'undefined' && state.inMatch)) {
+        const topReq = visibleIncoming[0];
+        pendingFriendRequestBanner = topReq;
+        const avEl = document.getElementById('friend-req-banner-avatar');
+        const txtEl = document.getElementById('friend-req-banner-text');
+        if (avEl && typeof getRoyalAvatarSvg === 'function') {
+          avEl.innerHTML = getRoyalAvatarSvg(topReq.fromAvatar || 'sultan', 30);
+        }
+        if (txtEl) {
+          txtEl.textContent = `${topReq.fromName || 'Challenger'} wants to be your friend!`;
+        }
+        if (reqBanner) {
+          reqBanner.classList.add('show');
+          if (typeof refreshAllCanvasButtons === 'function') refreshAllCanvasButtons();
+        }
+      } else {
+        pendingFriendRequestBanner = null;
+        if (reqBanner) reqBanner.classList.remove('show');
+      }
+
+      if (visibleIncoming.length > lastNotifiedReqCount && typeof sfx !== 'undefined' && sfx.playMessageChime) {
         sfx.playMessageChime();
         if (typeof showRoyalToast === 'function' && typeof SVG_ICONS !== 'undefined') {
-          showRoyalToast(`${incoming[0].fromName} sent a Friend Request!`, SVG_ICONS.crown);
+          showRoyalToast(`${visibleIncoming[0].fromName} sent a Friend Request!`, SVG_ICONS.crown);
         }
       }
-      lastNotifiedReqCount = incoming.length;
+      lastNotifiedReqCount = visibleIncoming.length;
 
       updateFriendsNavBadge();
       if (mutual.length > 0) window.refreshFriendsPresence();
@@ -1801,6 +1892,48 @@ function subscribeSocialInboxListeners(uid) {
       handleFirestoreError(error, OperationType.LIST, 'friendChats');
     }
   );
+
+  // 4. Daily Friend Gifts (Incoming Pending & Sent Today)
+  const giftsInQ = query(collection(db, 'friendGifts'), where('toUid', '==', uid));
+  incomingGiftsUnsub = onSnapshot(
+    giftsInQ,
+    (snap) => {
+      const blocked = getBlockedSet();
+      const pending = snap.docs
+        .map((d) => d.data())
+        .filter((g) => g && g.status === 'pending' && !blocked.has(g.fromUid));
+      window.cloudIncomingGifts = pending;
+      updateFriendsNavBadge();
+      if (document.getElementById('modal-friends')?.classList.contains('open') && typeof window.renderSocialInbox === 'function') {
+        window.renderSocialInbox();
+      }
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, 'friendGifts');
+    }
+  );
+
+  const giftsOutQ = query(collection(db, 'friendGifts'), where('fromUid', '==', uid));
+  sentGiftsUnsub = onSnapshot(
+    giftsOutQ,
+    (snap) => {
+      const todayKey = getGiftDayKey();
+      const sentSet = new Set();
+      snap.docs.forEach((d) => {
+        const g = d.data();
+        if (g && g.dayKey === todayKey && g.toUid) {
+          sentSet.add(g.toUid);
+        }
+      });
+      window.cloudSentGiftsToday = sentSet;
+      if (document.getElementById('modal-friends')?.classList.contains('open') && typeof renderFriendsModal === 'function') {
+        renderFriendsModal();
+      }
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, 'friendGifts');
+    }
+  );
 }
 
 window.refreshFriendsPresence = async function () {
@@ -1819,6 +1952,12 @@ window.refreshFriendsPresence = async function () {
           avatarId: d.avatarId || f.avatarId || 'sultan',
           trophies: Number(d.trophies ?? f.trophies ?? 0),
           onlineStatus: status,
+          activeRoomCode: !stale && status === 'in_match' ? String(d.activeRoomCode || '') : '',
+          matchesPlayed: Number(d.matchesPlayed || 0),
+          matchesWon: Number(d.matchesWon || 0),
+          winStreak: Number(d.winStreak || 0),
+          bestStreak: Number(d.bestStreak || 0),
+          totalCaptures: Number(d.totalCaptures || 0),
           lastSeenAt: Number(d.lastSeenAt || 0)
         };
       } catch (_e) {}
@@ -1976,6 +2115,116 @@ window.respondFriendRequest = async function (requestId, accept) {
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+};
+
+window.respondTopFriendRequestBanner = async function (accept) {
+  const req = pendingFriendRequestBanner;
+  document.getElementById('friend-request-banner')?.classList.remove('show');
+  pendingFriendRequestBanner = null;
+  if (req && req.requestId) {
+    await window.respondFriendRequest(req.requestId, accept);
+  }
+};
+
+window.sendFriendDailyGift = async function (friendObj) {
+  if (!db || !currentUser || !friendObj?.uid || friendObj.uid === currentUser.uid) {
+    showRoyalToast('Sign in with Email to send Daily Coin Gifts!', SVG_ICONS.coin);
+    return false;
+  }
+  const dayKey = getGiftDayKey();
+  if (window.cloudSentGiftsToday?.has(friendObj.uid)) {
+    showRoyalToast(`Already sent today's gift to ${friendObj.name}!`, SVG_ICONS.coin);
+    return false;
+  }
+
+  const prof = getActiveProfile();
+  const giftId = `${currentUser.uid}_${friendObj.uid}_${dayKey}`;
+  const giftRef = doc(db, 'friendGifts', giftId);
+  const path = `friendGifts/${giftId}`;
+
+  try {
+    const existing = await getDoc(giftRef);
+    if (existing.exists()) {
+      window.cloudSentGiftsToday?.add(friendObj.uid);
+      showRoyalToast(`Already sent today's gift to ${friendObj.name}!`, SVG_ICONS.coin);
+      if (typeof renderFriendsModal === 'function') renderFriendsModal();
+      return false;
+    }
+
+    await setDoc(giftRef, {
+      giftId,
+      fromUid: currentUser.uid,
+      fromName: String(prof.name || currentUser.displayName || 'Sultan').trim().slice(0, 32) || 'Sultan',
+      fromAvatar: String(prof.avatarId || 'sultan').slice(0, 32) || 'sultan',
+      toUid: friendObj.uid,
+      coins: 100,
+      dayKey,
+      status: 'pending',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+    window.cloudSentGiftsToday?.add(friendObj.uid);
+    if (typeof sfx !== 'undefined' && sfx.coinClink) sfx.coinClink(1);
+    showRoyalToast(`Sent +100 Free Coins to ${friendObj.name}!`, SVG_ICONS.coin);
+    if (typeof renderFriendsModal === 'function') renderFriendsModal();
+    return true;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+    return false;
+  }
+};
+
+window.claimFriendGift = async function (gift) {
+  if (!db || !currentUser || !gift?.giftId) return false;
+  const path = `friendGifts/${gift.giftId}`;
+  try {
+    await updateDoc(doc(db, 'friendGifts', gift.giftId), {
+      status: 'claimed',
+      updatedAt: serverTimestamp()
+    });
+    const prof = getActiveProfile();
+    prof.coins = (Number(prof.coins) || 0) + Number(gift.coins || 100);
+    saveProfileStore();
+    if (typeof sfx !== 'undefined' && sfx.coinClink) {
+      sfx.coinClink(0);
+      setTimeout(() => sfx.coinClink(1), 90);
+    }
+    if (typeof updateLobbyUI === 'function') updateLobbyUI();
+    showRoyalToast(`Claimed +${Number(gift.coins || 100)} Coins from ${gift.fromName}!`, SVG_ICONS.coin);
+    return true;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+    return false;
+  }
+};
+
+window.fetchPlayerPublicProfile = async function (uid) {
+  if (!db || !currentUser || !uid) return null;
+  try {
+    const snap = await getDoc(doc(db, 'leaderboard', uid));
+    if (!snap.exists()) return null;
+    const d = snap.data();
+    const stale = Date.now() - Number(d.lastSeenAt || 0) > 600000;
+    const onlineStatus = stale ? 'offline' : (d.onlineStatus || 'offline');
+    return {
+      uid: d.uid || uid,
+      name: d.name || 'Challenger',
+      avatarId: d.avatarId || 'sultan',
+      playerTag: d.playerTag || getPlayerTagForUid(uid),
+      onlineStatus,
+      activeRoomCode: !stale && onlineStatus === 'in_match' ? String(d.activeRoomCode || '') : '',
+      trophies: Number(d.trophies || 0),
+      coins: Number(d.coins || 0),
+      level: Number(d.level || 1),
+      matchesPlayed: Number(d.matchesPlayed || 0),
+      matchesWon: Number(d.matchesWon || 0),
+      winStreak: Number(d.winStreak || 0),
+      bestStreak: Number(d.bestStreak || 0),
+      totalCaptures: Number(d.totalCaptures || 0)
+    };
+  } catch (_e) {
+    return null;
   }
 };
 
@@ -2870,6 +3119,128 @@ window.liveRoomTeardownSocial = function (keepOnlineMatchStatus = false) {
   }
 };
 
+// ==================== READ-ONLY LIVE SPECTATOR MODE ====================
+let spectateRoomUnsub = null;
+let spectateLastSeq = 0;
+
+function handleSpectateRoomSnapshot(room) {
+  if (!room || !state.spectating) return;
+  if (room.status === 'finished') {
+    if (Array.isArray(room.winnerOrder) && room.winnerOrder.length > 0 && typeof endMatch === 'function' && state.phase !== 'GAMEOVER') {
+      endMatch(room.winnerOrder);
+    }
+    return;
+  }
+
+  const ev = room.lastEvent;
+  if (!ev || typeof ev.seq !== 'number' || ev.seq <= spectateLastSeq) return;
+  spectateLastSeq = ev.seq;
+
+  const actorSeat = typeof ev.actorSeat === 'number' ? ev.actorSeat : 0;
+  if (ev.type === 'STICKER') {
+    const st = STICKER_PACK[ev.stickerId] || STICKER_PACK[0];
+    if (typeof showPlayerSpeech === 'function') showPlayerSpeech(ev.stickerSeat ?? actorSeat, st);
+    return;
+  }
+
+  if (ev.type === 'ROLL') {
+    if (state.currentTurn !== actorSeat || state.phase !== 'ROLL') {
+      state.currentTurn = actorSeat;
+      state.phase = 'ROLL';
+    }
+    triggerDiceRoll(Boolean(ev.highVelocity), ev.roll);
+  } else if (ev.type === 'MOVE') {
+    if (state.phase === 'SELECT') {
+      executeTokenMove(actorSeat, ev.tokenIdx, true);
+    } else {
+      setTimeout(() => {
+        if (state.inMatch && state.spectating && state.phase === 'SELECT') {
+          executeTokenMove(actorSeat, ev.tokenIdx, true);
+        }
+      }, 260);
+    }
+  } else if (ev.type === 'CARD') {
+    if (ev.cardType === 'shield') activateShieldCard(actorSeat, true);
+    else if (ev.cardType === 'boost') activateBoostCard(actorSeat, true);
+    else if (ev.cardType === 'swap') activateSwapCard(actorSeat, true);
+  }
+}
+
+window.leaveSpectateMatch = function (silent = false) {
+  if (spectateRoomUnsub) {
+    spectateRoomUnsub();
+    spectateRoomUnsub = null;
+  }
+  spectateLastSeq = 0;
+  if (typeof state !== 'undefined') {
+    state.spectating = false;
+    state.spectatingCode = null;
+    state.inMatch = false;
+    state.liveRoomActive = false;
+  }
+  const hud = document.getElementById('spectator-hud-bar');
+  if (hud) hud.style.display = 'none';
+  if (typeof clearTurnTimers === 'function') clearTurnTimers();
+  if (window.royalNative && typeof window.royalNative.releaseMatchWakeLock === 'function') {
+    window.royalNative.releaseMatchWakeLock();
+  }
+  document.getElementById('modal-victory')?.classList.remove('open');
+  document.getElementById('game-screen')?.classList.remove('active');
+  document.getElementById('lobby-screen')?.classList.add('active');
+  if (!silent && typeof updateLobbyUI === 'function') updateLobbyUI();
+};
+
+window.spectateLiveRoom = async function (roomCode) {
+  const cleanCode = String(roomCode || '').trim();
+  if (!db || !currentUser || !/^[0-9]{6}$/.test(cleanCode)) {
+    showRoyalToast('Live room code is no longer available.', SVG_ICONS.antenna);
+    return false;
+  }
+  window.leaveSpectateMatch(true);
+
+  const path = `rooms/${cleanCode}`;
+  try {
+    const firstSnap = await getDoc(doc(db, 'rooms', cleanCode));
+    if (!firstSnap.exists()) {
+      showRoyalToast('That Live Match has already ended.', SVG_ICONS.antenna);
+      return false;
+    }
+    const firstRoom = firstSnap.data();
+    if (firstRoom.status !== 'playing') {
+      showRoyalToast(
+        firstRoom.status === 'finished' ? 'That Live Match has finished.' : 'Waiting room has not launched yet.',
+        SVG_ICONS.antenna
+      );
+      return false;
+    }
+
+    document.querySelectorAll('.modal-overlay').forEach((m) => m.classList.remove('open'));
+    spectateLastSeq = firstRoom.lastEvent?.seq || 0;
+    if (typeof window.startSpectateMatch === 'function') {
+      window.startSpectateMatch(firstRoom);
+    }
+
+    spectateRoomUnsub = onSnapshot(
+      doc(db, 'rooms', cleanCode),
+      (snap) => {
+        if (!snap.exists()) {
+          showRoyalToast('Live Match ended.', SVG_ICONS.antenna);
+          window.leaveSpectateMatch();
+          return;
+        }
+        handleSpectateRoomSnapshot(snap.data());
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.GET, path);
+      }
+    );
+    return true;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+    return false;
+  }
+};
+
 async function checkPendingReconnectRoom(user) {
   if (!db || !user || state.inMatch) return;
   let saved = null;
@@ -2974,6 +3345,9 @@ function bindAuthAndRoomEvents() {
       if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
       showScreen('lobby-screen');
       if (typeof updateLobbyUI === 'function') updateLobbyUI();
+      if (typeof window.maybeShowWelcomeTour === 'function') {
+        setTimeout(() => window.maybeShowWelcomeTour(), 350);
+      }
     });
   }
 
@@ -3077,7 +3451,8 @@ function bindAuthAndRoomEvents() {
 
   document.querySelectorAll('.room-stake-pill').forEach((btn) => {
     btn.addEventListener('click', () => {
-      hostUpdateRoomConfig(null, null, Number(btn.getAttribute('data-rstake') || 0));
+      const rawStake = String(btn.getAttribute('data-rstake') || '0').replace(/,/g, '');
+      hostUpdateRoomConfig(null, null, Number(rawStake || 0));
     });
   });
 
@@ -3125,6 +3500,9 @@ async function initFirebase() {
         if (document.getElementById('entry-screen')?.classList.contains('active')) {
           showScreen('lobby-screen');
           if (typeof updateLobbyUI === 'function') updateLobbyUI();
+          if (typeof window.maybeShowWelcomeTour === 'function') {
+            setTimeout(() => window.maybeShowWelcomeTour(), 350);
+          }
         }
         hideBootSplash();
         checkPendingReconnectRoom(user);

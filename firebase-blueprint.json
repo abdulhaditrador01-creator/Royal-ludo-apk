@@ -29,6 +29,8 @@
         "quests": { "type": "object" },
         "claimedQuests": { "type": "array" },
         "achievements": { "type": "array" },
+        "claimedSeasonMilestones": { "type": "array" },
+        "matchHistory": { "type": "array" },
         "unlocked": { "type": "object" },
         "equipped": { "type": "object" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -46,10 +48,16 @@
         "avatarId": { "type": "string", "minLength": 1, "maxLength": 32 },
         "playerTag": { "type": "string", "minLength": 4, "maxLength": 16 },
         "onlineStatus": { "type": "string", "enum": ["online", "in_match", "offline"] },
+        "activeRoomCode": { "type": "string", "maxLength": 6 },
         "lastSeenAt": { "type": "integer" },
         "trophies": { "type": "integer" },
         "coins": { "type": "integer" },
         "level": { "type": "integer" },
+        "matchesPlayed": { "type": "integer" },
+        "matchesWon": { "type": "integer" },
+        "winStreak": { "type": "integer" },
+        "bestStreak": { "type": "integer" },
+        "totalCaptures": { "type": "integer" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "name", "trophies", "coins", "level", "updatedAt"]
@@ -231,7 +239,7 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["reportId", "reporterUid", "reportedUid", "reportedName", "context", "reason", "createdAt"]
-    }
+    },
     "PlayerTag": {
       "title": "PlayerTag",
       "description": "O(1) non-PII Player Tag directory entry for verified friend lookup.",
@@ -245,6 +253,24 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["tag", "uid", "name", "trophies", "updatedAt"]
+    },
+    "FriendGift": {
+      "title": "FriendGift",
+      "description": "Daily coin gift sent from one friend to another and claimed in Inbox.",
+      "type": "object",
+      "properties": {
+        "giftId": { "type": "string", "minLength": 3, "maxLength": 160, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "fromAvatar": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "coins": { "type": "integer" },
+        "dayKey": { "type": "string", "minLength": 8, "maxLength": 16 },
+        "status": { "type": "string", "enum": ["pending", "claimed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["giftId", "fromUid", "fromName", "toUid", "coins", "dayKey", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -295,6 +321,10 @@
     "/reports/{reportId}": {
       "schema": { "$ref": "#/entities/PlayerReport" },
       "description": "Write-only user safety reports for Play Store compliance."
+    },
+    "/friendGifts/{giftId}": {
+      "schema": { "$ref": "#/entities/FriendGift" },
+      "description": "Daily friend coin gifts delivered to recipient Inbox."
     }
   }
 }

@@ -36,7 +36,7 @@ service cloud.firestore {
     }
 
     function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() >= 1 && id.size() <= 160 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function isValidRoomCode(code) {
@@ -64,7 +64,8 @@ service cloud.firestore {
           'lastWheelDate', 'lastChestTime', 'matchesPlayed', 'matchesWon',
           'totalCaptures', 'winStreak', 'bestStreak', 'friends', 'recentOpponents',
           'blockedUids', 'questDate', 'quests', 'claimedQuests',
-          'achievements', 'unlocked', 'equipped', 'createdAt', 'updatedAt'
+          'achievements', 'claimedSeasonMilestones', 'matchHistory',
+          'unlocked', 'equipped', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
         && data.uid == request.auth.uid
@@ -91,6 +92,8 @@ service cloud.firestore {
         && (!('quests' in data) || (data.quests is map && data.quests.keys().size() <= 10))
         && (!('claimedQuests' in data) || (data.claimedQuests is list && data.claimedQuests.size() <= 20 && (data.claimedQuests.size() == 0 || data.claimedQuests[0] is string)))
         && (!('achievements' in data) || (data.achievements is list && data.achievements.size() <= 30 && (data.achievements.size() == 0 || data.achievements[0] is string)))
+        && (!('claimedSeasonMilestones' in data) || (data.claimedSeasonMilestones is list && data.claimedSeasonMilestones.size() <= 20 && (data.claimedSeasonMilestones.size() == 0 || data.claimedSeasonMilestones[0] is string)))
+        && (!('matchHistory' in data) || (data.matchHistory is list && data.matchHistory.size() <= 15 && (data.matchHistory.size() == 0 || data.matchHistory[0] is map)))
         && (!('unlocked' in data) || (data.unlocked is map && data.unlocked.keys().hasOnly(['dice', 'pawn', 'board'])))
         && (!('equipped' in data) || (data.equipped is map && data.equipped.keys().hasOnly(['dice', 'pawn', 'board'])))
         && data.createdAt is timestamp
@@ -100,8 +103,9 @@ service cloud.firestore {
     function isValidLeaderboardEntry(data) {
       return data.keys().hasAll(['uid', 'name', 'trophies', 'coins', 'level', 'updatedAt'])
         && data.keys().hasOnly([
-          'uid', 'name', 'avatarId', 'playerTag', 'onlineStatus',
-          'lastSeenAt', 'trophies', 'coins', 'level', 'updatedAt'
+          'uid', 'name', 'avatarId', 'playerTag', 'onlineStatus', 'activeRoomCode',
+          'lastSeenAt', 'trophies', 'coins', 'level',
+          'matchesPlayed', 'matchesWon', 'winStreak', 'bestStreak', 'totalCaptures', 'updatedAt'
         ])
         && isValidId(data.uid)
         && data.uid == request.auth.uid
@@ -109,10 +113,16 @@ service cloud.firestore {
         && (!('avatarId' in data) || (data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 32))
         && (!('playerTag' in data) || (data.playerTag is string && data.playerTag.size() >= 4 && data.playerTag.size() <= 16))
         && (!('onlineStatus' in data) || (data.onlineStatus in ['online', 'in_match', 'offline']))
+        && (!('activeRoomCode' in data) || (data.activeRoomCode == '' || isValidRoomCode(data.activeRoomCode)))
         && (!('lastSeenAt' in data) || (data.lastSeenAt is int && data.lastSeenAt >= 0 && data.lastSeenAt <= 9999999999999))
         && data.trophies is int && data.trophies >= 0 && data.trophies <= 10000000
         && data.coins is int && data.coins >= 0 && data.coins <= 100000000
         && data.level is int && data.level >= 1 && data.level <= 10000
+        && (!('matchesPlayed' in data) || (data.matchesPlayed is int && data.matchesPlayed >= 0 && data.matchesPlayed <= 10000000))
+        && (!('matchesWon' in data) || (data.matchesWon is int && data.matchesWon >= 0 && data.matchesWon <= 10000000))
+        && (!('winStreak' in data) || (data.winStreak is int && data.winStreak >= 0 && data.winStreak <= 100000))
+        && (!('bestStreak' in data) || (data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 100000))
+        && (!('totalCaptures' in data) || (data.totalCaptures is int && data.totalCaptures >= 0 && data.totalCaptures <= 10000000))
         && data.updatedAt is timestamp;
     }
 
@@ -300,6 +310,21 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidFriendGift(data) {
+      return data.keys().hasAll(['giftId', 'fromUid', 'fromName', 'toUid', 'coins', 'dayKey', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['giftId', 'fromUid', 'fromName', 'fromAvatar', 'toUid', 'coins', 'dayKey', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.giftId)
+        && isValidId(data.fromUid)
+        && isValidId(data.toUid)
+        && data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 32
+        && (!('fromAvatar' in data) || (data.fromAvatar is string && data.fromAvatar.size() >= 1 && data.fromAvatar.size() <= 32))
+        && data.coins == 100
+        && data.dayKey is string && data.dayKey.size() >= 8 && data.dayKey.size() <= 16
+        && data.status in ['pending', 'claimed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // ==================== COLLECTION RULES ====================
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -321,7 +346,8 @@ service cloud.firestore {
           'lastWheelDate', 'lastChestTime', 'matchesPlayed', 'matchesWon',
           'totalCaptures', 'winStreak', 'bestStreak', 'friends', 'recentOpponents',
           'blockedUids', 'questDate', 'quests', 'claimedQuests',
-          'achievements', 'unlocked', 'equipped', 'updatedAt'
+          'achievements', 'claimedSeasonMilestones', 'matchHistory',
+          'unlocked', 'equipped', 'updatedAt'
         ]);
       allow delete: if false;
     }
@@ -339,8 +365,9 @@ service cloud.firestore {
         && incoming().uid == existing().uid
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'name', 'avatarId', 'playerTag', 'onlineStatus', 'lastSeenAt',
-          'trophies', 'coins', 'level', 'updatedAt'
+          'name', 'avatarId', 'playerTag', 'onlineStatus', 'activeRoomCode', 'lastSeenAt',
+          'trophies', 'coins', 'level',
+          'matchesPlayed', 'matchesWon', 'winStreak', 'bestStreak', 'totalCaptures', 'updatedAt'
         ]);
       allow delete: if isValidId(userId) && isVerifiedOwner(userId);
     }
@@ -367,7 +394,7 @@ service cloud.firestore {
     }
 
     match /friendRequests/{requestId} {
-      allow get: if isValidId(requestId) && isSignedIn() && request.auth.uid in existing().participants;
+      allow get: if isValidId(requestId) && isSignedIn() && (resource == null || request.auth.uid in existing().participants);
       allow list: if isSignedIn() && request.auth.uid in existing().participants;
       allow create: if isValidId(requestId)
         && isVerifiedUser()
@@ -402,7 +429,7 @@ service cloud.firestore {
 
     match /roomInvites/{inviteId} {
       allow get: if isValidId(inviteId) && isSignedIn() && (
-        existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid
+        resource == null || existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid
       );
       allow list: if isSignedIn() && (
         existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid
@@ -436,7 +463,7 @@ service cloud.firestore {
     }
 
     match /friendChats/{chatId} {
-      allow get: if isValidId(chatId) && isSignedIn() && request.auth.uid in existing().participants;
+      allow get: if isValidId(chatId) && isSignedIn() && (resource == null || request.auth.uid in existing().participants);
       allow list: if isSignedIn() && request.auth.uid in existing().participants;
       allow create: if isValidId(chatId)
         && isVerifiedUser()
@@ -646,6 +673,42 @@ service cloud.firestore {
         && incoming().reportedUid != request.auth.uid
         && incoming().createdAt == request.time;
       allow update, delete: if false;
+    }
+
+    match /friendGifts/{giftId} {
+      allow get: if isValidId(giftId) && isSignedIn() && (
+        resource == null || existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid
+      );
+      allow create: if isValidId(giftId)
+        && isVerifiedUser()
+        && isValidFriendGift(incoming())
+        && incoming().giftId == giftId
+        && incoming().fromUid == request.auth.uid
+        && incoming().toUid != request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().coins == 100
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(giftId)
+        && isVerifiedUser()
+        && isValidFriendGift(incoming())
+        && incoming().giftId == existing().giftId
+        && incoming().fromUid == existing().fromUid
+        && incoming().toUid == existing().toUid
+        && incoming().coins == existing().coins
+        && incoming().dayKey == existing().dayKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status == 'pending'
+        && existing().toUid == request.auth.uid
+        && incoming().status == 'claimed'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(giftId)
+        && isVerifiedUser()
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
     }
   }
 }

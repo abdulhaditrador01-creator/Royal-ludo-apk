@@ -49,12 +49,14 @@ function isSeatControlledByAI(playerId) {
 }
 
 function isLocalControllerForSeat(playerId) {
+  if (state.spectating) return false;
   if (!state.liveRoomActive) return true;
   if (state.seats[playerId] && state.seats[playerId].isAI) return !!state.liveIsHost;
   return playerId === state.liveMySeat;
 }
 
 function canLocalControlSeat(playerId) {
+  if (state.spectating) return false;
   if (!state.liveRoomActive) return !isSeatControlledByAI(playerId);
   if (!state.seats[playerId] || !state.seats[playerId].active || state.seats[playerId].isAI) return false;
   return playerId === state.liveMySeat && !state.afkAuto;
@@ -233,6 +235,15 @@ function startMatch(liveConfig = null) {
   const isLiveConfig = Boolean(liveConfig && typeof liveConfig === 'object' && Array.isArray(liveConfig.seats) && typeof liveConfig.roomCode === 'string');
   const restore = isLiveConfig && liveConfig.restoreState ? liveConfig.restoreState : null;
 
+  state.spectating = false;
+  state.spectatingCode = null;
+  const specBar = document.getElementById('spectator-hud-bar');
+  if (specBar) specBar.style.display = 'none';
+  ['btn-quick-roll', 'btn-afk-toggle', 'btn-ptt-mic', 'btn-toggle-chat'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = '';
+  });
+
   if (!isLiveConfig) {
     state.liveRoomActive = false;
     state.liveRoomCode = null;
@@ -397,6 +408,26 @@ function startMatch(liveConfig = null) {
   if (window.royalNative && typeof window.royalNative.acquireMatchWakeLock === 'function') {
     window.royalNative.acquireMatchWakeLock();
   }
+
+  try {
+    const tipEl = document.getElementById('match-coach-tip');
+    if (tipEl && !localStorage.getItem('ludo_coach_seen_v1')) {
+      const txtEl = document.getElementById('match-coach-tip-text');
+      if (txtEl) {
+        txtEl.textContent = state.variant === 'POWER'
+          ? 'Tip: Roll 6 to deploy a pawn, and use Shield, Boost +2 & Swap cards on your turn!'
+          : 'Tip: Roll a 6 to deploy a pawn. Star tiles shield your pieces from captures!';
+      }
+      tipEl.style.display = 'flex';
+      setTimeout(() => {
+        if (tipEl.style.display !== 'none') {
+          tipEl.style.display = 'none';
+          try { localStorage.setItem('ludo_coach_seen_v1', '1'); } catch (_e) {}
+        }
+      }, 12000);
+    }
+  } catch (_e) {}
+
   resizeBoardCanvas();
   refreshAllCanvasButtons();
   const initialTurn = (restore && typeof restore.currentTurn === 'number' && state.seats[restore.currentTurn]?.active)
@@ -404,6 +435,137 @@ function startMatch(liveConfig = null) {
     : activeSeats[0];
   beginTurn(initialTurn);
 }
+
+window.startSpectateMatch = function (room) {
+  if (!room || !Array.isArray(room.seats)) return;
+  state.spectating = true;
+  state.spectatingCode = room.roomCode;
+  state.liveRoomActive = true;
+  state.liveRoomCode = room.roomCode;
+  state.liveMySeat = -1;
+  state.liveIsHost = false;
+  state.mode = room.mode || '2P';
+  state.variant = room.variant || 'CLASSIC';
+  state.stake = Number(room.stake || 0);
+  state.afkAuto = false;
+  state.missedTurns = [0, 0, 0, 0];
+  state.camZoom = 1.0;
+  state.camTargetZoom = 1.0;
+  state.camHoldFrames = 0;
+
+  for (let i = 0; i < 4; i++) {
+    state.seats[i] = { ...(room.seats[i] || {}), isAI: false };
+    state.powerCards[i] = Array.isArray(room.powerCards) && room.powerCards[i]
+      ? { ...room.powerCards[i] }
+      : { shield: true, boost: true, swap: true };
+    state.stats[i] = Array.isArray(room.stats) && room.stats[i]
+      ? { ...room.stats[i] }
+      : { captures: 0, deaths: 0, sixes: 0 };
+  }
+
+  const activeSeats = [0, 1, 2, 3].filter(i => state.seats[i].active);
+  state.potTotal = state.stake * activeSeats.length;
+  state.inMatch = true;
+  state.rankings = Array.isArray(room.rankings) ? [...room.rankings] : [];
+  state.consecutiveSixes = Number(room.consecutiveSixes || 0);
+  state.boostActive = Boolean(room.boostActive);
+  state.bestCaptureEvent = null;
+
+  state.boardParticles = [];
+  state.shockwaves = [];
+  state.cometTrails = [];
+  state.capturedArcs = [];
+  state.lightningArcs = [];
+  state.fireworks = [];
+  state.floatingCallouts = [];
+  state.flyingCoins = [];
+  state.diceSparks = [];
+
+  state.tokens = [];
+  if (Array.isArray(room.tokens) && room.tokens.length > 0) {
+    room.tokens.forEach(rt => {
+      const pid = Number(rt.playerId);
+      const t = Number(rt.tokenIdx);
+      const step = Number(rt.step);
+      const [gx, gy] = getStepGridPos(pid, t, step);
+      state.tokens.push({
+        playerId: pid,
+        tokenIdx: t,
+        step,
+        shieldRounds: Number(rt.shieldRounds || 0),
+        visualX: gx,
+        visualY: gy,
+        hopHeight: 0
+      });
+    });
+  } else {
+    activeSeats.forEach(pid => {
+      for (let t = 0; t < 4; t++) {
+        const initialStep = (state.variant === 'RUSH' && t === 0) ? 0 : -1;
+        const [gx, gy] = getStepGridPos(pid, t, initialStep);
+        state.tokens.push({
+          playerId: pid,
+          tokenIdx: t,
+          step: initialStep,
+          shieldRounds: 0,
+          visualX: gx,
+          visualY: gy,
+          hopHeight: 0
+        });
+      }
+    });
+  }
+
+  lobbyScreen.classList.remove('active');
+  gameScreen.classList.add('active');
+  afkBanner.classList.remove('show');
+  document.getElementById('live-afk-forfeit-bar')?.classList.remove('show');
+  const tipEl = document.getElementById('match-coach-tip');
+  if (tipEl) tipEl.style.display = 'none';
+
+  const specBar = document.getElementById('spectator-hud-bar');
+  const specLbl = document.getElementById('spectator-hud-label');
+  if (specLbl) specLbl.textContent = `LIVE SPECTATING • ROOM #${room.roomCode}`;
+  if (specBar) specBar.style.display = 'flex';
+
+  ['btn-quick-roll', 'btn-afk-toggle', 'btn-ptt-mic', 'btn-toggle-chat'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+
+  document.getElementById('match-pot-text').textContent = state.potTotal > 0
+    ? `POT: ${state.potTotal.toLocaleString()}`
+    : 'LIVE SPECTATOR VIEW';
+
+  for (let i = 0; i < 4; i++) {
+    const pod = document.getElementById(`pod-${i}`);
+    pod.classList.toggle('inactive-seat', !state.seats[i].active);
+    document.getElementById(`pod-name-${i}`).textContent = state.seats[i].name || PLAYERS_META[i].name;
+    document.getElementById(`pod-last-${i}`).textContent = '-';
+    const avIcon = document.getElementById(`pod-avatar-icon-${i}`);
+    if (avIcon) {
+      if (state.seats[i].active && typeof getRoyalAvatarSvg === 'function') {
+        avIcon.innerHTML = getRoyalAvatarSvg(state.seats[i].avatarId || 'sultan', 26);
+      } else {
+        avIcon.innerHTML = SVG_ICONS[`avatar${i}`];
+      }
+    }
+    const pDot = document.getElementById(`pod-presence-${i}`);
+    if (pDot) {
+      pDot.classList.remove('away');
+      pDot.classList.toggle('visible', Boolean(state.seats[i].active));
+    }
+    setDiceCubeOrientation(1, i);
+    updatePlayerHomeCount(i);
+  }
+
+  resizeBoardCanvas();
+  refreshAllCanvasButtons();
+  const initialTurn = (typeof room.currentTurn === 'number' && state.seats[room.currentTurn]?.active)
+    ? room.currentTurn
+    : activeSeats[0];
+  beginTurn(initialTurn);
+};
 
 function updatePlayerHomeCount(pid) {
   const homeCount = state.tokens.filter(t => t.playerId === pid && t.step === 56).length;
@@ -779,13 +941,42 @@ function endMatch(finalOrder) {
 
   const prof = getActiveProfile();
   const winnerId = finalOrder[0];
+  const activeSeats = [0, 1, 2, 3].filter(i => state.seats[i].active);
+  const nextBtnEl = document.getElementById('btn-victory-next');
+
+  if (state.spectating) {
+    document.getElementById('victory-headline').textContent = `${state.seats[winnerId].name.toUpperCase()} WINS!`;
+    document.getElementById('victory-reward-banner').textContent = 'Live Spectator Match Finished';
+    const podiumList = document.getElementById('victory-podium-list');
+    podiumList.innerHTML = '';
+    finalOrder.forEach((pid, idx) => {
+      const row = document.createElement('div');
+      row.className = 'podium-row';
+      row.innerHTML = `
+        <div style="display:flex;align-items:center;gap:7px;">
+          <span style="color:var(--gold-mid);">#${idx + 1}</span>
+          <span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${PLAYERS_META[pid].primary};"></span>
+          <span>${state.seats[pid].name}</span>
+        </div>
+        <span style="font-size:10px;color:var(--text-muted);">Captures: ${state.stats[pid].captures} | Sixes: ${state.stats[pid].sixes}</span>
+      `;
+      podiumList.appendChild(row);
+    });
+    document.getElementById('replay-wrapper').style.display = 'none';
+    document.getElementById('btn-watch-replay').style.display = 'none';
+    if (nextBtnEl) nextBtnEl.style.display = 'none';
+    document.getElementById('modal-victory').classList.add('open');
+    refreshAllCanvasButtons();
+    return;
+  }
+
+  if (nextBtnEl) nextBtnEl.style.display = '';
   const humanSeat = findLocalHumanSeat();
   const humanWon = state.mode === '2V2' ? areTeammates(winnerId, humanSeat) : (winnerId === humanSeat);
 
   let rewardCoins = 0;
   let rewardXP = humanWon ? 150 : 50;
   if (humanWon) {
-    // Guaranteed match win bonus + full stake pot if played with entry fee
     const baseWinBonus = state.mode === 'CUP' ? 1200 : 500;
     rewardCoins = state.potTotal > 0 ? (state.potTotal + baseWinBonus) : baseWinBonus;
     prof.coins += rewardCoins;
@@ -796,13 +987,11 @@ function endMatch(finalOrder) {
     if (state.stats[humanSeat].deaths === 0) unlockAchievement('ach_untouchable');
     if (state.mode === 'CUP' && state.tourneyRound === 2) unlockAchievement('ach_cup_king');
   } else {
-    // Participation runner-up bonus
     rewardCoins = 100;
     prof.coins += rewardCoins;
   }
   prof.xp += rewardXP;
 
-  // Career Stats & Recent Live Opponents Tracking
   prof.matchesPlayed = (prof.matchesPlayed || 0) + 1;
   prof.totalCaptures = (prof.totalCaptures || 0) + (state.stats[humanSeat]?.captures || 0);
   if (humanWon) {
@@ -830,7 +1019,21 @@ function endMatch(finalOrder) {
   document.getElementById('live-afk-forfeit-bar')?.classList.remove('show');
   document.querySelectorAll('.presence-dot').forEach(d => d.classList.remove('visible', 'away'));
 
-  saveProfileStore();
+  const placementIdx = finalOrder.indexOf(humanSeat);
+  const placement = humanWon ? 1 : (placementIdx >= 0 ? placementIdx + 1 : activeSeats.length);
+  if (typeof recordMatchHistoryEntry === 'function') {
+    recordMatchHistoryEntry({
+      mode: state.mode,
+      variant: state.variant,
+      placement,
+      players: activeSeats.length,
+      stake: state.stake,
+      reward: rewardCoins,
+      isLive: state.liveRoomActive
+    });
+  } else {
+    saveProfileStore();
+  }
 
   document.getElementById('victory-headline').textContent = humanWon
     ? 'ROYAL VICTORY!'
@@ -1193,6 +1396,10 @@ function bindEvents() {
   };
 
   document.getElementById('btn-leave-match').addEventListener('click', () => {
+    if (state.spectating && typeof window.leaveSpectateMatch === 'function') {
+      window.leaveSpectateMatch();
+      return;
+    }
     if (state.inMatch && state.phase !== 'GAMEOVER') {
       window.openConfirmExitModal();
     } else {
@@ -1279,6 +1486,10 @@ function bindEvents() {
   document.getElementById('btn-victory-lobby').addEventListener('click', () => {
     if (replayAnimId) cancelAnimationFrame(replayAnimId);
     document.getElementById('modal-victory').classList.remove('open');
+    if (state.spectating && typeof window.leaveSpectateMatch === 'function') {
+      window.leaveSpectateMatch();
+      return;
+    }
     state.inMatch = false;
     sfx.stopMic();
     document.getElementById('btn-ptt-mic')?.setAttribute('data-btn-style', 'slate');

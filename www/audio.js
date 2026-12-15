@@ -7,13 +7,16 @@ class SoundEngine {
   constructor() {
     let savedMuted = false;
     let savedHall = false;
+    let savedHaptics = true;
     try {
       savedMuted = localStorage.getItem('ludo_sfx_muted') === '1';
       savedHall = localStorage.getItem('ludo_music_enabled') === '1';
+      savedHaptics = localStorage.getItem('ludo_haptics_enabled') !== '0';
     } catch (_e) {}
 
     this.muted = savedMuted;
     this.hallEnabled = savedHall;
+    this.hapticsEnabled = savedHaptics;
     this.ctx = null;
     this.masterGain = null;
     this.noiseBuffer = null;
@@ -32,6 +35,7 @@ class SoundEngine {
     try {
       localStorage.setItem('ludo_sfx_muted', this.muted ? '1' : '0');
       localStorage.setItem('ludo_music_enabled', this.hallEnabled ? '1' : '0');
+      localStorage.setItem('ludo_haptics_enabled', this.hapticsEnabled ? '1' : '0');
     } catch (_e) {}
   }
 
@@ -71,6 +75,7 @@ class SoundEngine {
   }
 
   haptic(ms = 20) {
+    if (!this.hapticsEnabled) return;
     if (navigator.vibrate) {
       try { navigator.vibrate(ms); } catch (e) {}
     }
@@ -409,6 +414,19 @@ class SoundEngine {
 }
 
 const sfx = new SoundEngine();
+
+window.ludoSettings = {
+  autoMove: true
+};
+try {
+  window.ludoSettings.autoMove = localStorage.getItem('ludo_auto_move') !== '0';
+} catch (_e) {}
+
+window.saveLudoSettings = function saveLudoSettings() {
+  try {
+    localStorage.setItem('ludo_auto_move', window.ludoSettings.autoMove ? '1' : '0');
+  } catch (_e) {}
+};
 
 // Unlock persisted royal ambience smoothly on first user interaction
 window.addEventListener('pointerdown', () => {

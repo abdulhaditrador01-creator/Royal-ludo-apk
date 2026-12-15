@@ -3408,6 +3408,7 @@ function findSelectableTokenAt(gx, gy) {
 }
 
 canvas.addEventListener('mousemove', e => {
+  if (state.spectating) { state.hoveredTokenIdx = null; return; }
   const [gx, gy] = getBoardCoordsFromEvent(e);
   state.hoveredTokenIdx = findSelectableTokenAt(gx, gy);
 });
@@ -3415,6 +3416,7 @@ canvas.addEventListener('mousemove', e => {
 canvas.addEventListener('mouseleave', () => { state.hoveredTokenIdx = null; });
 
 canvas.addEventListener('click', e => {
+  if (state.spectating) return;
   const [gx, gy] = getBoardCoordsFromEvent(e);
   const hitIdx = findSelectableTokenAt(gx, gy);
   if (hitIdx !== null) {

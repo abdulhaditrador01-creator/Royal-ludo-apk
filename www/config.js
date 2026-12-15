@@ -57,6 +57,18 @@ const ACHIEVEMENT_DEFS = [
   { id: 'ach_cup_king', title: 'Tournament Monarch', desc: 'Win a Royal Knockout Cup Final', reward: 5000 }
 ];
 
+const SEASON_ROAD_MILESTONES = [
+  { id: 'sr_25', trophies: 25, title: 'Palace Recruit', tier: 'Bronze Guard', reward: 500 },
+  { id: 'sr_75', trophies: 75, title: 'Sentry Captain', tier: 'Bronze Guard', reward: 800 },
+  { id: 'sr_150', trophies: 150, title: 'Silver Knighthood', tier: 'Silver Knight', reward: 1200 },
+  { id: 'sr_300', trophies: 300, title: 'Golden Emirate', tier: 'Golden Emir', reward: 1800 },
+  { id: 'sr_500', trophies: 500, title: 'Royal Strategist', tier: 'Golden Emir', reward: 2500 },
+  { id: 'sr_750', trophies: 750, title: 'Grand Vizier Seal', tier: 'Grand Vizier', reward: 3500 },
+  { id: 'sr_1100', trophies: 1100, title: 'Citadel Sovereign', tier: 'Grand Vizier', reward: 5000 },
+  { id: 'sr_1500', trophies: 1500, title: 'Imperial Sultan Crown', tier: 'Imperial Sultan', reward: 7500 },
+  { id: 'sr_2000', trophies: 2000, title: 'Eternal Dynasty Crest', tier: 'Imperial Sultan', reward: 12000 }
+];
+
 const TREASURY_CHEST_COOLDOWN_MS = 4 * 60 * 60 * 1000;
 const TREASURY_CHEST_REWARD = 600;
 
@@ -183,6 +195,8 @@ const state = {
     { active: false, isAI: true, name: 'Pasha' }
   ],
   inMatch: false,
+  spectating: false,
+  spectatingCode: null,
   liveRoomActive: false,
   liveRoomCode: null,
   liveMySeat: 0,
