@@ -239,7 +239,11 @@ function startMatch(liveConfig = null) {
   state.spectatingCode = null;
   const specBar = document.getElementById('spectator-hud-bar');
   if (specBar) specBar.style.display = 'none';
-  ['btn-quick-roll', 'btn-afk-toggle', 'btn-ptt-mic', 'btn-toggle-chat'].forEach(id => {
+  const qEmoteStrip = document.getElementById('quick-emote-strip');
+  if (qEmoteStrip) qEmoteStrip.style.display = 'none';
+  const netOverlay = document.getElementById('live-network-overlay');
+  if (netOverlay) netOverlay.style.display = 'none';
+  ['btn-quick-roll', 'btn-afk-toggle', 'btn-ptt-mic', 'btn-toggle-chat', 'btn-quick-emotes'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = '';
   });
@@ -365,18 +369,30 @@ function startMatch(liveConfig = null) {
   for (let i = 0; i < 4; i++) {
     const pod = document.getElementById(`pod-${i}`);
     pod.classList.toggle('inactive-seat', !state.seats[i].active);
+    pod.classList.remove('pod-urgent');
     document.getElementById(`pod-name-${i}`).textContent = state.seats[i].name;
     document.getElementById(`pod-last-${i}`).textContent = '-';
 
+    const podWrap = document.getElementById(`pod-avatar-${i}`);
     const avIcon = document.getElementById(`pod-avatar-icon-${i}`);
+    let seatFrame = 'none';
     if (avIcon) {
-      if (state.liveRoomActive && state.seats[i].active && typeof getRoyalAvatarSvg === 'function') {
-        avIcon.innerHTML = getRoyalAvatarSvg(state.seats[i].avatarId || (i === localSeat ? prof.avatarId : 'sultan'), 26);
-      } else if (!state.liveRoomActive && i === localSeat && typeof getRoyalAvatarSvg === 'function') {
-        avIcon.innerHTML = getRoyalAvatarSvg(prof.avatarId || 'sultan', 26);
+      if (state.liveRoomActive && state.seats[i].active && typeof getPlayerAvatarHtml === 'function') {
+        const avId = state.seats[i].avatarId || (i === localSeat ? prof.avatarId : 'sultan');
+        const pUrl = i === localSeat ? (prof.photoURL || state.seats[i].photoURL || '') : (state.seats[i].photoURL || '');
+        seatFrame = i === localSeat ? (prof.equipped?.frame || state.seats[i].equippedFrame || 'none') : (state.seats[i].equippedFrame || 'none');
+        avIcon.innerHTML = getPlayerAvatarHtml(avId, pUrl, 26, 'none');
+      } else if (!state.liveRoomActive && i === localSeat && typeof getPlayerAvatarHtml === 'function') {
+        seatFrame = prof.equipped?.frame || 'none';
+        avIcon.innerHTML = getPlayerAvatarHtml(prof.avatarId || 'sultan', prof.photoURL || '', 26, 'none');
       } else {
         avIcon.innerHTML = SVG_ICONS[`avatar${i}`];
       }
+    }
+    if (podWrap) {
+      ['gold_laurel', 'emerald_jade', 'crimson_ruby', 'celestial_halo'].forEach(fid => {
+        podWrap.classList.toggle(`avatar-cosmetic-${fid}`, seatFrame === fid);
+      });
     }
 
     const pDot = document.getElementById(`pod-presence-${i}`);
@@ -528,7 +544,12 @@ window.startSpectateMatch = function (room) {
   if (specLbl) specLbl.textContent = `LIVE SPECTATING • ROOM #${room.roomCode}`;
   if (specBar) specBar.style.display = 'flex';
 
-  ['btn-quick-roll', 'btn-afk-toggle', 'btn-ptt-mic', 'btn-toggle-chat'].forEach(id => {
+  const qEmoteStrip = document.getElementById('quick-emote-strip');
+  if (qEmoteStrip) qEmoteStrip.style.display = 'none';
+  const netOverlay = document.getElementById('live-network-overlay');
+  if (netOverlay) netOverlay.style.display = 'none';
+
+  ['btn-quick-roll', 'btn-afk-toggle', 'btn-ptt-mic', 'btn-toggle-chat', 'btn-quick-emotes'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = 'none';
   });
@@ -540,15 +561,24 @@ window.startSpectateMatch = function (room) {
   for (let i = 0; i < 4; i++) {
     const pod = document.getElementById(`pod-${i}`);
     pod.classList.toggle('inactive-seat', !state.seats[i].active);
+    pod.classList.remove('pod-urgent');
     document.getElementById(`pod-name-${i}`).textContent = state.seats[i].name || PLAYERS_META[i].name;
     document.getElementById(`pod-last-${i}`).textContent = '-';
+    const podWrap = document.getElementById(`pod-avatar-${i}`);
     const avIcon = document.getElementById(`pod-avatar-icon-${i}`);
+    let seatFrame = 'none';
     if (avIcon) {
-      if (state.seats[i].active && typeof getRoyalAvatarSvg === 'function') {
-        avIcon.innerHTML = getRoyalAvatarSvg(state.seats[i].avatarId || 'sultan', 26);
+      if (state.seats[i].active && typeof getPlayerAvatarHtml === 'function') {
+        seatFrame = state.seats[i].equippedFrame || 'none';
+        avIcon.innerHTML = getPlayerAvatarHtml(state.seats[i].avatarId || 'sultan', state.seats[i].photoURL || '', 26, 'none');
       } else {
         avIcon.innerHTML = SVG_ICONS[`avatar${i}`];
       }
+    }
+    if (podWrap) {
+      ['gold_laurel', 'emerald_jade', 'crimson_ruby', 'celestial_halo'].forEach(fid => {
+        podWrap.classList.toggle(`avatar-cosmetic-${fid}`, seatFrame === fid);
+      });
     }
     const pDot = document.getElementById(`pod-presence-${i}`);
     if (pDot) {
@@ -575,6 +605,7 @@ function updatePlayerHomeCount(pid) {
 function clearTurnTimers() {
   if (state.turnTimerId) { clearInterval(state.turnTimerId); state.turnTimerId = null; }
   if (state.aiTimeoutId) { clearTimeout(state.aiTimeoutId); state.aiTimeoutId = null; }
+  [0, 1, 2, 3].forEach(i => document.getElementById(`pod-${i}`)?.classList.remove('pod-urgent'));
 }
 
 function renderAvatarTimerRings() {
@@ -660,11 +691,23 @@ function beginTurn(pid) {
   const turnPill = document.getElementById('turn-timer-pill');
   const turnDurationMs = isAI ? 4200 : 18000;
   const turnStartedAt = Date.now();
+  let lastUrgentTickSec = -1;
   const updateTimerReadout = (pct) => {
     const secsLeft = Math.max(0, Math.ceil((pct / 100) * (turnDurationMs / 1000)));
+    const isUrgent = !isAI && secsLeft <= 5 && secsLeft >= 1;
     if (turnPill) {
       turnPill.textContent = `${secsLeft}s`;
       turnPill.classList.toggle('is-urgent', !isAI && secsLeft <= 5);
+    }
+    const activePod = document.getElementById(`pod-${pid}`);
+    if (activePod) {
+      activePod.classList.toggle('pod-urgent', isUrgent);
+    }
+    if (isUrgent && canControl && secsLeft !== lastUrgentTickSec) {
+      lastUrgentTickSec = secsLeft;
+      if (typeof sfx !== 'undefined' && typeof sfx.timerTick === 'function') {
+        sfx.timerTick(secsLeft);
+      }
     }
   };
   updateTimerReadout(100);
@@ -1366,6 +1409,10 @@ function bindEvents() {
     lobbyScreen.classList.add('active');
     afkBanner.classList.remove('show');
     chatDrawer.classList.remove('open');
+    const qEmoteStrip = document.getElementById('quick-emote-strip');
+    if (qEmoteStrip) qEmoteStrip.style.display = 'none';
+    const netOverlay = document.getElementById('live-network-overlay');
+    if (netOverlay) netOverlay.style.display = 'none';
     updateLobbyUI();
   };
 
@@ -1505,6 +1552,10 @@ function bindEvents() {
     state.liveRoomActive = false;
     gameScreen.classList.remove('active');
     lobbyScreen.classList.add('active');
+    const qEmoteStrip = document.getElementById('quick-emote-strip');
+    if (qEmoteStrip) qEmoteStrip.style.display = 'none';
+    const netOverlay = document.getElementById('live-network-overlay');
+    if (netOverlay) netOverlay.style.display = 'none';
     updateLobbyUI();
   });
 

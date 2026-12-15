@@ -138,6 +138,20 @@ const ARMORY_CATALOG = {
     { id: 'oasis', name: 'Arabian Oasis', price: 3600, c1: '#f3e1b8', c2: '#d9b87c', starTile: '#eab308', line: '#926c34' },
     { id: 'emerald', name: 'Emerald Palace', price: 4200, c1: '#064e3b', c2: '#022c22', starTile: '#047857', line: 'rgba(245,185,50,0.32)' },
     { id: 'desert', name: 'Desert Sandstone', price: 4800, c1: '#fef3c7', c2: '#fde68a', starTile: '#fcd34d', line: '#d97706' }
+  ],
+  frame: [
+    { id: 'none', name: 'Classic Gold Rim', price: 0, border: '#f5b932', glow: 'rgba(245,185,50,0.35)' },
+    { id: 'gold_laurel', name: 'Imperial Gold Laurel', price: 1500, border: '#fde047', glow: 'rgba(253,224,71,0.7)' },
+    { id: 'emerald_jade', name: 'Sultanate Jade Ring', price: 2200, border: '#34d399', glow: 'rgba(52,211,153,0.7)' },
+    { id: 'crimson_ruby', name: 'Dragon Ruby Crest', price: 3000, border: '#fb7185', glow: 'rgba(244,63,94,0.75)' },
+    { id: 'celestial_halo', name: 'Astral Prism [ANIM]', price: 4200, border: '#38bdf8', glow: 'rgba(56,189,248,0.85)' }
+  ],
+  title: [
+    { id: 'none', name: 'No Title', label: '', price: 0, color: '#94a3b8' },
+    { id: 'arena_gladiator', name: 'Arena Gladiator', label: 'ARENA GLADIATOR', price: 1000, color: '#fb923c' },
+    { id: 'silk_prince', name: 'Silk Road Noble', label: 'SILK ROAD NOBLE', price: 1800, color: '#34d399' },
+    { id: 'shadow_tactician', name: 'Shadow Tactician', label: 'SHADOW TACTICIAN', price: 2500, color: '#c084fc' },
+    { id: 'mythic_monarch', name: 'Mythic Monarch', label: 'MYTHIC MONARCH', price: 4000, color: '#fde047' }
   ]
 };
 

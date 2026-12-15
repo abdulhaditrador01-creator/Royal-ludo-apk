@@ -3,13 +3,7 @@
   "appName": "Ludo Royale",
   "webDir": "www",
   "server": {
-    "androidScheme": "https",
-    "iosScheme": "capacitor"
-  },
-  "ios": {
-    "contentInset": "automatic",
-    "preferredContentMode": "mobile",
-    "scrollEnabled": false
+    "androidScheme": "https"
   },
   "plugins": {
     "GoogleAuth": {

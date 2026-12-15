@@ -58,6 +58,39 @@ function getRoyalAvatarSvg(avatarId = 'sultan', size = 32) {
   }
 }
 
+function isSafeAvatarPhotoUrl(url) {
+  if (typeof url !== 'string' || !url || url.length > 6500) return false;
+  return /^(https:\/\/[^\s"<>]+|data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$/.test(url);
+}
+
+function getAvatarFrameDef(frameId = 'none') {
+  const id = String(frameId || 'none');
+  if (typeof ARMORY_CATALOG !== 'undefined' && Array.isArray(ARMORY_CATALOG.frame)) {
+    return ARMORY_CATALOG.frame.find(f => f.id === id) || ARMORY_CATALOG.frame[0];
+  }
+  return { id: 'none', name: 'Classic Gold Rim', border: '#f5b932', glow: 'rgba(245,185,50,0.35)' };
+}
+
+function getRoyalTitleDef(titleId = 'none') {
+  const id = String(titleId || 'none');
+  if (typeof ARMORY_CATALOG !== 'undefined' && Array.isArray(ARMORY_CATALOG.title)) {
+    return ARMORY_CATALOG.title.find(t => t.id === id) || ARMORY_CATALOG.title[0];
+  }
+  return { id: 'none', name: 'No Title', label: '', color: '#94a3b8' };
+}
+
+function getPlayerAvatarHtml(avatarId = 'sultan', photoURL = '', size = 32, frameId = 'none') {
+  const safeSvg = getRoyalAvatarSvg(avatarId, size);
+  const frameClass = frameId && frameId !== 'none' ? `avatar-cosmetic-${String(frameId).replace(/[^a-z0-9_]/gi, '')}` : '';
+  let inner = safeSvg;
+  if (isSafeAvatarPhotoUrl(photoURL)) {
+    const safeSrc = photoURL.replace(/"/g, '&quot;');
+    inner = `<img src="${safeSrc}" alt="Player avatar" referrerpolicy="no-referrer" style="width:${size}px;height:${size}px;object-fit:cover;border-radius:50%;display:block;" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex';"><span style="display:none;align-items:center;justify-content:center;">${safeSvg}</span>`;
+  }
+  if (!frameClass) return inner;
+  return `<span class="royal-framed-avatar ${frameClass}" style="width:${size}px;height:${size}px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden;">${inner}</span>`;
+}
+
 const STICKER_PACK = [
   { id: 0, label: 'Well Played!', icon: SVG_ICONS.stickerCrown },
   { id: 1, label: 'Royal Six!', icon: SVG_ICONS.stickerSix },

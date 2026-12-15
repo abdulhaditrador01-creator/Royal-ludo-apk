@@ -9,9 +9,11 @@
         "email": { "type": "string", "format": "email", "maxLength": 200 },
         "displayName": { "type": "string", "minLength": 1, "maxLength": 32 },
         "avatarId": { "type": "string", "minLength": 1, "maxLength": 32 },
-        "photoURL": { "type": "string", "maxLength": 500 },
+        "photoURL": { "type": "string", "maxLength": 6500 },
         "coins": { "type": "integer" },
         "trophies": { "type": "integer" },
+        "weeklyTrophies": { "type": "integer" },
+        "weeklyKey": { "type": "string", "maxLength": 16 },
         "xp": { "type": "integer" },
         "totalSixes": { "type": "integer" },
         "loginStreak": { "type": "integer" },
@@ -46,11 +48,16 @@
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 32 },
         "avatarId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "photoURL": { "type": "string", "maxLength": 6500 },
+        "equippedFrame": { "type": "string", "maxLength": 40 },
+        "equippedTitle": { "type": "string", "maxLength": 40 },
         "playerTag": { "type": "string", "minLength": 4, "maxLength": 16 },
         "onlineStatus": { "type": "string", "enum": ["online", "in_match", "offline"] },
         "activeRoomCode": { "type": "string", "maxLength": 6 },
         "lastSeenAt": { "type": "integer" },
         "trophies": { "type": "integer" },
+        "weeklyTrophies": { "type": "integer" },
+        "weeklyKey": { "type": "string", "maxLength": 16 },
         "coins": { "type": "integer" },
         "level": { "type": "integer" },
         "matchesPlayed": { "type": "integer" },
@@ -165,6 +172,7 @@
         "stats": { "type": "array" },
         "lastEvent": { "type": "object" },
         "winnerOrder": { "type": "array" },
+        "rematchUids": { "type": "array" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -271,6 +279,23 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["giftId", "fromUid", "fromName", "toUid", "coins", "dayKey", "status", "createdAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Write-only player support and bug report ticket for Play Store compliance.",
+      "type": "object",
+      "properties": {
+        "ticketId": { "type": "string", "minLength": 3, "maxLength": 160, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "enum": ["bug", "account", "payment_coins", "live_match", "feedback"] },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "platform": { "type": "string", "maxLength": 32 },
+        "appVersion": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ticketId", "uid", "category", "subject", "message", "createdAt"]
     }
   },
   "firestore": {
@@ -325,6 +350,10 @@
     "/friendGifts/{giftId}": {
       "schema": { "$ref": "#/entities/FriendGift" },
       "description": "Daily friend coin gifts delivered to recipient Inbox."
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Write-only player support & bug report inbox."
     }
   }
 }

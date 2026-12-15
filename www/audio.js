@@ -6,19 +6,24 @@
 class SoundEngine {
   constructor() {
     let savedMuted = false;
-    let savedHall = false;
+    let savedHall = true;
     let savedHaptics = true;
+    let savedTheme = 'palace';
     try {
       savedMuted = localStorage.getItem('ludo_sfx_muted') === '1';
-      savedHall = localStorage.getItem('ludo_music_enabled') === '1';
+      savedHall = localStorage.getItem('ludo_music_enabled') !== '0';
       savedHaptics = localStorage.getItem('ludo_haptics_enabled') !== '0';
+      const t = localStorage.getItem('ludo_music_theme');
+      if (t === 'palace' || t === 'arabian' || t === 'celestial') savedTheme = t;
     } catch (_e) {}
 
     this.muted = savedMuted;
     this.hallEnabled = savedHall;
     this.hapticsEnabled = savedHaptics;
+    this.musicTheme = savedTheme;
     this.ctx = null;
     this.masterGain = null;
+    this.musicBus = null;
     this.noiseBuffer = null;
     this.hallNodes = null;
     this.musicTimer = null;
@@ -36,6 +41,7 @@ class SoundEngine {
       localStorage.setItem('ludo_sfx_muted', this.muted ? '1' : '0');
       localStorage.setItem('ludo_music_enabled', this.hallEnabled ? '1' : '0');
       localStorage.setItem('ludo_haptics_enabled', this.hapticsEnabled ? '1' : '0');
+      localStorage.setItem('ludo_music_theme', this.musicTheme || 'palace');
     } catch (_e) {}
   }
 
@@ -61,6 +67,10 @@ class SoundEngine {
       this.masterGain.gain.setValueAtTime(0.92, this.ctx.currentTime);
       this.masterGain.connect(compressor);
       compressor.connect(this.ctx.destination);
+
+      this.musicBus = this.ctx.createGain();
+      this.musicBus.gain.setValueAtTime(this.voiceDucking ? 0.34 : 0.9, this.ctx.currentTime);
+      this.musicBus.connect(this.masterGain);
     }
 
     if (!this.noiseBuffer) {
@@ -82,7 +92,7 @@ class SoundEngine {
   }
 
   // Rich tone with pitch sweep & soft attack/release envelope
-  playTone(freq, type = 'sine', dur = 0.14, gainVal = 0.14, delay = 0, endFreq = null) {
+  playTone(freq, type = 'sine', dur = 0.14, gainVal = 0.14, delay = 0, endFreq = null, dest = null) {
     if (this.muted) return;
     this.ensureCtx();
     if (!this.ctx) return;
@@ -97,18 +107,60 @@ class SoundEngine {
       }
 
       gain.gain.setValueAtTime(0.0008, now);
-      gain.gain.linearRampToValueAtTime(gainVal, now + Math.min(0.012, dur * 0.25));
+      gain.gain.linearRampToValueAtTime(gainVal, now + Math.min(0.015, dur * 0.25));
       gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
 
       osc.connect(gain);
-      gain.connect(this.masterGain || this.ctx.destination);
+      gain.connect(dest || this.masterGain || this.ctx.destination);
       osc.start(now);
-      osc.stop(now + dur + 0.03);
+      osc.stop(now + dur + 0.04);
     } catch (e) {}
   }
 
+  // Warm plucked harp / oud note routed through the musicBus with soft lowpass
+  playMusicNote(freq, dur = 0.75, gainVal = 0.045, type = 'triangle', filterCutoff = 1800, delay = 0) {
+    if (this.muted || !this.hallEnabled) return;
+    this.ensureCtx();
+    if (!this.ctx || !this.musicBus) return;
+    try {
+      const now = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const subOsc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      subOsc.type = 'sine';
+      subOsc.frequency.setValueAtTime(freq * 2, now);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(filterCutoff * 1.4, now);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(280, filterCutoff * 0.55), now + dur);
+      filter.Q.setValueAtTime(1.1, now);
+
+      const subGain = this.ctx.createGain();
+      subGain.gain.setValueAtTime(0.24, now);
+
+      gain.gain.setValueAtTime(0.0006, now);
+      gain.gain.linearRampToValueAtTime(gainVal, now + 0.022);
+      gain.gain.exponentialRampToValueAtTime(0.0006, now + dur);
+
+      osc.connect(filter);
+      subOsc.connect(subGain);
+      subGain.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.musicBus);
+
+      osc.start(now);
+      subOsc.start(now);
+      osc.stop(now + dur + 0.05);
+      subOsc.stop(now + dur + 0.05);
+    } catch (_e) {}
+  }
+
   // Filtered noise burst for realistic wooden clicks, dice rattle & capture whooshes
-  playNoiseBurst(dur = 0.06, filterFreq = 1200, filterType = 'bandpass', q = 2.5, gainVal = 0.15, delay = 0) {
+  playNoiseBurst(dur = 0.06, filterFreq = 1200, filterType = 'bandpass', q = 2.5, gainVal = 0.15, delay = 0, dest = null) {
     if (this.muted) return;
     this.ensureCtx();
     if (!this.ctx || !this.noiseBuffer) return;
@@ -129,7 +181,7 @@ class SoundEngine {
 
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(this.masterGain || this.ctx.destination);
+      gain.connect(dest || this.masterGain || this.ctx.destination);
       src.start(now, Math.random() * 0.4, dur + 0.02);
     } catch (e) {}
   }
@@ -139,6 +191,28 @@ class SoundEngine {
     this.playTone(freq, 'sine', dur, gainVal, delay);
     this.playTone(freq * 2, 'sine', dur * 0.72, gainVal * 0.35, delay);
     this.playTone(freq * 3, 'triangle', dur * 0.45, gainVal * 0.14, delay);
+  }
+
+  setMusicTheme(themeId) {
+    if (themeId !== 'palace' && themeId !== 'arabian' && themeId !== 'celestial') return;
+    this.musicTheme = themeId;
+    this.musicStep = 0;
+    this.saveAudioPrefs();
+    if (this.hallNodes && this.ctx) {
+      const padSet = this.getThemePadFreqs(themeId);
+      this.hallNodes.oscs.forEach((osc, idx) => {
+        try {
+          osc.frequency.setTargetAtTime(padSet[idx] || padSet[0], this.ctx.currentTime, 0.28);
+        } catch (_e) {}
+      });
+    }
+    this.syncHallAmbience();
+  }
+
+  getThemePadFreqs(themeId = this.musicTheme) {
+    if (themeId === 'arabian') return [146.83, 220.00, 277.18, 349.23]; // D Hijaz warm drone (D3, A3, C#4, F4)
+    if (themeId === 'celestial') return [155.56, 233.08, 293.66, 392.00]; // Ebmaj9 (Eb3, Bb3, D4, G4)
+    return [130.81, 196.00, 246.94, 293.66]; // Palace Cmaj9 (C3, G3, B3, D4)
   }
 
   toggleHallAmbience() {
@@ -156,23 +230,97 @@ class SoundEngine {
 
   startRoyalMusicLoop() {
     if (this.musicTimer) return;
-    // Soft C-major / A-minor palace lute & harp arpeggio
-    const motif = [
-      392.00, 493.88, 587.33, 783.99,
-      659.25, 587.33, 493.88, 523.25,
-      440.00, 523.25, 659.25, 783.99,
-      659.25, 523.25, 493.88, 392.00
-    ];
-    const playStep = () => {
-      if (!this.hallEnabled || this.muted || !this.ctx || this.ctx.state !== 'running') return;
-      const freq = motif[this.musicStep % motif.length];
-      this.musicStep++;
-      this.playTone(freq, 'sine', 0.95, 0.024, 0, freq * 0.996);
-      if (this.musicStep % 4 === 1) {
-        this.playTone(freq * 0.5, 'triangle', 1.4, 0.016, 0.04);
+    // 32-step (4 bars x 8 eighth-notes) progressions per theme
+    const themes = {
+      palace: {
+        // Cmaj9 -> Am9 -> Fmaj7 -> G6
+        arp: [
+          261.63, 392.00, 493.88, 587.33, 659.25, 587.33, 493.88, 392.00,
+          220.00, 329.63, 493.88, 523.25, 659.25, 523.25, 493.88, 329.63,
+          174.61, 261.63, 349.23, 440.00, 523.25, 440.00, 349.23, 261.63,
+          196.00, 293.66, 392.00, 493.88, 587.33, 493.88, 392.00, 293.66
+        ],
+        lead: {
+          0: 783.99, 3: 880.00, 6: 659.25,
+          8: 783.99, 11: 659.25, 14: 587.33,
+          16: 698.46, 19: 659.25, 22: 523.25,
+          24: 587.33, 27: 659.25, 30: 783.99
+        },
+        bass: [130.81, 110.00, 87.31, 98.00],
+        cutoff: 1950
+      },
+      arabian: {
+        // D Hijaz -> Gm -> EbMaj7 -> D Hijaz
+        arp: [
+          293.66, 369.99, 440.00, 554.37, 587.33, 554.37, 440.00, 369.99,
+          196.00, 293.66, 392.00, 466.16, 587.33, 466.16, 392.00, 293.66,
+          311.13, 392.00, 466.16, 587.33, 622.25, 587.33, 466.16, 392.00,
+          293.66, 369.99, 440.00, 554.37, 698.46, 554.37, 440.00, 369.99
+        ],
+        lead: {
+          0: 587.33, 2: 698.46, 4: 739.99, 6: 587.33,
+          8: 698.46, 10: 622.25, 12: 587.33, 14: 466.16,
+          16: 622.25, 19: 587.33, 22: 466.16,
+          24: 554.37, 26: 698.46, 28: 587.33, 30: 440.00
+        },
+        bass: [146.83, 98.00, 155.56, 146.83],
+        cutoff: 2250
+      },
+      celestial: {
+        // Ebmaj7 -> Cm9 -> Abmaj7 -> Bb6
+        arp: [
+          311.13, 466.16, 587.33, 783.99, 932.33, 783.99, 587.33, 466.16,
+          261.63, 392.00, 466.16, 587.33, 783.99, 587.33, 466.16, 392.00,
+          207.65, 311.13, 392.00, 466.16, 622.25, 466.16, 392.00, 311.13,
+          233.08, 349.23, 466.16, 587.33, 698.46, 587.33, 466.16, 349.23
+        ],
+        lead: {
+          0: 932.33, 4: 1174.66, 6: 1046.50,
+          8: 783.99, 12: 932.33, 14: 783.99,
+          16: 622.25, 20: 783.99, 22: 698.46,
+          24: 783.99, 28: 932.33, 30: 1046.50
+        },
+        bass: [155.56, 130.81, 103.83, 116.54],
+        cutoff: 2550
       }
     };
-    this.musicTimer = setInterval(playStep, 1150);
+
+    const playStep = () => {
+      if (!this.hallEnabled || this.muted || !this.ctx || this.ctx.state !== 'running') return;
+      const t = themes[this.musicTheme] || themes.palace;
+      const step = this.musicStep % 32;
+      const bar = Math.floor(step / 8);
+      this.musicStep++;
+
+      // Flowing harp / oud arpeggio on every 8th note
+      const arpFreq = t.arp[step];
+      const arpGain = step % 2 === 0 ? 0.038 : 0.025;
+      this.playMusicNote(arpFreq, 0.85, arpGain, this.musicTheme === 'arabian' ? 'sawtooth' : 'triangle', t.cutoff);
+
+      // Warm bass note on bar downbeats & soft syncopation
+      if (step % 8 === 0 || step % 8 === 5) {
+        const bFreq = t.bass[bar];
+        this.playMusicNote(bFreq, step % 8 === 0 ? 1.65 : 0.9, step % 8 === 0 ? 0.055 : 0.032, 'sine', 420);
+      }
+
+      // Expressive shimmer lead melody
+      if (t.lead[step]) {
+        this.playMusicNote(t.lead[step], 1.15, 0.034, 'sine', 3400, 0.02);
+      }
+
+      // Subtle regal pulse tap during live/solo matches
+      const inMatch = typeof state !== 'undefined' && state.inMatch;
+      if (inMatch) {
+        if (step % 4 === 0) {
+          this.playTone(92, 'sine', 0.11, 0.048, 0, 44, this.musicBus);
+        } else if (step % 4 === 2) {
+          this.playNoiseBurst(0.03, 1900, 'bandpass', 2.4, 0.018, 0, this.musicBus);
+        }
+      }
+    };
+
+    playStep();
+    this.musicTimer = setInterval(playStep, 355);
   }
 
   syncHallAmbience() {
@@ -180,7 +328,7 @@ class SoundEngine {
       this.stopRoyalMusicLoop();
       if (this.hallNodes && this.ctx) {
         try {
-          this.hallNodes.gain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.2);
+          this.hallNodes.gain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.25);
         } catch (e) {}
       }
       return;
@@ -191,16 +339,15 @@ class SoundEngine {
       if (!this.hallNodes) {
         const filter = this.ctx.createBiquadFilter();
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(340, this.ctx.currentTime);
+        filter.frequency.setValueAtTime(380, this.ctx.currentTime);
 
         const gain = this.ctx.createGain();
         gain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
 
         filter.connect(gain);
-        gain.connect(this.masterGain || this.ctx.destination);
+        gain.connect(this.musicBus || this.masterGain || this.ctx.destination);
 
-        // Warm C-major 9th royal palace pad (C3, G3, B3, D4)
-        const freqs = [130.81, 196.00, 246.94, 293.66];
+        const freqs = this.getThemePadFreqs();
         const oscs = freqs.map((f, idx) => {
           const osc = this.ctx.createOscillator();
           osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
@@ -213,16 +360,19 @@ class SoundEngine {
 
         this.hallNodes = { filter, gain, oscs };
       }
-      this.hallNodes.gain.gain.setTargetAtTime(this.voiceDucking ? 0.008 : 0.026, this.ctx.currentTime, 0.35);
+      if (this.musicBus) {
+        this.musicBus.gain.setTargetAtTime(this.voiceDucking ? 0.32 : 0.9, this.ctx.currentTime, 0.25);
+      }
+      this.hallNodes.gain.gain.setTargetAtTime(0.032, this.ctx.currentTime, 0.4);
       this.startRoyalMusicLoop();
     } catch (e) {}
   }
 
   setVoiceDucking(active) {
     this.voiceDucking = Boolean(active);
-    if (this.hallNodes && this.ctx && this.hallEnabled && !this.muted) {
+    if (this.musicBus && this.ctx && this.hallEnabled && !this.muted) {
       try {
-        this.hallNodes.gain.gain.setTargetAtTime(this.voiceDucking ? 0.008 : 0.026, this.ctx.currentTime, 0.25);
+        this.musicBus.gain.setTargetAtTime(this.voiceDucking ? 0.32 : 0.9, this.ctx.currentTime, 0.22);
       } catch (_e) {}
     }
   }
@@ -302,6 +452,13 @@ class SoundEngine {
     this.haptic(16);
     this.playRoyalBell(783.99, 0.18, 0.09, 0);
     this.playRoyalBell(1046.50, 0.24, 0.10, 0.07);
+  }
+
+  timerTick(secsLeft = 5) {
+    this.haptic(10);
+    const freq = secsLeft <= 2 ? 980 : 760;
+    this.playTone(freq, 'triangle', 0.045, 0.09, 0, freq * 0.72);
+    this.playNoiseBurst(0.015, 2600, 'bandpass', 4.0, 0.045, 0);
   }
 
   // Tactile UI click

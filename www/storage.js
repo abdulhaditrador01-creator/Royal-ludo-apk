@@ -8,6 +8,7 @@ function createDefaultProfileData(id, name) {
     id,
     name,
     avatarId: 'sultan',
+    photoURL: '',
     coins: 12000,
     trophies: 0,
     xp: 0,
@@ -29,8 +30,8 @@ function createDefaultProfileData(id, name) {
     achievements: [],
     claimedSeasonMilestones: [],
     matchHistory: [],
-    unlocked: { dice: ['ivory'], pawn: ['royal'], board: ['marble'] },
-    equipped: { dice: 'ivory', pawn: 'royal', board: 'marble' }
+    unlocked: { dice: ['ivory'], pawn: ['royal'], board: ['marble'], frame: ['none'], title: ['none'] },
+    equipped: { dice: 'ivory', pawn: 'royal', board: 'marble', frame: 'none', title: 'none' }
   };
 }
 
@@ -43,6 +44,7 @@ function loadProfileStore() {
       if (store && Array.isArray(store.profiles) && store.profiles.length > 0) {
         store.profiles.forEach(p => {
           if (!p.avatarId) p.avatarId = 'sultan';
+          if (typeof p.photoURL !== 'string') p.photoURL = '';
           if (typeof p.lastChestTime !== 'number') p.lastChestTime = 0;
           if (typeof p.matchesPlayed !== 'number') p.matchesPlayed = 0;
           if (typeof p.matchesWon !== 'number') p.matchesWon = 0;
@@ -54,6 +56,18 @@ function loadProfileStore() {
           if (!Array.isArray(p.blockedUids)) p.blockedUids = [];
           if (!Array.isArray(p.claimedSeasonMilestones)) p.claimedSeasonMilestones = [];
           if (!Array.isArray(p.matchHistory)) p.matchHistory = [];
+          if (!p.unlocked || typeof p.unlocked !== 'object') p.unlocked = {};
+          if (!Array.isArray(p.unlocked.dice)) p.unlocked.dice = ['ivory'];
+          if (!Array.isArray(p.unlocked.pawn)) p.unlocked.pawn = ['royal'];
+          if (!Array.isArray(p.unlocked.board)) p.unlocked.board = ['marble'];
+          if (!Array.isArray(p.unlocked.frame)) p.unlocked.frame = ['none'];
+          if (!Array.isArray(p.unlocked.title)) p.unlocked.title = ['none'];
+          if (!p.equipped || typeof p.equipped !== 'object') p.equipped = {};
+          if (!p.equipped.dice) p.equipped.dice = 'ivory';
+          if (!p.equipped.pawn) p.equipped.pawn = 'royal';
+          if (!p.equipped.board) p.equipped.board = 'marble';
+          if (!p.equipped.frame) p.equipped.frame = 'none';
+          if (!p.equipped.title) p.equipped.title = 'none';
           if (!p.quests) p.quests = {};
           if (p.questDate !== today) {
             p.questDate = today;

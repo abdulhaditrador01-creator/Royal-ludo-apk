@@ -400,33 +400,89 @@ function populateStaticVectors() {
   }
 
   const stickerGrid = document.getElementById('sticker-grid');
-  stickerGrid.innerHTML = '';
-  STICKER_PACK.forEach(st => {
-    const b = document.createElement('button');
-    b.className = 'canvas-btn btn-xs';
-    b.setAttribute('data-btn-style', 'navy');
-    b.innerHTML = `<span class="btn-content" style="font-size:10px;">${st.icon}<span>${st.label}</span></span>`;
-    b.addEventListener('click', () => {
-      const sender = (typeof state !== 'undefined' && state.seats[state.turn] && !state.seats[state.turn].isAI)
-        ? state.turn
-        : findLocalHumanSeat();
-      showPlayerSpeech(sender, st);
-      if (state.liveRoomActive && typeof window.liveRoomPublishSticker === 'function') {
-        window.liveRoomPublishSticker(sender, st.id);
-      } else if (roomChannel) {
-        roomChannel.postMessage({ type: 'STICKER', seat: sender, stickerId: st.id });
+  const quickEmoteStrip = document.getElementById('quick-emote-strip');
+  const triggerStickerReaction = (st, closeDrawer = true) => {
+    if (!st) return;
+    if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+    const sender = (typeof state !== 'undefined' && state.seats[state.turn] && !state.seats[state.turn].isAI)
+      ? state.turn
+      : findLocalHumanSeat();
+    showPlayerSpeech(sender, st);
+    if (typeof state !== 'undefined' && state.liveRoomActive && typeof window.liveRoomPublishSticker === 'function') {
+      window.liveRoomPublishSticker(sender, st.id);
+    } else if (typeof roomChannel !== 'undefined' && roomChannel) {
+      roomChannel.postMessage({ type: 'STICKER', seat: sender, stickerId: st.id });
+    }
+    if (closeDrawer && chatDrawer) chatDrawer.classList.remove('open');
+    if (quickEmoteStrip) quickEmoteStrip.style.display = 'none';
+    if (typeof state !== 'undefined' && !state.liveRoomActive) {
+      const bots = [0, 1, 2, 3].filter(id => state.seats[id].active && state.seats[id].isAI);
+      if (bots.length > 0 && Math.random() < 0.72) {
+        const replyBot = bots[Math.floor(Math.random() * bots.length)];
+        const replySticker = STICKER_PACK[Math.floor(Math.random() * STICKER_PACK.length)];
+        setTimeout(() => showPlayerSpeech(replyBot, replySticker), 850);
       }
-      chatDrawer.classList.remove('open');
-      if (!state.liveRoomActive) {
-        const bots = [0, 1, 2, 3].filter(id => state.seats[id].active && state.seats[id].isAI);
-        if (bots.length > 0 && Math.random() < 0.72) {
-          const replyBot = bots[Math.floor(Math.random() * bots.length)];
-          const replySticker = STICKER_PACK[Math.floor(Math.random() * STICKER_PACK.length)];
-          setTimeout(() => showPlayerSpeech(replyBot, replySticker), 850);
-        }
-      }
+    }
+  };
+
+  if (stickerGrid) {
+    stickerGrid.innerHTML = '';
+    STICKER_PACK.forEach(st => {
+      const b = document.createElement('button');
+      b.className = 'canvas-btn btn-xs';
+      b.setAttribute('data-btn-style', 'navy');
+      b.innerHTML = `<span class="btn-content" style="font-size:10px;">${st.icon}<span>${st.label}</span></span>`;
+      b.addEventListener('click', () => triggerStickerReaction(st, true));
+      stickerGrid.appendChild(b);
     });
-    stickerGrid.appendChild(b);
+  }
+
+  if (quickEmoteStrip) {
+    quickEmoteStrip.innerHTML = '';
+    STICKER_PACK.forEach(st => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'quick-emote-chip';
+      chip.title = st.label;
+      chip.setAttribute('aria-label', st.label);
+      chip.innerHTML = st.icon;
+      chip.addEventListener('click', () => triggerStickerReaction(st, false));
+      quickEmoteStrip.appendChild(chip);
+    });
+  }
+
+  document.getElementById('btn-quick-emotes')?.addEventListener('click', () => {
+    if (typeof state !== 'undefined' && state.spectating) return;
+    if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+    if (!quickEmoteStrip) return;
+    const isOpen = quickEmoteStrip.style.display === 'flex';
+    quickEmoteStrip.style.display = isOpen ? 'none' : 'flex';
+  });
+
+  document.getElementById('btn-open-change-pw')?.addEventListener('click', () => {
+    if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+    const form = document.getElementById('change-password-form');
+    if (form) form.reset();
+    const st = document.getElementById('cp-status-msg');
+    if (st) {
+      st.textContent = '';
+      st.style.color = '#93c5fd';
+    }
+    document.getElementById('modal-change-password')?.classList.add('open');
+    refreshAllCanvasButtons();
+  });
+
+  document.getElementById('btn-open-delete-account')?.addEventListener('click', () => {
+    if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+    const form = document.getElementById('delete-account-form');
+    if (form) form.reset();
+    const st = document.getElementById('del-acct-status');
+    if (st) {
+      st.textContent = '';
+      st.style.color = '#fca5a5';
+    }
+    document.getElementById('modal-delete-account')?.classList.add('open');
+    refreshAllCanvasButtons();
   });
 }
 
@@ -442,6 +498,9 @@ function renderImperialLeaderboard() {
       name: row.uid === myUid ? `${row.name} (You)` : row.name,
       rawName: row.name,
       avatarId: row.uid === myUid ? (prof.avatarId || row.avatarId || 'sultan') : (row.avatarId || 'sultan'),
+      photoURL: row.uid === myUid ? (prof.photoURL || row.photoURL || '') : (row.photoURL || ''),
+      equippedFrame: row.uid === myUid ? (prof.equipped?.frame || row.equippedFrame || 'none') : (row.equippedFrame || 'none'),
+      equippedTitle: row.uid === myUid ? (prof.equipped?.title || row.equippedTitle || 'none') : (row.equippedTitle || 'none'),
       playerTag: row.playerTag || '',
       onlineStatus: row.onlineStatus || 'offline',
       activeRoomCode: row.activeRoomCode || '',
@@ -461,6 +520,9 @@ function renderImperialLeaderboard() {
         name: prof.name + ' (You)',
         rawName: prof.name,
         avatarId: prof.avatarId || 'sultan',
+        photoURL: prof.photoURL || '',
+        equippedFrame: prof.equipped?.frame || 'none',
+        equippedTitle: prof.equipped?.title || 'none',
         trophies: prof.trophies,
         coins: prof.coins,
         matchesPlayed: prof.matchesPlayed || 0,
@@ -474,7 +536,7 @@ function renderImperialLeaderboard() {
     entries.sort((a, b) => b.trophies - a.trophies);
   } else {
     entries = [
-      { uid: myUid || '', name: prof.name + ' (You)', rawName: prof.name, avatarId: prof.avatarId || 'sultan', trophies: prof.trophies, coins: prof.coins, matchesPlayed: prof.matchesPlayed || 0, matchesWon: prof.matchesWon || 0, winStreak: prof.winStreak || 0, bestStreak: prof.bestStreak || 0, totalCaptures: prof.totalCaptures || 0, isYou: true },
+      { uid: myUid || '', name: prof.name + ' (You)', rawName: prof.name, avatarId: prof.avatarId || 'sultan', photoURL: prof.photoURL || '', equippedFrame: prof.equipped?.frame || 'none', equippedTitle: prof.equipped?.title || 'none', trophies: prof.trophies, coins: prof.coins, matchesPlayed: prof.matchesPlayed || 0, matchesWon: prof.matchesWon || 0, winStreak: prof.winStreak || 0, bestStreak: prof.bestStreak || 0, totalCaptures: prof.totalCaptures || 0, isYou: true },
       { uid: '', name: 'Grand Vizier Zafar', avatarId: 'vizier', trophies: Math.max(420, prof.trophies + 380), coins: 48500, isYou: false },
       { uid: '', name: 'Emir Tariq', avatarId: 'emir', trophies: Math.max(290, prof.trophies + 210), coins: 31200, isYou: false },
       { uid: '', name: 'Sultanah Noor', avatarId: 'queen', trophies: Math.max(160, prof.trophies + 95), coins: 19400, isYou: false },
@@ -485,6 +547,10 @@ function renderImperialLeaderboard() {
   list.innerHTML = '';
   entries.forEach((r, idx) => {
     const tier = getRankTier(r.trophies);
+    const titleDef = typeof getRoyalTitleDef === 'function' ? getRoyalTitleDef(r.equippedTitle) : { label: '' };
+    const avMarkup = typeof getPlayerAvatarHtml === 'function'
+      ? getPlayerAvatarHtml(r.avatarId || 'sultan', r.photoURL || '', 24, r.equippedFrame || 'none')
+      : getRoyalAvatarSvg(r.avatarId, 24);
     const row = document.createElement('div');
     row.className = 'podium-row';
     if (r.isYou) {
@@ -497,8 +563,11 @@ function renderImperialLeaderboard() {
     row.innerHTML = `
       <span style="display:flex;align-items:center;gap:8px;min-width:0;">
         <span style="color:#ffd447;font-weight:900;min-width:22px;">#${idx + 1}</span>
-        <span style="display:inline-flex;border-radius:50%;overflow:hidden;border:1px solid rgba(245,185,50,0.5);flex-shrink:0;">${getRoyalAvatarSvg(r.avatarId, 24)}</span>
-        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeSocialText(r.name)}</span>
+        <span style="display:inline-flex;border-radius:50%;overflow:visible;flex-shrink:0;">${avMarkup}</span>
+        <span style="min-width:0;display:flex;flex-direction:column;">
+          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeSocialText(r.name)}</span>
+          ${titleDef && titleDef.label ? `<span style="font-size:8.5px;font-weight:900;color:${titleDef.color || '#fde047'};letter-spacing:0.4px;">${escapeSocialText(titleDef.label)}</span>` : ''}
+        </span>
         <span class="rank-tier-chip" style="color:${tier.color};background:${tier.bg};border:1px solid ${tier.border};">${tier.short}</span>
       </span>
       <span style="display:flex;align-items:center;gap:5px;color:#fff3b0;flex-shrink:0;">
@@ -526,8 +595,30 @@ function updateLobbyUI() {
   state.seats[0].name = prof.name;
 
   const lobbyAvatarInner = document.getElementById('lobby-avatar-inner');
-  if (lobbyAvatarInner && typeof getRoyalAvatarSvg === 'function') {
-    lobbyAvatarInner.innerHTML = getRoyalAvatarSvg(prof.avatarId || 'sultan', 36);
+  if (lobbyAvatarInner) {
+    if (typeof getPlayerAvatarHtml === 'function') {
+      lobbyAvatarInner.innerHTML = getPlayerAvatarHtml(prof.avatarId || 'sultan', prof.photoURL || '', 36, prof.equipped?.frame || 'none');
+    } else if (typeof getRoyalAvatarSvg === 'function') {
+      lobbyAvatarInner.innerHTML = getRoyalAvatarSvg(prof.avatarId || 'sultan', 36);
+    }
+  }
+  const lobbyFrameEl = lobbyAvatarInner?.closest('.avatar-frame');
+  if (lobbyFrameEl) {
+    ['gold_laurel', 'emerald_jade', 'crimson_ruby', 'celestial_halo'].forEach(fid => {
+      lobbyFrameEl.classList.toggle(`avatar-cosmetic-${fid}`, prof.equipped?.frame === fid);
+    });
+  }
+  const titleTagEl = document.getElementById('lobby-title-tag');
+  if (titleTagEl && typeof getRoyalTitleDef === 'function') {
+    const titleDef = getRoyalTitleDef(prof.equipped?.title || 'none');
+    if (titleDef && titleDef.label) {
+      titleTagEl.textContent = titleDef.label;
+      titleTagEl.style.color = titleDef.color || '#fde047';
+      titleTagEl.style.display = 'block';
+    } else {
+      titleTagEl.textContent = '';
+      titleTagEl.style.display = 'none';
+    }
   }
   const rankChip = document.getElementById('lobby-rank-chip');
   if (rankChip) {
@@ -747,6 +838,105 @@ function renderProfilesModal() {
           </div>
         `;
       }).join('');
+    }
+  }
+
+  const photoPrev = document.getElementById('profile-photo-preview');
+  const photoSub = document.getElementById('profile-photo-sub');
+  const photoInput = document.getElementById('avatar-photo-input');
+  const uploadBtn = document.getElementById('btn-upload-avatar-photo');
+  const removeBtn = document.getElementById('btn-remove-avatar-photo');
+  const hasCustomPhoto = typeof isSafeAvatarPhotoUrl === 'function' && isSafeAvatarPhotoUrl(prof.photoURL || '');
+
+  if (photoPrev) {
+    photoPrev.innerHTML = typeof getPlayerAvatarHtml === 'function'
+      ? getPlayerAvatarHtml(prof.avatarId || 'sultan', prof.photoURL || '', 36, prof.equipped?.frame || 'none')
+      : getRoyalAvatarSvg(prof.avatarId || 'sultan', 36);
+  }
+  if (photoSub) {
+    photoSub.textContent = hasCustomPhoto ? 'Custom device photo active' : 'Upload a photo from gallery or pick a preset';
+    photoSub.style.color = hasCustomPhoto ? '#34d399' : '#94a3b8';
+  }
+  if (removeBtn) {
+    removeBtn.style.display = hasCustomPhoto ? 'inline-flex' : 'none';
+    if (!removeBtn._bound) {
+      removeBtn._bound = true;
+      removeBtn.addEventListener('click', () => {
+        const active = getActiveProfile();
+        active.photoURL = '';
+        saveProfileStore();
+        sfx.buttonClick?.();
+        showRoyalToast('Reverted to Royal Avatar.', SVG_ICONS.crown);
+        updateLobbyUI();
+        renderProfilesModal();
+      });
+    }
+  }
+  if (uploadBtn && photoInput) {
+    if (!uploadBtn._bound) {
+      uploadBtn._bound = true;
+      uploadBtn.addEventListener('click', () => {
+        sfx.buttonClick?.();
+        photoInput.value = '';
+        photoInput.click();
+      });
+    }
+    if (!photoInput._bound) {
+      photoInput._bound = true;
+      photoInput.addEventListener('change', (e) => {
+        const file = e.target?.files?.[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+          showRoyalToast('Please select an image file.', SVG_ICONS.shield);
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const size = 72;
+            const c = document.createElement('canvas');
+            c.width = size;
+            c.height = size;
+            const cctx = c.getContext('2d');
+            const minSide = Math.min(img.width, img.height);
+            const sx = Math.max(0, (img.width - minSide) / 2);
+            const sy = Math.max(0, (img.height - minSide) / 2);
+            cctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+            let dataUrl = '';
+            for (const q of [0.72, 0.56, 0.42, 0.3]) {
+              const candidate = c.toDataURL('image/jpeg', q);
+              if (candidate.length <= 5800) {
+                dataUrl = candidate;
+                break;
+              }
+            }
+            if (!dataUrl || dataUrl.length > 6400) {
+              c.width = 56;
+              c.height = 56;
+              cctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, 56, 56);
+              dataUrl = c.toDataURL('image/jpeg', 0.45);
+            }
+            if (!isSafeAvatarPhotoUrl(dataUrl)) {
+              showRoyalToast('Photo could not be processed. Try another image.', SVG_ICONS.shield);
+              return;
+            }
+            const active = getActiveProfile();
+            active.photoURL = dataUrl;
+            saveProfileStore();
+            sfx.coinClink?.(1);
+            showRoyalToast('Profile photo updated!', SVG_ICONS.crown);
+            updateLobbyUI();
+            renderProfilesModal();
+          };
+          img.onerror = () => {
+            showRoyalToast('Could not read that photo file.', SVG_ICONS.shield);
+          };
+          img.src = String(reader.result || '');
+        };
+        reader.readAsDataURL(file);
+      });
     }
   }
 
@@ -1720,7 +1910,10 @@ function renderArmoryShop() {
   const grid = document.getElementById('armory-items-grid');
   grid.innerHTML = '';
   const prof = getActiveProfile();
-  const items = ARMORY_CATALOG[activeArmoryTab];
+  if (!prof.unlocked) prof.unlocked = { dice: ['ivory'], pawn: ['royal'], board: ['marble'], frame: ['none'], title: ['none'] };
+  if (!prof.equipped) prof.equipped = { dice: 'ivory', pawn: 'royal', board: 'marble', frame: 'none', title: 'none' };
+  if (!Array.isArray(prof.unlocked[activeArmoryTab])) prof.unlocked[activeArmoryTab] = [activeArmoryTab === 'frame' || activeArmoryTab === 'title' ? 'none' : 'ivory'];
+  const items = ARMORY_CATALOG[activeArmoryTab] || [];
 
   items.forEach(item => {
     const isUnlocked = prof.unlocked[activeArmoryTab].includes(item.id);
@@ -1729,343 +1922,358 @@ function renderArmoryShop() {
     const card = document.createElement('div');
     card.className = `armory-item ${isEquipped ? 'equipped' : ''}`;
 
-    const preview = document.createElement('canvas');
-    preview.width = 144;
-    preview.height = 108;
-    preview.style.width = '72px';
-    preview.style.height = '54px';
-    const pctx = preview.getContext('2d');
-    pctx.scale(2, 2);
+    let previewEl = null;
+    if (activeArmoryTab === 'frame') {
+      previewEl = document.createElement('div');
+      previewEl.style.cssText = 'height:54px;display:flex;align-items:center;justify-content:center;';
+      previewEl.innerHTML = typeof getPlayerAvatarHtml === 'function'
+        ? getPlayerAvatarHtml(prof.avatarId || 'sultan', prof.photoURL || '', 42, item.id)
+        : getRoyalAvatarSvg(prof.avatarId || 'sultan', 42);
+    } else if (activeArmoryTab === 'title') {
+      previewEl = document.createElement('div');
+      previewEl.style.cssText = 'height:54px;width:100%;display:flex;align-items:center;justify-content:center;padding:0 4px;';
+      const lbl = item.label || 'NO TITLE';
+      previewEl.innerHTML = `<span style="padding:5px 8px;border-radius:8px;background:rgba(15,23,42,0.92);border:1px solid ${item.color || '#64748b'};color:${item.color || '#94a3b8'};font-size:9px;font-weight:900;letter-spacing:0.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${escapeSocialText(lbl)}</span>`;
+    } else {
+      const preview = document.createElement('canvas');
+      preview.width = 144;
+      preview.height = 108;
+      preview.style.width = '72px';
+      preview.style.height = '54px';
+      const pctx = preview.getContext('2d');
+      pctx.scale(2, 2);
 
-    if (activeArmoryTab === 'dice') {
-      pctx.save();
-      pctx.beginPath();
-      pctx.roundRect(16, 7, 40, 40, 8);
-      pctx.clip();
+      if (activeArmoryTab === 'dice') {
+        pctx.save();
+        pctx.beginPath();
+        pctx.roundRect(16, 7, 40, 40, 8);
+        pctx.clip();
 
-      if (item.id === 'royal_teal') {
-        pctx.fillStyle = '#0d1522';
-        pctx.fillRect(16, 7, 40, 40);
-        pctx.fillStyle = '#cbd5e1';
-        pctx.beginPath(); pctx.arc(36, 27, 14.5, 0, Math.PI * 2); pctx.fill();
-        pctx.fillStyle = '#0f172a';
-        pctx.beginPath(); pctx.arc(36, 27, 12.2, 0, Math.PI * 2); pctx.fill();
-        const tGrad = pctx.createRadialGradient(34, 24, 2, 36, 27, 11);
-        tGrad.addColorStop(0, '#2dd4bf');
-        tGrad.addColorStop(0.55, '#0f766e');
-        tGrad.addColorStop(1, '#042f2e');
-        pctx.fillStyle = tGrad;
-        pctx.beginPath(); pctx.arc(36, 27, 11, 0, Math.PI * 2); pctx.fill();
-      } else if (item.id === 'desert_cactus') {
-        const sky = pctx.createLinearGradient(0, 7, 0, 47);
-        sky.addColorStop(0, '#fde68a');
-        sky.addColorStop(0.45, '#f59e0b');
-        sky.addColorStop(0.75, '#dc2626');
-        sky.addColorStop(1, '#450a0a');
-        pctx.fillStyle = sky;
-        pctx.fillRect(16, 7, 40, 40);
+        if (item.id === 'royal_teal') {
+          pctx.fillStyle = '#0d1522';
+          pctx.fillRect(16, 7, 40, 40);
+          pctx.fillStyle = '#cbd5e1';
+          pctx.beginPath(); pctx.arc(36, 27, 14.5, 0, Math.PI * 2); pctx.fill();
+          pctx.fillStyle = '#0f172a';
+          pctx.beginPath(); pctx.arc(36, 27, 12.2, 0, Math.PI * 2); pctx.fill();
+          const tGrad = pctx.createRadialGradient(34, 24, 2, 36, 27, 11);
+          tGrad.addColorStop(0, '#2dd4bf');
+          tGrad.addColorStop(0.55, '#0f766e');
+          tGrad.addColorStop(1, '#042f2e');
+          pctx.fillStyle = tGrad;
+          pctx.beginPath(); pctx.arc(36, 27, 11, 0, Math.PI * 2); pctx.fill();
+        } else if (item.id === 'desert_cactus') {
+          const sky = pctx.createLinearGradient(0, 7, 0, 47);
+          sky.addColorStop(0, '#fde68a');
+          sky.addColorStop(0.45, '#f59e0b');
+          sky.addColorStop(0.75, '#dc2626');
+          sky.addColorStop(1, '#450a0a');
+          pctx.fillStyle = sky;
+          pctx.fillRect(16, 7, 40, 40);
 
-        pctx.fillStyle = 'rgba(254, 249, 195, 0.85)';
-        pctx.beginPath(); pctx.arc(41, 21, 7, 0, Math.PI * 2); pctx.fill();
+          pctx.fillStyle = 'rgba(254, 249, 195, 0.85)';
+          pctx.beginPath(); pctx.arc(41, 21, 7, 0, Math.PI * 2); pctx.fill();
 
-        pctx.fillStyle = '#3b0707';
-        pctx.fillRect(16, 37, 40, 10);
+          pctx.fillStyle = '#3b0707';
+          pctx.fillRect(16, 37, 40, 10);
 
-        pctx.strokeStyle = '#450a0a';
-        pctx.lineCap = 'round';
-        pctx.lineWidth = 2.4;
-        pctx.beginPath(); pctx.moveTo(24, 39); pctx.lineTo(24, 27); pctx.stroke();
-        pctx.beginPath(); pctx.moveTo(24, 33); pctx.lineTo(21, 33); pctx.lineTo(21, 30); pctx.stroke();
-        pctx.beginPath(); pctx.moveTo(24, 31); pctx.lineTo(27, 31); pctx.lineTo(27, 28); pctx.stroke();
+          pctx.strokeStyle = '#450a0a';
+          pctx.lineCap = 'round';
+          pctx.lineWidth = 2.4;
+          pctx.beginPath(); pctx.moveTo(24, 39); pctx.lineTo(24, 27); pctx.stroke();
+          pctx.beginPath(); pctx.moveTo(24, 33); pctx.lineTo(21, 33); pctx.lineTo(21, 30); pctx.stroke();
+          pctx.beginPath(); pctx.moveTo(24, 31); pctx.lineTo(27, 31); pctx.lineTo(27, 28); pctx.stroke();
 
-        pctx.lineWidth = 2;
-        pctx.beginPath(); pctx.moveTo(48, 39); pctx.lineTo(48, 29); pctx.stroke();
-        pctx.beginPath(); pctx.moveTo(48, 34); pctx.lineTo(45.5, 34); pctx.lineTo(45.5, 31.5); pctx.stroke();
-      } else if (item.id === 'citrus_orange') {
-        pctx.fillStyle = '#facc15';
-        pctx.fillRect(16, 7, 40, 40);
+          pctx.lineWidth = 2;
+          pctx.beginPath(); pctx.moveTo(48, 39); pctx.lineTo(48, 29); pctx.stroke();
+          pctx.beginPath(); pctx.moveTo(48, 34); pctx.lineTo(45.5, 34); pctx.lineTo(45.5, 31.5); pctx.stroke();
+        } else if (item.id === 'citrus_orange') {
+          pctx.fillStyle = '#facc15';
+          pctx.fillRect(16, 7, 40, 40);
 
-        [[-Math.PI/4, -18], [Math.PI/4, -18], [3*Math.PI/4, -18], [-3*Math.PI/4, -18]].forEach(([ang, dist]) => {
+          [[-Math.PI/4, -18], [Math.PI/4, -18], [3*Math.PI/4, -18], [-3*Math.PI/4, -18]].forEach(([ang, dist]) => {
+            pctx.save();
+            pctx.translate(36, 27);
+            pctx.rotate(ang);
+            pctx.fillStyle = '#4d7c0f';
+            pctx.beginPath(); pctx.ellipse(0, dist, 3.2, 6, 0.3, 0, Math.PI * 2); pctx.fill();
+            pctx.restore();
+          });
+
+          pctx.fillStyle = '#ea580c';
+          pctx.beginPath(); pctx.arc(36, 27, 16.5, 0, Math.PI * 2); pctx.fill();
+          pctx.fillStyle = '#fffbeb';
+          pctx.beginPath(); pctx.arc(36, 27, 14.5, 0, Math.PI * 2); pctx.fill();
+
+          for (let w = 0; w < 8; w++) {
+            const a1 = (w * 2 * Math.PI) / 8 + 0.08;
+            const a2 = ((w + 1) * 2 * Math.PI) / 8 - 0.08;
+            pctx.fillStyle = (w % 2 === 0) ? '#f97316' : '#fb923c';
+            pctx.beginPath();
+            pctx.moveTo(36, 27);
+            pctx.arc(36, 27, 13, a1, a2);
+            pctx.closePath();
+            pctx.fill();
+          }
+          pctx.fillStyle = '#fffbeb';
+          pctx.beginPath(); pctx.arc(36, 27, 2.5, 0, Math.PI * 2); pctx.fill();
+        } else if (item.id === 'cobalt_mandala') {
+          const bgG = pctx.createRadialGradient(36, 27, 2, 36, 27, 26);
+          bgG.addColorStop(0, '#1e40af');
+          bgG.addColorStop(1, '#0f172a');
+          pctx.fillStyle = bgG;
+          pctx.fillRect(16, 7, 40, 40);
+
           pctx.save();
           pctx.translate(36, 27);
-          pctx.rotate(ang);
-          pctx.fillStyle = '#4d7c0f';
-          pctx.beginPath(); pctx.ellipse(0, dist, 3.2, 6, 0.3, 0, Math.PI * 2); pctx.fill();
-          pctx.restore();
-        });
-
-        pctx.fillStyle = '#ea580c';
-        pctx.beginPath(); pctx.arc(36, 27, 16.5, 0, Math.PI * 2); pctx.fill();
-        pctx.fillStyle = '#fffbeb';
-        pctx.beginPath(); pctx.arc(36, 27, 14.5, 0, Math.PI * 2); pctx.fill();
-
-        for (let w = 0; w < 8; w++) {
-          const a1 = (w * 2 * Math.PI) / 8 + 0.08;
-          const a2 = ((w + 1) * 2 * Math.PI) / 8 - 0.08;
-          pctx.fillStyle = (w % 2 === 0) ? '#f97316' : '#fb923c';
-          pctx.beginPath();
-          pctx.moveTo(36, 27);
-          pctx.arc(36, 27, 13, a1, a2);
-          pctx.closePath();
-          pctx.fill();
-        }
-        pctx.fillStyle = '#fffbeb';
-        pctx.beginPath(); pctx.arc(36, 27, 2.5, 0, Math.PI * 2); pctx.fill();
-      } else if (item.id === 'cobalt_mandala') {
-        const bgG = pctx.createRadialGradient(36, 27, 2, 36, 27, 26);
-        bgG.addColorStop(0, '#1e40af');
-        bgG.addColorStop(1, '#0f172a');
-        pctx.fillStyle = bgG;
-        pctx.fillRect(16, 7, 40, 40);
-
-        pctx.save();
-        pctx.translate(36, 27);
-        for (let i = 0; i < 12; i++) {
-          pctx.rotate(Math.PI / 6);
-          pctx.fillStyle = (i % 2 === 0) ? '#f97316' : '#38bdf8';
-          pctx.beginPath();
-          pctx.moveTo(0, -15);
-          pctx.lineTo(2.2, -11);
-          pctx.lineTo(-2.2, -11);
-          pctx.closePath();
-          pctx.fill();
-        }
-        for (let r = 0; r < 2; r++) {
-          pctx.save();
-          pctx.rotate((r * Math.PI) / 4);
-          pctx.fillStyle = '#1d4ed8';
-          pctx.strokeStyle = '#f8fafc';
-          pctx.lineWidth = 1.2;
-          pctx.fillRect(-9.5, -9.5, 19, 19);
-          pctx.strokeRect(-9.5, -9.5, 19, 19);
-          pctx.restore();
-        }
-        pctx.fillStyle = '#1e3a8a';
-        pctx.beginPath(); pctx.arc(0, 0, 8.2, 0, Math.PI * 2); pctx.fill();
-        pctx.strokeStyle = '#fde047';
-        pctx.lineWidth = 1;
-        pctx.stroke();
-        pctx.restore();
-      } else if (item.id === 'ruby_sunburst') {
-        const bgG = pctx.createRadialGradient(36, 27, 2, 36, 27, 26);
-        bgG.addColorStop(0, '#b91c1c');
-        bgG.addColorStop(1, '#450a0a');
-        pctx.fillStyle = bgG;
-        pctx.fillRect(16, 7, 40, 40);
-
-        pctx.save();
-        pctx.translate(36, 27);
-        pctx.fillStyle = '#fecdd3';
-        pctx.beginPath(); pctx.arc(0, 0, 14, 0, Math.PI * 2); pctx.fill();
-        pctx.fillStyle = '#9f1239';
-        pctx.beginPath(); pctx.arc(0, 0, 12.2, 0, Math.PI * 2); pctx.fill();
-
-        const sunG = pctx.createRadialGradient(0, 0, 1, 0, 0, 11.5);
-        sunG.addColorStop(0, '#fef08a');
-        sunG.addColorStop(0.55, '#f59e0b');
-        sunG.addColorStop(1, '#dc2626');
-        pctx.fillStyle = sunG;
-        pctx.beginPath(); pctx.arc(0, 0, 11.2, 0, Math.PI * 2); pctx.fill();
-
-        pctx.fillStyle = 'rgba(255, 251, 235, 0.55)';
-        for (let i = 0; i < 12; i++) {
-          pctx.rotate(Math.PI / 6);
-          pctx.beginPath();
-          pctx.moveTo(0, -10.8);
-          pctx.lineTo(1.6, -4);
-          pctx.lineTo(-1.6, -4);
-          pctx.closePath();
-          pctx.fill();
-        }
-        pctx.restore();
-      } else if (item.id === 'antique_crimson') {
-        pctx.fillStyle = '#ead8a8';
-        pctx.fillRect(16, 7, 40, 40);
-
-        pctx.strokeStyle = '#78350f';
-        pctx.lineWidth = 1.8;
-        pctx.strokeRect(18.5, 9.5, 35, 35);
-
-        const bezG = pctx.createLinearGradient(20, 11, 52, 43);
-        bezG.addColorStop(0, '#fef08a');
-        bezG.addColorStop(0.5, '#d97706');
-        bezG.addColorStop(1, '#78350f');
-        pctx.fillStyle = bezG;
-        pctx.beginPath(); pctx.arc(36, 27, 13.2, 0, Math.PI * 2); pctx.fill();
-
-        pctx.fillStyle = '#450a0a';
-        pctx.beginPath(); pctx.arc(36, 27, 11.4, 0, Math.PI * 2); pctx.fill();
-
-        const crimG = pctx.createRadialGradient(34, 25, 1.5, 36, 27, 10.6);
-        crimG.addColorStop(0, '#dc2626');
-        crimG.addColorStop(0.6, '#991b1b');
-        crimG.addColorStop(1, '#450a0a');
-        pctx.fillStyle = crimG;
-        pctx.beginPath(); pctx.arc(36, 27, 10.5, 0, Math.PI * 2); pctx.fill();
-      } else if (item.id === 'imperial_gold_red') {
-        const bgG = pctx.createRadialGradient(36, 27, 3, 36, 27, 26);
-        bgG.addColorStop(0, '#dc2626');
-        bgG.addColorStop(1, '#7f1d1d');
-        pctx.fillStyle = bgG;
-        pctx.fillRect(16, 7, 40, 40);
-
-        pctx.strokeStyle = '#fde047';
-        pctx.lineWidth = 1.4;
-        pctx.strokeRect(19, 10, 34, 34);
-
-        pctx.strokeStyle = '#fde047';
-        pctx.lineWidth = 2;
-        pctx.beginPath(); pctx.arc(36, 27, 12.6, 0, Math.PI * 2); pctx.stroke();
-
-        const inG = pctx.createRadialGradient(36, 27, 1, 36, 27, 11);
-        inG.addColorStop(0, '#ef4444');
-        inG.addColorStop(1, '#991b1b');
-        pctx.fillStyle = inG;
-        pctx.beginPath(); pctx.arc(36, 27, 10.8, 0, Math.PI * 2); pctx.fill();
-      } else if (item.id === 'moroccan_blue') {
-        pctx.fillStyle = '#e7cf9b';
-        pctx.fillRect(16, 7, 40, 40);
-
-        pctx.strokeStyle = '#1e3a8a';
-        pctx.lineWidth = 1.6;
-        pctx.strokeRect(18.5, 9.5, 35, 35);
-
-        pctx.save();
-        pctx.translate(36, 27);
-        for (let r = 0; r < 2; r++) {
-          pctx.save();
-          pctx.rotate((r * Math.PI) / 4);
+          for (let i = 0; i < 12; i++) {
+            pctx.rotate(Math.PI / 6);
+            pctx.fillStyle = (i % 2 === 0) ? '#f97316' : '#38bdf8';
+            pctx.beginPath();
+            pctx.moveTo(0, -15);
+            pctx.lineTo(2.2, -11);
+            pctx.lineTo(-2.2, -11);
+            pctx.closePath();
+            pctx.fill();
+          }
+          for (let r = 0; r < 2; r++) {
+            pctx.save();
+            pctx.rotate((r * Math.PI) / 4);
+            pctx.fillStyle = '#1d4ed8';
+            pctx.strokeStyle = '#f8fafc';
+            pctx.lineWidth = 1.2;
+            pctx.fillRect(-9.5, -9.5, 19, 19);
+            pctx.strokeRect(-9.5, -9.5, 19, 19);
+            pctx.restore();
+          }
           pctx.fillStyle = '#1e3a8a';
-          pctx.strokeStyle = '#f59e0b';
-          pctx.lineWidth = 1.2;
-          pctx.fillRect(-9, -9, 18, 18);
-          pctx.strokeRect(-9, -9, 18, 18);
-          pctx.restore();
-        }
-        const blG = pctx.createRadialGradient(0, 0, 1, 0, 0, 8.5);
-        blG.addColorStop(0, '#2563eb');
-        blG.addColorStop(1, '#172554');
-        pctx.fillStyle = blG;
-        pctx.beginPath(); pctx.arc(0, 0, 8.2, 0, Math.PI * 2); pctx.fill();
-        pctx.restore();
-      } else if (item.id === 'violet_lotus') {
-        const bgG = pctx.createRadialGradient(36, 27, 2, 36, 27, 26);
-        bgG.addColorStop(0, '#6d28d9');
-        bgG.addColorStop(1, '#2e1065');
-        pctx.fillStyle = bgG;
-        pctx.fillRect(16, 7, 40, 40);
-
-        pctx.save();
-        pctx.translate(36, 27);
-        for (let i = 0; i < 8; i++) {
-          pctx.rotate(Math.PI / 4);
-          const pGrad = pctx.createLinearGradient(0, -5, 0, -17);
-          pGrad.addColorStop(0, '#facc15');
-          pGrad.addColorStop(0.5, '#f97316');
-          pGrad.addColorStop(1, '#db2777');
-          pctx.fillStyle = pGrad;
-          pctx.beginPath();
-          pctx.moveTo(0, -5);
-          pctx.quadraticCurveTo(4.8, -11, 0, -17.5);
-          pctx.quadraticCurveTo(-4.8, -11, 0, -5);
-          pctx.fill();
-        }
-        for (let i = 0; i < 8; i++) {
-          pctx.rotate(Math.PI / 4);
-          pctx.fillStyle = '#22d3ee';
-          pctx.beginPath();
-          pctx.moveTo(0, -13);
-          pctx.lineTo(1.8, -10);
-          pctx.lineTo(0, -8);
-          pctx.lineTo(-1.8, -10);
-          pctx.closePath();
-          pctx.fill();
-        }
-        pctx.fillStyle = '#ffffff';
-        pctx.beginPath(); pctx.arc(0, 0, 7.6, 0, Math.PI * 2); pctx.fill();
-        pctx.restore();
-      } else {
-        pctx.fillStyle = item.bg;
-        pctx.fillRect(16, 7, 40, 40);
-      }
-      pctx.restore();
-
-      const borderMap = {
-        royal_teal: '#d8d3c8',
-        desert_cactus: '#fef3c7',
-        citrus_orange: '#eab308',
-        cobalt_mandala: '#93c5fd',
-        ruby_sunburst: '#fecdd3',
-        antique_crimson: '#78350f',
-        imperial_gold_red: '#fde047',
-        moroccan_blue: '#1e3a8a',
-        violet_lotus: '#f0abfc'
-      };
-      pctx.beginPath(); pctx.roundRect(16, 7, 40, 40, 8);
-      pctx.strokeStyle = borderMap[item.id] || item.aura || '#f5b932';
-      pctx.lineWidth = 2.2; pctx.stroke();
-
-      const customPipStrokes = {
-        royal_teal: '#271400',
-        desert_cactus: '#581c0c',
-        citrus_orange: '#9a3412',
-        cobalt_mandala: '#172554',
-        ruby_sunburst: '#7f1d1d',
-        antique_crimson: '#3b0707',
-        imperial_gold_red: '#450a0a',
-        moroccan_blue: '#172554',
-        violet_lotus: '#581c87'
-      };
-      pctx.fillStyle = item.pip;
-      [[26,17],[46,17],[36,27],[26,37],[46,37]].forEach(([px, py]) => {
-        pctx.beginPath(); pctx.arc(px, py, 2.9, 0, Math.PI * 2); pctx.fill();
-        if (customPipStrokes[item.id]) {
-          pctx.strokeStyle = customPipStrokes[item.id];
-          pctx.lineWidth = 0.9;
+          pctx.beginPath(); pctx.arc(0, 0, 8.2, 0, Math.PI * 2); pctx.fill();
+          pctx.strokeStyle = '#fde047';
+          pctx.lineWidth = 1;
           pctx.stroke();
+          pctx.restore();
+        } else if (item.id === 'ruby_sunburst') {
+          const bgG = pctx.createRadialGradient(36, 27, 2, 36, 27, 26);
+          bgG.addColorStop(0, '#b91c1c');
+          bgG.addColorStop(1, '#450a0a');
+          pctx.fillStyle = bgG;
+          pctx.fillRect(16, 7, 40, 40);
+
+          pctx.save();
+          pctx.translate(36, 27);
+          pctx.fillStyle = '#fecdd3';
+          pctx.beginPath(); pctx.arc(0, 0, 14, 0, Math.PI * 2); pctx.fill();
+          pctx.fillStyle = '#9f1239';
+          pctx.beginPath(); pctx.arc(0, 0, 12.2, 0, Math.PI * 2); pctx.fill();
+
+          const sunG = pctx.createRadialGradient(0, 0, 1, 0, 0, 11.5);
+          sunG.addColorStop(0, '#fef08a');
+          sunG.addColorStop(0.55, '#f59e0b');
+          sunG.addColorStop(1, '#dc2626');
+          pctx.fillStyle = sunG;
+          pctx.beginPath(); pctx.arc(0, 0, 11.2, 0, Math.PI * 2); pctx.fill();
+
+          pctx.fillStyle = 'rgba(255, 251, 235, 0.55)';
+          for (let i = 0; i < 12; i++) {
+            pctx.rotate(Math.PI / 6);
+            pctx.beginPath();
+            pctx.moveTo(0, -10.8);
+            pctx.lineTo(1.6, -4);
+            pctx.lineTo(-1.6, -4);
+            pctx.closePath();
+            pctx.fill();
+          }
+          pctx.restore();
+        } else if (item.id === 'antique_crimson') {
+          pctx.fillStyle = '#ead8a8';
+          pctx.fillRect(16, 7, 40, 40);
+
+          pctx.strokeStyle = '#78350f';
+          pctx.lineWidth = 1.8;
+          pctx.strokeRect(18.5, 9.5, 35, 35);
+
+          const bezG = pctx.createLinearGradient(20, 11, 52, 43);
+          bezG.addColorStop(0, '#fef08a');
+          bezG.addColorStop(0.5, '#d97706');
+          bezG.addColorStop(1, '#78350f');
+          pctx.fillStyle = bezG;
+          pctx.beginPath(); pctx.arc(36, 27, 13.2, 0, Math.PI * 2); pctx.fill();
+
+          pctx.fillStyle = '#450a0a';
+          pctx.beginPath(); pctx.arc(36, 27, 11.4, 0, Math.PI * 2); pctx.fill();
+
+          const crimG = pctx.createRadialGradient(34, 25, 1.5, 36, 27, 10.6);
+          crimG.addColorStop(0, '#dc2626');
+          crimG.addColorStop(0.6, '#991b1b');
+          crimG.addColorStop(1, '#450a0a');
+          pctx.fillStyle = crimG;
+          pctx.beginPath(); pctx.arc(36, 27, 10.5, 0, Math.PI * 2); pctx.fill();
+        } else if (item.id === 'imperial_gold_red') {
+          const bgG = pctx.createRadialGradient(36, 27, 3, 36, 27, 26);
+          bgG.addColorStop(0, '#dc2626');
+          bgG.addColorStop(1, '#7f1d1d');
+          pctx.fillStyle = bgG;
+          pctx.fillRect(16, 7, 40, 40);
+
+          pctx.strokeStyle = '#fde047';
+          pctx.lineWidth = 1.4;
+          pctx.strokeRect(19, 10, 34, 34);
+
+          pctx.strokeStyle = '#fde047';
+          pctx.lineWidth = 2;
+          pctx.beginPath(); pctx.arc(36, 27, 12.6, 0, Math.PI * 2); pctx.stroke();
+
+          const inG = pctx.createRadialGradient(36, 27, 1, 36, 27, 11);
+          inG.addColorStop(0, '#ef4444');
+          inG.addColorStop(1, '#991b1b');
+          pctx.fillStyle = inG;
+          pctx.beginPath(); pctx.arc(36, 27, 10.8, 0, Math.PI * 2); pctx.fill();
+        } else if (item.id === 'moroccan_blue') {
+          pctx.fillStyle = '#e7cf9b';
+          pctx.fillRect(16, 7, 40, 40);
+
+          pctx.strokeStyle = '#1e3a8a';
+          pctx.lineWidth = 1.6;
+          pctx.strokeRect(18.5, 9.5, 35, 35);
+
+          pctx.save();
+          pctx.translate(36, 27);
+          for (let r = 0; r < 2; r++) {
+            pctx.save();
+            pctx.rotate((r * Math.PI) / 4);
+            pctx.fillStyle = '#1e3a8a';
+            pctx.strokeStyle = '#f59e0b';
+            pctx.lineWidth = 1.2;
+            pctx.fillRect(-9, -9, 18, 18);
+            pctx.strokeRect(-9, -9, 18, 18);
+            pctx.restore();
+          }
+          const blG = pctx.createRadialGradient(0, 0, 1, 0, 0, 8.5);
+          blG.addColorStop(0, '#2563eb');
+          blG.addColorStop(1, '#172554');
+          pctx.fillStyle = blG;
+          pctx.beginPath(); pctx.arc(0, 0, 8.2, 0, Math.PI * 2); pctx.fill();
+          pctx.restore();
+        } else if (item.id === 'violet_lotus') {
+          const bgG = pctx.createRadialGradient(36, 27, 2, 36, 27, 26);
+          bgG.addColorStop(0, '#6d28d9');
+          bgG.addColorStop(1, '#2e1065');
+          pctx.fillStyle = bgG;
+          pctx.fillRect(16, 7, 40, 40);
+
+          pctx.save();
+          pctx.translate(36, 27);
+          for (let i = 0; i < 8; i++) {
+            pctx.rotate(Math.PI / 4);
+            const pGrad = pctx.createLinearGradient(0, -5, 0, -17);
+            pGrad.addColorStop(0, '#facc15');
+            pGrad.addColorStop(0.5, '#f97316');
+            pGrad.addColorStop(1, '#db2777');
+            pctx.fillStyle = pGrad;
+            pctx.beginPath();
+            pctx.moveTo(0, -5);
+            pctx.quadraticCurveTo(4.8, -11, 0, -17.5);
+            pctx.quadraticCurveTo(-4.8, -11, 0, -5);
+            pctx.fill();
+          }
+          for (let i = 0; i < 8; i++) {
+            pctx.rotate(Math.PI / 4);
+            pctx.fillStyle = '#22d3ee';
+            pctx.beginPath();
+            pctx.moveTo(0, -13);
+            pctx.lineTo(1.8, -10);
+            pctx.lineTo(0, -8);
+            pctx.lineTo(-1.8, -10);
+            pctx.closePath();
+            pctx.fill();
+          }
+          pctx.fillStyle = '#ffffff';
+          pctx.beginPath(); pctx.arc(0, 0, 7.6, 0, Math.PI * 2); pctx.fill();
+          pctx.restore();
+        } else {
+          pctx.fillStyle = item.bg;
+          pctx.fillRect(16, 7, 40, 40);
         }
-      });
-    } else if (activeArmoryTab === 'pawn') {
-      if (item.id === 'classic_pawn' || item.id === 'astral_pawn' || item.id === 'cyber_pawn' || item.id === 'ocean_pawn') {
-        const isAstral = item.id === 'astral_pawn';
-        const isCyber = item.id === 'cyber_pawn';
-        const isOcean = item.id === 'ocean_pawn';
-        const mainCol = isOcean ? '#2d8ce0' : (isCyber ? '#ff4757' : (isAstral ? '#2d8ce0' : '#ff4733'));
-        const strokeCol = isOcean ? '#102840' : (isCyber ? '#111822' : (isAstral ? '#181d38' : '#2b1605'));
-        const rimCol = isOcean ? '#c7f2ff' : (isCyber ? '#ffd269' : (isAstral ? '#c7f2ff' : '#ffd269'));
+        pctx.restore();
 
-        pctx.beginPath();
-        pctx.ellipse(36, 44, 13, 6, 0, 0, Math.PI * 2);
-        pctx.fillStyle = mainCol; pctx.fill();
-        pctx.strokeStyle = strokeCol; pctx.lineWidth = 1.5; pctx.stroke();
+        const borderMap = {
+          royal_teal: '#d8d3c8',
+          desert_cactus: '#fef3c7',
+          citrus_orange: '#eab308',
+          cobalt_mandala: '#93c5fd',
+          ruby_sunburst: '#fecdd3',
+          antique_crimson: '#78350f',
+          imperial_gold_red: '#fde047',
+          moroccan_blue: '#1e3a8a',
+          violet_lotus: '#f0abfc'
+        };
+        pctx.beginPath(); pctx.roundRect(16, 7, 40, 40, 8);
+        pctx.strokeStyle = borderMap[item.id] || item.aura || '#f5b932';
+        pctx.lineWidth = 2.2; pctx.stroke();
 
-        pctx.beginPath();
-        pctx.moveTo(25, 43);
-        pctx.quadraticCurveTo(28, 25, 36, 22);
-        pctx.quadraticCurveTo(44, 25, 47, 43);
-        pctx.closePath();
-        pctx.fillStyle = mainCol; pctx.fill(); pctx.stroke();
+        const customPipStrokes = {
+          royal_teal: '#271400',
+          desert_cactus: '#581c0c',
+          citrus_orange: '#9a3412',
+          cobalt_mandala: '#172554',
+          ruby_sunburst: '#7f1d1d',
+          antique_crimson: '#3b0707',
+          imperial_gold_red: '#450a0a',
+          moroccan_blue: '#172554',
+          violet_lotus: '#581c87'
+        };
+        pctx.fillStyle = item.pip;
+        [[26,17],[46,17],[36,27],[26,37],[46,37]].forEach(([px, py]) => {
+          pctx.beginPath(); pctx.arc(px, py, 2.9, 0, Math.PI * 2); pctx.fill();
+          if (customPipStrokes[item.id]) {
+            pctx.strokeStyle = customPipStrokes[item.id];
+            pctx.lineWidth = 0.9;
+            pctx.stroke();
+          }
+        });
+      } else if (activeArmoryTab === 'pawn') {
+        if (item.id === 'classic_pawn' || item.id === 'astral_pawn' || item.id === 'cyber_pawn' || item.id === 'ocean_pawn') {
+          const isAstral = item.id === 'astral_pawn';
+          const isCyber = item.id === 'cyber_pawn';
+          const isOcean = item.id === 'ocean_pawn';
+          const mainCol = isOcean ? '#2d8ce0' : (isCyber ? '#ff4757' : (isAstral ? '#2d8ce0' : '#ff4733'));
+          const strokeCol = isOcean ? '#102840' : (isCyber ? '#111822' : (isAstral ? '#181d38' : '#2b1605'));
+          const rimCol = isOcean ? '#c7f2ff' : (isCyber ? '#ffd269' : (isAstral ? '#c7f2ff' : '#ffd269'));
 
-        pctx.beginPath();
-        pctx.ellipse(36, 25, 7, 3, 0, 0, Math.PI * 2);
-        pctx.fillStyle = rimCol; pctx.fill(); pctx.stroke();
+          pctx.beginPath();
+          pctx.ellipse(36, 44, 13, 6, 0, 0, Math.PI * 2);
+          pctx.fillStyle = mainCol; pctx.fill();
+          pctx.strokeStyle = strokeCol; pctx.lineWidth = 1.5; pctx.stroke();
 
-        pctx.beginPath();
-        pctx.arc(36, 16, 8.5, 0, Math.PI * 2);
-        pctx.fillStyle = mainCol; pctx.fill(); pctx.stroke();
+          pctx.beginPath();
+          pctx.moveTo(25, 43);
+          pctx.quadraticCurveTo(28, 25, 36, 22);
+          pctx.quadraticCurveTo(44, 25, 47, 43);
+          pctx.closePath();
+          pctx.fillStyle = mainCol; pctx.fill(); pctx.stroke();
 
-        pctx.beginPath();
-        pctx.arc(33, 13, 2.4, 0, Math.PI * 2);
-        pctx.fillStyle = 'rgba(255,255,255,0.85)'; pctx.fill();
+          pctx.beginPath();
+          pctx.ellipse(36, 25, 7, 3, 0, 0, Math.PI * 2);
+          pctx.fillStyle = rimCol; pctx.fill(); pctx.stroke();
+
+          pctx.beginPath();
+          pctx.arc(36, 16, 8.5, 0, Math.PI * 2);
+          pctx.fillStyle = mainCol; pctx.fill(); pctx.stroke();
+
+          pctx.beginPath();
+          pctx.arc(33, 13, 2.4, 0, Math.PI * 2);
+          pctx.fillStyle = 'rgba(255,255,255,0.85)'; pctx.fill();
+        } else {
+          const grad = pctx.createRadialGradient(31, 21, 2, 36, 27, 18);
+          grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.5, '#ef3340'); grad.addColorStop(1, '#7f1d1d');
+          pctx.beginPath(); pctx.arc(36, 27, 17, 0, Math.PI * 2); pctx.fillStyle = grad; pctx.fill();
+          pctx.strokeStyle = '#fff3b0'; pctx.lineWidth = 2; pctx.stroke();
+          if (item.id === 'knight') drawStarOnCtx(pctx, 36, 27, 9, 4, '#fff7b8');
+        }
       } else {
-        const grad = pctx.createRadialGradient(31, 21, 2, 36, 27, 18);
-        grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.5, '#ef3340'); grad.addColorStop(1, '#7f1d1d');
-        pctx.beginPath(); pctx.arc(36, 27, 17, 0, Math.PI * 2); pctx.fillStyle = grad; pctx.fill();
-        pctx.strokeStyle = '#fff3b0'; pctx.lineWidth = 2; pctx.stroke();
-        if (item.id === 'knight') drawStarOnCtx(pctx, 36, 27, 9, 4, '#fff7b8');
+        drawMiniatureBoardPreview(pctx, item, 72, 54);
       }
-    } else {
-      drawMiniatureBoardPreview(pctx, item, 72, 54);
+      previewEl = preview;
     }
 
     const title = document.createElement('div');
@@ -2099,7 +2307,7 @@ function renderArmoryShop() {
           prof.equipped[activeArmoryTab] = item.id;
           sfx.coinClink(1);
           saveProfileStore();
-          const totalUnlocked = prof.unlocked.dice.length + prof.unlocked.pawn.length + prof.unlocked.board.length;
+          const totalUnlocked = (prof.unlocked.dice?.length || 0) + (prof.unlocked.pawn?.length || 0) + (prof.unlocked.board?.length || 0) + (prof.unlocked.frame?.length || 0) + (prof.unlocked.title?.length || 0);
           if (totalUnlocked >= 6) unlockAchievement('ach_architect');
           updateLobbyUI();
           renderArmoryShop();
@@ -2110,7 +2318,7 @@ function renderArmoryShop() {
       });
     }
 
-    card.appendChild(preview);
+    if (previewEl) card.appendChild(previewEl);
     card.appendChild(title);
     card.appendChild(actionBtn);
     grid.appendChild(card);
@@ -2231,18 +2439,34 @@ function renderPlayerProfileCardData(uid, data) {
   const avEl = document.getElementById('pp-avatar');
   const nameEl = document.getElementById('pp-name');
   const rankEl = document.getElementById('pp-rank-chip');
+  const titleEl = document.getElementById('pp-title-tag');
   const tagEl = document.getElementById('pp-tag');
   const presEl = document.getElementById('pp-presence');
   const statsEl = document.getElementById('pp-stats-grid');
   const actionsEl = document.getElementById('pp-actions-row');
 
-  if (avEl) avEl.innerHTML = getRoyalAvatarSvg(data.avatarId || 'sultan', 44);
+  if (avEl) {
+    avEl.innerHTML = typeof getPlayerAvatarHtml === 'function'
+      ? getPlayerAvatarHtml(data.avatarId || 'sultan', data.photoURL || '', 44, data.equippedFrame || 'none')
+      : getRoyalAvatarSvg(data.avatarId || 'sultan', 44);
+  }
   if (nameEl) nameEl.textContent = data.name || 'Challenger';
   if (rankEl) {
     rankEl.textContent = `${tier.short} • ${Number(data.trophies || 0).toLocaleString()}`;
     rankEl.style.color = tier.color;
     rankEl.style.background = tier.bg;
     rankEl.style.border = `1px solid ${tier.border}`;
+  }
+  if (titleEl && typeof getRoyalTitleDef === 'function') {
+    const tDef = getRoyalTitleDef(data.equippedTitle || 'none');
+    if (tDef && tDef.label) {
+      titleEl.textContent = tDef.label;
+      titleEl.style.color = tDef.color || '#fde047';
+      titleEl.style.display = 'block';
+    } else {
+      titleEl.textContent = '';
+      titleEl.style.display = 'none';
+    }
   }
   const tagTxt = data.playerTag || (uid ? uid.slice(0, 6).toUpperCase() : 'LOCAL');
   if (tagEl) tagEl.textContent = `#${tagTxt}`;
@@ -2356,6 +2580,9 @@ window.openPlayerProfileModal = async function (uid, fallbackObj = {}) {
     uid,
     name: localProf.name || pInfo.name || fallbackObj.name || 'Challenger',
     avatarId: localProf.avatarId || pInfo.avatarId || fallbackObj.avatarId || 'sultan',
+    photoURL: localProf.photoURL ?? pInfo.photoURL ?? fallbackObj.photoURL ?? '',
+    equippedFrame: localProf.equipped?.frame ?? pInfo.equippedFrame ?? fallbackObj.equippedFrame ?? 'none',
+    equippedTitle: localProf.equipped?.title ?? pInfo.equippedTitle ?? fallbackObj.equippedTitle ?? 'none',
     playerTag: fallbackObj.playerTag || (uid ? uid.slice(0, 6).toUpperCase() : 'LOCAL'),
     onlineStatus: pInfo.onlineStatus || fallbackObj.onlineStatus || (uid === myUid ? 'online' : 'offline'),
     activeRoomCode: pInfo.activeRoomCode || fallbackObj.activeRoomCode || '',

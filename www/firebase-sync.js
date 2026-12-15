@@ -11,6 +11,10 @@ import {
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
   updateProfile,
+  updatePassword,
+  deleteUser,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
   signOut
 } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
 import {
@@ -164,6 +168,11 @@ function updateAccountUI() {
     if (lbl) lbl.textContent = 'Sign In';
   }
 
+  const secActions = document.getElementById('cloud-security-actions');
+  if (secActions) {
+    secActions.style.display = currentUser ? 'flex' : 'none';
+  }
+
   const roomGate = document.getElementById('room-auth-gate');
   const roomPanel = document.getElementById('room-live-panel');
   if (roomGate && roomPanel) {
@@ -184,14 +193,21 @@ function sanitizeContactList(list, maxLen) {
 }
 
 function buildSanitizedProfilePayload(prof, includeCreatedAt = false) {
+  const safePhoto = (typeof isSafeAvatarPhotoUrl === 'function' && isSafeAvatarPhotoUrl(prof.photoURL))
+    ? prof.photoURL
+    : ((typeof isSafeAvatarPhotoUrl === 'function' && isSafeAvatarPhotoUrl(currentUser.photoURL)) ? currentUser.photoURL : '');
   const payload = {
     uid: currentUser.uid,
     email: String(currentUser.email || '').slice(0, 200),
     displayName: String(prof.name || currentUser.displayName || 'Sultan').trim().slice(0, 32) || 'Sultan',
     avatarId: String(prof.avatarId || 'sultan').slice(0, 32) || 'sultan',
-    photoURL: String(currentUser.photoURL || '').slice(0, 500),
+    photoURL: safePhoto,
     coins: Math.max(0, Math.min(100000000, Math.floor(Number(prof.coins) || 0))),
     trophies: Math.max(0, Math.min(10000000, Math.floor(Number(prof.trophies) || 0))),
+    weeklyTrophies: (typeof getCurrentWeeklyKey === 'function' && prof.weeklyKey === getCurrentWeeklyKey())
+      ? Math.max(0, Math.min(10000000, Math.floor(Number(prof.weeklyTrophies) || 0)))
+      : 0,
+    weeklyKey: String((typeof getCurrentWeeklyKey === 'function' ? getCurrentWeeklyKey() : prof.weeklyKey) || '').slice(0, 20),
     xp: Math.max(0, Math.min(100000000, Math.floor(Number(prof.xp) || 0))),
     totalSixes: Math.max(0, Math.min(10000000, Math.floor(Number(prof.totalSixes) || 0))),
     loginStreak: Math.max(0, Math.min(10000, Math.floor(Number(prof.loginStreak) || 1))),
@@ -235,12 +251,16 @@ function buildSanitizedProfilePayload(prof, includeCreatedAt = false) {
     unlocked: {
       dice: Array.isArray(prof.unlocked?.dice) ? prof.unlocked.dice.slice(0, 40).map(String) : ['ivory'],
       pawn: Array.isArray(prof.unlocked?.pawn) ? prof.unlocked.pawn.slice(0, 40).map(String) : ['royal'],
-      board: Array.isArray(prof.unlocked?.board) ? prof.unlocked.board.slice(0, 40).map(String) : ['marble']
+      board: Array.isArray(prof.unlocked?.board) ? prof.unlocked.board.slice(0, 40).map(String) : ['marble'],
+      frame: Array.isArray(prof.unlocked?.frame) ? prof.unlocked.frame.slice(0, 40).map(String) : ['none'],
+      title: Array.isArray(prof.unlocked?.title) ? prof.unlocked.title.slice(0, 40).map(String) : ['none']
     },
     equipped: {
       dice: String(prof.equipped?.dice || 'ivory').slice(0, 40),
       pawn: String(prof.equipped?.pawn || 'royal').slice(0, 40),
-      board: String(prof.equipped?.board || 'marble').slice(0, 40)
+      board: String(prof.equipped?.board || 'marble').slice(0, 40),
+      frame: String(prof.equipped?.frame || 'none').slice(0, 40),
+      title: String(prof.equipped?.title || 'none').slice(0, 40)
     },
     updatedAt: serverTimestamp()
   };
@@ -325,17 +345,32 @@ async function syncProfileToCloudNow() {
   const bestStreak = Math.max(0, Math.min(100000, Math.floor(Number(prof.bestStreak) || 0)));
   const totalCaptures = Math.max(0, Math.min(10000000, Math.floor(Number(prof.totalCaptures) || 0)));
 
+  const wk = typeof getCurrentWeeklyKey === 'function' ? getCurrentWeeklyKey() : String(prof.weeklyKey || '');
+  const cleanWeeklyTrophies = (wk && prof.weeklyKey === wk)
+    ? Math.max(0, Math.min(10000000, Math.floor(Number(prof.weeklyTrophies) || 0)))
+    : 0;
+  const cleanWeeklyKey = String(wk || '').slice(0, 20);
+
+  const safeLbPhoto = (typeof isSafeAvatarPhotoUrl === 'function' && isSafeAvatarPhotoUrl(prof.photoURL)) ? prof.photoURL : '';
+  const cleanFrame = String(prof.equipped?.frame || 'none').slice(0, 40);
+  const cleanTitle = String(prof.equipped?.title || 'none').slice(0, 40);
+
   try {
     const lbRef = doc(db, 'leaderboard', currentUser.uid);
     const lbData = {
       uid: currentUser.uid,
       name: cleanName,
       avatarId: cleanAvatar,
+      photoURL: safeLbPhoto,
+      equippedFrame: cleanFrame,
+      equippedTitle: cleanTitle,
       playerTag: tag,
       onlineStatus: liveStatus,
       activeRoomCode: activeRoomCodeVal,
       lastSeenAt: Date.now(),
       trophies: cleanTrophies,
+      weeklyTrophies: cleanWeeklyTrophies,
+      weeklyKey: cleanWeeklyKey,
       coins: cleanCoins,
       level: lvl,
       matchesPlayed,
@@ -352,11 +387,16 @@ async function syncProfileToCloudNow() {
       await updateDoc(lbRef, {
         name: lbData.name,
         avatarId: lbData.avatarId,
+        photoURL: lbData.photoURL,
+        equippedFrame: lbData.equippedFrame,
+        equippedTitle: lbData.equippedTitle,
         playerTag: lbData.playerTag,
         onlineStatus: lbData.onlineStatus,
         activeRoomCode: lbData.activeRoomCode,
         lastSeenAt: lbData.lastSeenAt,
         trophies: lbData.trophies,
+        weeklyTrophies: lbData.weeklyTrophies,
+        weeklyKey: lbData.weeklyKey,
         coins: lbData.coins,
         level: lbData.level,
         matchesPlayed: lbData.matchesPlayed,
@@ -415,8 +455,17 @@ async function loadOrInitCloudProfile(user) {
     const data = snap.data();
     const merged = createDefaultProfileData(cloudId, data.displayName || user.displayName || 'Sultan');
     merged.avatarId = data.avatarId || 'sultan';
+    merged.photoURL = (typeof isSafeAvatarPhotoUrl === 'function' && isSafeAvatarPhotoUrl(data.photoURL)) ? data.photoURL : '';
     merged.coins = Number(data.coins ?? merged.coins);
     merged.trophies = Number(data.trophies ?? 0);
+    const currentWk = typeof getCurrentWeeklyKey === 'function' ? getCurrentWeeklyKey() : '';
+    if (currentWk && data.weeklyKey !== currentWk) {
+      merged.weeklyKey = currentWk;
+      merged.weeklyTrophies = 0;
+    } else {
+      merged.weeklyKey = data.weeklyKey || currentWk;
+      merged.weeklyTrophies = Number(data.weeklyTrophies ?? 0);
+    }
     merged.xp = Number(data.xp ?? 0);
     merged.totalSixes = Number(data.totalSixes ?? 0);
     merged.loginStreak = Number(data.loginStreak ?? 1);
@@ -436,8 +485,20 @@ async function loadOrInitCloudProfile(user) {
     merged.achievements = Array.isArray(data.achievements) ? data.achievements : [];
     merged.claimedSeasonMilestones = Array.isArray(data.claimedSeasonMilestones) ? data.claimedSeasonMilestones : [];
     merged.matchHistory = Array.isArray(data.matchHistory) ? data.matchHistory : [];
-    merged.unlocked = data.unlocked || merged.unlocked;
-    merged.equipped = data.equipped || merged.equipped;
+    merged.unlocked = {
+      dice: Array.isArray(data.unlocked?.dice) ? data.unlocked.dice : merged.unlocked.dice,
+      pawn: Array.isArray(data.unlocked?.pawn) ? data.unlocked.pawn : merged.unlocked.pawn,
+      board: Array.isArray(data.unlocked?.board) ? data.unlocked.board : merged.unlocked.board,
+      frame: Array.isArray(data.unlocked?.frame) ? data.unlocked.frame : merged.unlocked.frame,
+      title: Array.isArray(data.unlocked?.title) ? data.unlocked.title : merged.unlocked.title
+    };
+    merged.equipped = {
+      dice: data.equipped?.dice || merged.equipped.dice,
+      pawn: data.equipped?.pawn || merged.equipped.pawn,
+      board: data.equipped?.board || merged.equipped.board,
+      frame: data.equipped?.frame || merged.equipped.frame,
+      title: data.equipped?.title || merged.equipped.title
+    };
 
     if (merged.questDate !== today) {
       merged.questDate = today;
@@ -645,10 +706,16 @@ function buildHumanOnlySeats(hostUid, hostName, mode) {
   const activeIndices = new Set(getSeatOrderForMode(mode));
   const prof = typeof getActiveProfile === 'function' ? getActiveProfile() : null;
   const hostAvatar = String(prof?.avatarId || 'sultan').slice(0, 32);
+  const hostPhoto = (typeof isSafeAvatarPhotoUrl === 'function' && isSafeAvatarPhotoUrl(prof?.photoURL)) ? prof.photoURL : '';
+  const hostFrame = String(prof?.equipped?.frame || 'none').slice(0, 40);
+  const hostTitle = String(prof?.equipped?.title || 'none').slice(0, 40);
   return [0, 1, 2, 3].map((i) => ({
     uid: i === 0 ? hostUid : '',
     name: i === 0 ? hostName : defaultNames[i],
     avatarId: i === 0 ? hostAvatar : 'sultan',
+    photoURL: i === 0 ? hostPhoto : '',
+    equippedFrame: i === 0 ? hostFrame : 'none',
+    equippedTitle: i === 0 ? hostTitle : 'none',
     active: activeIndices.has(i),
     isAI: false
   }));
@@ -719,6 +786,9 @@ async function tryJoinRoomTransaction(code) {
       uid: currentUser.uid,
       name: joinName,
       avatarId: String(prof.avatarId || 'sultan').slice(0, 32),
+      photoURL: (typeof isSafeAvatarPhotoUrl === 'function' && isSafeAvatarPhotoUrl(prof.photoURL)) ? prof.photoURL : '',
+      equippedFrame: String(prof.equipped?.frame || 'none').slice(0, 40),
+      equippedTitle: String(prof.equipped?.title || 'none').slice(0, 40),
       active: true,
       isAI: false
     };
@@ -1056,6 +1126,26 @@ async function leaveLiveRoom(silent = false) {
   }
 }
 
+function setLiveNetworkBanner(isOffline, msg = 'Connection unstable — Reconnecting to Live Arena...') {
+  const overlay = document.getElementById('live-network-overlay');
+  const txt = document.getElementById('live-network-text');
+  if (!overlay) return;
+  const show = Boolean(isOffline && typeof state !== 'undefined' && state.liveRoomActive && state.inMatch);
+  if (txt && msg) txt.textContent = msg;
+  overlay.style.display = show ? 'flex' : 'none';
+}
+window.setLiveNetworkBanner = setLiveNetworkBanner;
+
+window.addEventListener('offline', () => {
+  setLiveNetworkBanner(true, 'Offline — Waiting for internet to resume Live Match...');
+});
+window.addEventListener('online', () => {
+  setLiveNetworkBanner(false);
+  if (typeof state !== 'undefined' && state.liveRoomActive && state.inMatch && state.liveRoomCode) {
+    subscribeToLiveRoom(state.liveRoomCode);
+  }
+});
+
 function subscribeToLiveRoom(code) {
   if (!db || !currentUser) return;
   if (activeRoomUnsub) activeRoomUnsub();
@@ -1066,6 +1156,7 @@ function subscribeToLiveRoom(code) {
   activeRoomUnsub = onSnapshot(
     doc(db, 'rooms', code),
     (snap) => {
+      setLiveNetworkBanner(false);
       if (!snap.exists()) {
         if (activeRoomCode === code) {
           activeRoomDoc = null;
@@ -1082,6 +1173,11 @@ function subscribeToLiveRoom(code) {
       handleRoomSnapshot(room);
     },
     (error) => {
+      const errCode = error?.code || '';
+      if (errCode === 'unavailable' || errCode === 'cancelled' || !navigator.onLine) {
+        setLiveNetworkBanner(true, 'Connection unstable — Reconnecting to Live Arena...');
+        return;
+      }
       handleFirestoreError(error, OperationType.GET, path);
     }
   );
@@ -1205,14 +1301,24 @@ function renderLiveRoomModal() {
       .map(({ s, idx }) => {
         const isYou = currentUser && s.uid === currentUser.uid;
         const badge = s.uid ? (isYou ? 'YOU' : 'READY') : 'WAITING';
-        const avHtml = s.uid && typeof getRoyalAvatarSvg === 'function'
-          ? `<span style="display:inline-flex;border-radius:50%;overflow:hidden;border:1.5px solid ${colors[idx]};flex-shrink:0;">${getRoyalAvatarSvg(s.avatarId || 'sultan', 22)}</span>`
+        const seatPhoto = isYou ? (prof.photoURL || s.photoURL || '') : (s.photoURL || '');
+        const seatFrame = isYou ? (prof.equipped?.frame || s.equippedFrame || 'none') : (s.equippedFrame || 'none');
+        const seatTitle = isYou ? (prof.equipped?.title || s.equippedTitle || 'none') : (s.equippedTitle || 'none');
+        const titleDef = typeof getRoyalTitleDef === 'function' ? getRoyalTitleDef(seatTitle) : { label: '' };
+        const avMarkup = s.uid && typeof getPlayerAvatarHtml === 'function'
+          ? getPlayerAvatarHtml(s.avatarId || 'sultan', seatPhoto, 24, seatFrame)
+          : (s.uid && typeof getRoyalAvatarSvg === 'function' ? getRoyalAvatarSvg(s.avatarId || 'sultan', 22) : '');
+        const avHtml = s.uid && avMarkup
+          ? `<span style="display:inline-flex;border-radius:50%;border:1.5px solid ${colors[idx]};flex-shrink:0;">${avMarkup}</span>`
           : `<span style="width:18px;height:18px;border-radius:50%;border:2px dashed ${colors[idx]};display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;"><span style="width:6px;height:6px;border-radius:50%;background:${colors[idx]};"></span></span>`;
         return `
           <div class="room-seat-pill ${s.uid ? 'occupied' : ''}">
             <span style="display:flex;align-items:center;gap:7px;min-width:0;">
               ${avHtml}
-              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;">${s.uid ? escapeHtml(s.name) : `${labels[idx]} Open`}</span>
+              <span style="min-width:0;display:flex;flex-direction:column;">
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;">${s.uid ? escapeHtml(s.name) : `${labels[idx]} Open`}</span>
+                ${s.uid && titleDef && titleDef.label ? `<span style="font-size:8px;font-weight:900;color:${titleDef.color || '#fde047'};letter-spacing:0.4px;line-height:1.1;">${escapeHtml(titleDef.label)}</span>` : ''}
+              </span>
             </span>
             <span style="font-size:9.5px;font-weight:900;letter-spacing:0.4px;color:${isYou ? '#ffd978' : s.uid ? '#34d399' : '#94a3b8'};">${badge}</span>
           </div>
@@ -1384,9 +1490,31 @@ function handleRoomSnapshot(room) {
     return;
   }
 
-  if (room.status === 'finished' && state.liveRoomActive && state.inMatch && state.liveRoomCode === room.roomCode && state.phase !== 'GAMEOVER') {
-    if (Array.isArray(room.winnerOrder) && room.winnerOrder.length > 0 && typeof endMatch === 'function') {
+  if (room.status === 'finished' && state.liveRoomActive && state.liveRoomCode === room.roomCode) {
+    if (state.inMatch && state.phase !== 'GAMEOVER' && Array.isArray(room.winnerOrder) && room.winnerOrder.length > 0 && typeof endMatch === 'function') {
       endMatch(room.winnerOrder);
+      return;
+    }
+    const rematchUids = Array.isArray(room.rematchUids) ? room.rematchUids : [];
+    const targetPlayers = Array.isArray(room.playerUids) && room.playerUids.length > 0 ? room.playerUids.length : getTargetPlayerCount(room.mode);
+    const statusEl = document.getElementById('victory-rematch-status');
+    if (rematchUids.length > 0 && statusEl && document.getElementById('modal-victory')?.classList.contains('open')) {
+      statusEl.style.display = 'block';
+      statusEl.textContent = rematchUids.length >= targetPlayers
+        ? `All ${targetPlayers} players ready! Launching rematch table...`
+        : `Rematch Ready: ${rematchUids.length}/${targetPlayers} — Waiting for opponent...`;
+    }
+    if (rematchUids.length >= targetPlayers && currentUser && rematchUids.includes(currentUser.uid) && document.getElementById('modal-victory')?.classList.contains('open')) {
+      const nextBtnEl = document.getElementById('btn-victory-next');
+      if (nextBtnEl) nextBtnEl.dataset.rematchReady = '1';
+      document.getElementById('modal-victory').classList.remove('open');
+      state.inMatch = false;
+      state.liveRoomActive = false;
+      if (typeof sfx !== 'undefined') sfx.stopMic?.();
+      if (typeof window.liveRoomTeardownSocial === 'function') window.liveRoomTeardownSocial();
+      document.getElementById('game-screen')?.classList.remove('active');
+      document.getElementById('lobby-screen')?.classList.add('active');
+      window.liveRoomRequestRematch(room.roomCode, room.mode, room.variant, room.stake || 0);
     }
     return;
   }
@@ -1596,6 +1724,65 @@ window.liveRoomRequestRematch = async function (prevCode, prevMode, prevVariant,
   } catch (_err) {
     await createPrivateRoom();
   }
+};
+
+window.liveRoomReadyRematch = async function (prevCode, prevMode, prevVariant, prevStake) {
+  if (!db || !currentUser || !prevCode) {
+    await window.liveRoomRequestRematch(prevCode, prevMode, prevVariant, prevStake);
+    return;
+  }
+  const statusEl = document.getElementById('victory-rematch-status');
+  const nextLbl = document.getElementById('label-victory-next');
+  try {
+    const roomRef = doc(db, 'rooms', prevCode);
+    const snap = await getDoc(roomRef);
+    if (!snap.exists()) {
+      await window.liveRoomRequestRematch(prevCode, prevMode, prevVariant, prevStake);
+      return;
+    }
+    const room = snap.data();
+    const prevUids = Array.isArray(room.rematchUids) ? room.rematchUids : [];
+    const nextUids = prevUids.includes(currentUser.uid) ? prevUids : [...prevUids, currentUser.uid];
+    await updateDoc(roomRef, {
+      rematchUids: nextUids.slice(0, 4),
+      updatedAt: serverTimestamp()
+    });
+    const targetPlayers = Array.isArray(room.playerUids) && room.playerUids.length > 0 ? room.playerUids.length : getTargetPlayerCount(room.mode);
+    if (statusEl) {
+      statusEl.style.display = 'block';
+      statusEl.textContent = nextUids.length >= targetPlayers
+        ? `All ${targetPlayers} players ready! Launching rematch...`
+        : `Rematch Ready: ${nextUids.length}/${targetPlayers} — Tap again to launch now`;
+    }
+    if (nextLbl && nextUids.length < targetPlayers) {
+      nextLbl.textContent = 'Launch New Table';
+      if (typeof refreshAllCanvasButtons === 'function') refreshAllCanvasButtons();
+    }
+  } catch (_err) {
+    if (statusEl) {
+      statusEl.style.display = 'block';
+      statusEl.textContent = 'Ready! Tap again to open a fresh rematch table.';
+    }
+    if (nextLbl) nextLbl.textContent = 'Launch New Table';
+  }
+};
+
+window.submitSupportTicket = async function ({ category = 'bug', subject = '', message = '' } = {}) {
+  if (!db || !currentUser) throw new Error('Sign in with Email to send an in-app ticket.');
+  const prof = typeof getActiveProfile === 'function' ? getActiveProfile() : {};
+  const ticketId = `${currentUser.uid}_${Date.now()}`;
+  const payload = {
+    ticketId,
+    uid: currentUser.uid,
+    displayName: String(prof?.name || currentUser.displayName || 'Player').slice(0, 32),
+    category: ['bug', 'account', 'payment_coins', 'live_match', 'feedback'].includes(category) ? category : 'bug',
+    subject: String(subject || '').trim().slice(0, 80),
+    message: String(message || '').trim().slice(0, 1000),
+    platform: (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent.slice(0, 120) : 'web',
+    createdAt: serverTimestamp()
+  };
+  await setDoc(doc(db, 'supportTickets', ticketId), payload);
+  return ticketId;
 };
 
 // ==================== MUTUAL FRIENDS, INVITES, 1-ON-1 CHAT & SAFETY ====================
@@ -1950,6 +2137,9 @@ window.refreshFriendsPresence = async function () {
         window.cloudFriendsPresence[f.uid] = {
           name: d.name || f.name,
           avatarId: d.avatarId || f.avatarId || 'sultan',
+          photoURL: d.photoURL || '',
+          equippedFrame: d.equippedFrame || 'none',
+          equippedTitle: d.equippedTitle || 'none',
           trophies: Number(d.trophies ?? f.trophies ?? 0),
           onlineStatus: status,
           activeRoomCode: !stale && status === 'in_match' ? String(d.activeRoomCode || '') : '',
@@ -2211,6 +2401,9 @@ window.fetchPlayerPublicProfile = async function (uid) {
       uid: d.uid || uid,
       name: d.name || 'Challenger',
       avatarId: d.avatarId || 'sultan',
+      photoURL: d.photoURL || '',
+      equippedFrame: d.equippedFrame || 'none',
+      equippedTitle: d.equippedTitle || 'none',
       playerTag: d.playerTag || getPlayerTagForUid(uid),
       onlineStatus,
       activeRoomCode: !stale && onlineStatus === 'in_match' ? String(d.activeRoomCode || '') : '',
@@ -3356,6 +3549,158 @@ function bindAuthAndRoomEvents() {
     btnCloudAuthAction.addEventListener('click', () => {
       if (currentUser) handleSignOut();
       else openEmailLoginScreen();
+    });
+  }
+
+  const cpForm = document.getElementById('change-password-form');
+  if (cpForm) {
+    cpForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById('cp-status-msg');
+      const submitBtn = document.getElementById('btn-submit-change-pw');
+      const curPw = String(document.getElementById('cp-current-pw')?.value || '');
+      const newPw = String(document.getElementById('cp-new-pw')?.value || '');
+      const confPw = String(document.getElementById('cp-confirm-pw')?.value || '');
+
+      if (!currentUser || !currentUser.email) {
+        if (statusEl) {
+          statusEl.style.color = '#fca5a5';
+          statusEl.textContent = 'Sign in with Email & Password first.';
+        }
+        return;
+      }
+      if (newPw.length < 6) {
+        if (statusEl) {
+          statusEl.style.color = '#fca5a5';
+          statusEl.textContent = 'New password must be at least 6 characters.';
+        }
+        return;
+      }
+      if (newPw !== confPw) {
+        if (statusEl) {
+          statusEl.style.color = '#fca5a5';
+          statusEl.textContent = 'New passwords do not match.';
+        }
+        return;
+      }
+
+      if (submitBtn) submitBtn.disabled = true;
+      if (statusEl) {
+        statusEl.style.color = '#93c5fd';
+        statusEl.textContent = 'Verifying and updating password...';
+      }
+      try {
+        const cred = EmailAuthProvider.credential(currentUser.email, curPw);
+        await reauthenticateWithCredential(currentUser, cred);
+        await updatePassword(currentUser, newPw);
+        cpForm.reset();
+        document.getElementById('modal-change-password')?.classList.remove('open');
+        if (typeof showRoyalToast === 'function' && typeof SVG_ICONS !== 'undefined') {
+          showRoyalToast('Password updated securely!', SVG_ICONS.shield);
+        }
+      } catch (err) {
+        const code = err?.code || '';
+        if (statusEl) {
+          statusEl.style.color = '#fca5a5';
+          if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+            statusEl.textContent = 'Current password is incorrect.';
+          } else if (code === 'auth/weak-password') {
+            statusEl.textContent = 'New password is too weak. Use at least 6 characters.';
+          } else {
+            statusEl.textContent = err?.message || 'Could not update password.';
+          }
+        }
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    });
+  }
+
+  const delForm = document.getElementById('delete-account-form');
+  if (delForm) {
+    delForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById('del-acct-status');
+      const submitBtn = document.getElementById('btn-submit-delete-account');
+      const pw = String(document.getElementById('del-acct-password')?.value || '');
+      const confirmWord = String(document.getElementById('del-acct-confirm-word')?.value || '').trim().toUpperCase();
+
+      if (!currentUser || !currentUser.email) {
+        if (statusEl) statusEl.textContent = 'No signed-in cloud account found.';
+        return;
+      }
+      if (!pw) {
+        if (statusEl) statusEl.textContent = 'Enter your current password to confirm.';
+        return;
+      }
+      if (confirmWord !== 'DELETE') {
+        if (statusEl) statusEl.textContent = 'Please type DELETE in all caps to confirm.';
+        return;
+      }
+
+      if (submitBtn) submitBtn.disabled = true;
+      if (statusEl) {
+        statusEl.style.color = '#93c5fd';
+        statusEl.textContent = 'Verifying and permanently deleting account...';
+      }
+
+      try {
+        const userToDelete = currentUser;
+        const uid = userToDelete.uid;
+        const cred = EmailAuthProvider.credential(userToDelete.email, pw);
+        await reauthenticateWithCredential(userToDelete, cred);
+
+        stopMatchmakingTimers();
+        isMatchmaking = false;
+        clearTimeout(cloudSyncTimer);
+        if (typeof window.liveRoomTeardownSocial === 'function') window.liveRoomTeardownSocial();
+        teardownSocialCloudListeners();
+        await leaveLiveRoom(true);
+        clearActiveLiveRoom();
+
+        if (db) {
+          const tag = getPlayerTagForUid(uid);
+          await deleteDoc(doc(db, 'leaderboard', uid)).catch(() => {});
+          await deleteDoc(doc(db, 'playerTags', tag)).catch(() => {});
+          await deleteDoc(doc(db, 'users', uid)).catch(() => {});
+        }
+
+        isApplyingCloudProfile = true;
+        if (typeof profileStore !== 'undefined' && Array.isArray(profileStore.profiles)) {
+          const cloudId = `cloud_${uid}`;
+          profileStore.profiles = profileStore.profiles.filter((p) => p.id !== cloudId);
+          if (profileStore.profiles.length === 0 && typeof createDefaultProfileData === 'function') {
+            profileStore.profiles.push(createDefaultProfileData('prof_1', 'Sultan'));
+          }
+          profileStore.activeId = profileStore.profiles[0].id;
+          if (typeof saveProfileStore === 'function') saveProfileStore();
+        }
+        isApplyingCloudProfile = false;
+
+        await deleteUser(userToDelete);
+        delForm.reset();
+        document.querySelectorAll('.modal-overlay').forEach((m) => m.classList.remove('open'));
+        showScreen('entry-screen');
+        setEntryStatus('Your account and cloud profile have been permanently deleted.');
+        if (typeof showRoyalToast === 'function' && typeof SVG_ICONS !== 'undefined') {
+          showRoyalToast('Account permanently deleted.', SVG_ICONS.shield);
+        }
+      } catch (err) {
+        isApplyingCloudProfile = false;
+        const code = err?.code || '';
+        if (statusEl) {
+          statusEl.style.color = '#fca5a5';
+          if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+            statusEl.textContent = 'Incorrect password.';
+          } else if (code === 'auth/requires-recent-login') {
+            statusEl.textContent = 'Please sign out and sign back in before deleting your account.';
+          } else {
+            statusEl.textContent = err?.message || 'Could not delete account. Please try again.';
+          }
+        }
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
     });
   }
 

@@ -60,7 +60,7 @@ service cloud.firestore {
       return data.keys().hasAll(['uid', 'displayName', 'coins', 'trophies', 'xp', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
           'uid', 'email', 'displayName', 'avatarId', 'photoURL',
-          'coins', 'trophies', 'xp', 'totalSixes', 'loginStreak',
+          'coins', 'trophies', 'weeklyTrophies', 'weeklyKey', 'xp', 'totalSixes', 'loginStreak',
           'lastWheelDate', 'lastChestTime', 'matchesPlayed', 'matchesWon',
           'totalCaptures', 'winStreak', 'bestStreak', 'friends', 'recentOpponents',
           'blockedUids', 'questDate', 'quests', 'claimedQuests',
@@ -72,9 +72,11 @@ service cloud.firestore {
         && (!('email' in data) || (data.email is string && data.email.size() <= 200))
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32
         && (!('avatarId' in data) || (data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 32))
-        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 6500 && (data.photoURL == '' || data.photoURL.matches('^(https://|data:image/(jpeg|png|webp);base64,).*$'))))
         && data.coins is int && data.coins >= 0 && data.coins <= 100000000
         && data.trophies is int && data.trophies >= 0 && data.trophies <= 10000000
+        && (!('weeklyTrophies' in data) || (data.weeklyTrophies is int && data.weeklyTrophies >= 0 && data.weeklyTrophies <= 10000000))
+        && (!('weeklyKey' in data) || (data.weeklyKey is string && data.weeklyKey.size() <= 16))
         && data.xp is int && data.xp >= 0 && data.xp <= 100000000
         && (!('totalSixes' in data) || (data.totalSixes is int && data.totalSixes >= 0 && data.totalSixes <= 10000000))
         && (!('loginStreak' in data) || (data.loginStreak is int && data.loginStreak >= 0 && data.loginStreak <= 10000))
@@ -94,8 +96,8 @@ service cloud.firestore {
         && (!('achievements' in data) || (data.achievements is list && data.achievements.size() <= 30 && (data.achievements.size() == 0 || data.achievements[0] is string)))
         && (!('claimedSeasonMilestones' in data) || (data.claimedSeasonMilestones is list && data.claimedSeasonMilestones.size() <= 20 && (data.claimedSeasonMilestones.size() == 0 || data.claimedSeasonMilestones[0] is string)))
         && (!('matchHistory' in data) || (data.matchHistory is list && data.matchHistory.size() <= 15 && (data.matchHistory.size() == 0 || data.matchHistory[0] is map)))
-        && (!('unlocked' in data) || (data.unlocked is map && data.unlocked.keys().hasOnly(['dice', 'pawn', 'board'])))
-        && (!('equipped' in data) || (data.equipped is map && data.equipped.keys().hasOnly(['dice', 'pawn', 'board'])))
+        && (!('unlocked' in data) || (data.unlocked is map && data.unlocked.keys().hasAll(['dice', 'pawn', 'board']) && data.unlocked.keys().hasOnly(['dice', 'pawn', 'board', 'frame', 'title'])))
+        && (!('equipped' in data) || (data.equipped is map && data.equipped.keys().hasAll(['dice', 'pawn', 'board']) && data.equipped.keys().hasOnly(['dice', 'pawn', 'board', 'frame', 'title'])))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -103,19 +105,25 @@ service cloud.firestore {
     function isValidLeaderboardEntry(data) {
       return data.keys().hasAll(['uid', 'name', 'trophies', 'coins', 'level', 'updatedAt'])
         && data.keys().hasOnly([
-          'uid', 'name', 'avatarId', 'playerTag', 'onlineStatus', 'activeRoomCode',
-          'lastSeenAt', 'trophies', 'coins', 'level',
+          'uid', 'name', 'avatarId', 'photoURL', 'equippedFrame', 'equippedTitle',
+          'playerTag', 'onlineStatus', 'activeRoomCode',
+          'lastSeenAt', 'trophies', 'weeklyTrophies', 'weeklyKey', 'coins', 'level',
           'matchesPlayed', 'matchesWon', 'winStreak', 'bestStreak', 'totalCaptures', 'updatedAt'
         ])
         && isValidId(data.uid)
         && data.uid == request.auth.uid
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 32
         && (!('avatarId' in data) || (data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 32))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 6500 && (data.photoURL == '' || data.photoURL.matches('^(https://|data:image/(jpeg|png|webp);base64,).*$'))))
+        && (!('equippedFrame' in data) || (data.equippedFrame is string && data.equippedFrame.size() <= 40))
+        && (!('equippedTitle' in data) || (data.equippedTitle is string && data.equippedTitle.size() <= 40))
         && (!('playerTag' in data) || (data.playerTag is string && data.playerTag.size() >= 4 && data.playerTag.size() <= 16))
         && (!('onlineStatus' in data) || (data.onlineStatus in ['online', 'in_match', 'offline']))
         && (!('activeRoomCode' in data) || (data.activeRoomCode == '' || isValidRoomCode(data.activeRoomCode)))
         && (!('lastSeenAt' in data) || (data.lastSeenAt is int && data.lastSeenAt >= 0 && data.lastSeenAt <= 9999999999999))
         && data.trophies is int && data.trophies >= 0 && data.trophies <= 10000000
+        && (!('weeklyTrophies' in data) || (data.weeklyTrophies is int && data.weeklyTrophies >= 0 && data.weeklyTrophies <= 10000000))
+        && (!('weeklyKey' in data) || (data.weeklyKey is string && data.weeklyKey.size() <= 16))
         && data.coins is int && data.coins >= 0 && data.coins <= 100000000
         && data.level is int && data.level >= 1 && data.level <= 10000
         && (!('matchesPlayed' in data) || (data.matchesPlayed is int && data.matchesPlayed >= 0 && data.matchesPlayed <= 10000000))
@@ -237,7 +245,7 @@ service cloud.firestore {
           'roomCode', 'hostUid', 'isPublicMatch', 'status', 'mode', 'variant', 'stake',
           'playerUids', 'seats', 'currentTurn', 'phase', 'diceValue', 'rawRoll',
           'consecutiveSixes', 'boostActive', 'powerCards', 'tokens',
-          'validMoves', 'rankings', 'stats', 'lastEvent', 'winnerOrder',
+          'validMoves', 'rankings', 'stats', 'lastEvent', 'winnerOrder', 'rematchUids',
           'createdAt', 'updatedAt'
         ])
         && isValidRoomCode(data.roomCode)
@@ -262,6 +270,7 @@ service cloud.firestore {
         && (!('stats' in data) || (data.stats is list && data.stats.size() == 4 && data.stats[0] is map))
         && (!('lastEvent' in data) || (data.lastEvent is map && data.lastEvent.keys().size() <= 12))
         && (!('winnerOrder' in data) || (data.winnerOrder is list && data.winnerOrder.size() <= 4 && (data.winnerOrder.size() == 0 || data.winnerOrder[0] is int)))
+        && (!('rematchUids' in data) || (data.rematchUids is list && data.rematchUids.size() <= 4 && (data.rematchUids.size() == 0 || data.rematchUids[0] is string)))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -325,6 +334,20 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll(['ticketId', 'uid', 'category', 'subject', 'message', 'createdAt'])
+        && data.keys().hasOnly(['ticketId', 'uid', 'email', 'category', 'subject', 'message', 'platform', 'appVersion', 'createdAt'])
+        && isValidId(data.ticketId)
+        && isValidId(data.uid)
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && data.category in ['bug', 'account', 'payment_coins', 'live_match', 'feedback']
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 80
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 1000
+        && (!('platform' in data) || (data.platform is string && data.platform.size() <= 32))
+        && (!('appVersion' in data) || (data.appVersion is string && data.appVersion.size() <= 24))
+        && data.createdAt is timestamp;
+    }
+
     // ==================== COLLECTION RULES ====================
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -332,6 +355,8 @@ service cloud.firestore {
       allow create: if isValidId(userId)
         && isVerifiedOwner(userId)
         && isValidUser(incoming())
+        && incoming().coins <= 25000
+        && incoming().trophies <= 100
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(userId)
@@ -340,16 +365,18 @@ service cloud.firestore {
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
+        && incoming().coins <= existing().coins + 60000
+        && incoming().trophies <= existing().trophies + 500
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'email', 'displayName', 'avatarId', 'photoURL',
-          'coins', 'trophies', 'xp', 'totalSixes', 'loginStreak',
+          'coins', 'trophies', 'weeklyTrophies', 'weeklyKey', 'xp', 'totalSixes', 'loginStreak',
           'lastWheelDate', 'lastChestTime', 'matchesPlayed', 'matchesWon',
           'totalCaptures', 'winStreak', 'bestStreak', 'friends', 'recentOpponents',
           'blockedUids', 'questDate', 'quests', 'claimedQuests',
           'achievements', 'claimedSeasonMilestones', 'matchHistory',
           'unlocked', 'equipped', 'updatedAt'
         ]);
-      allow delete: if false;
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
     }
 
     match /leaderboard/{userId} {
@@ -364,9 +391,12 @@ service cloud.firestore {
         && isValidLeaderboardEntry(incoming())
         && incoming().uid == existing().uid
         && incoming().updatedAt == request.time
+        && incoming().coins <= existing().coins + 60000
+        && incoming().trophies <= existing().trophies + 500
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'name', 'avatarId', 'playerTag', 'onlineStatus', 'activeRoomCode', 'lastSeenAt',
-          'trophies', 'coins', 'level',
+          'name', 'avatarId', 'photoURL', 'equippedFrame', 'equippedTitle',
+          'playerTag', 'onlineStatus', 'activeRoomCode', 'lastSeenAt',
+          'trophies', 'weeklyTrophies', 'weeklyKey', 'coins', 'level',
           'matchesPlayed', 'matchesWon', 'winStreak', 'bestStreak', 'totalCaptures', 'updatedAt'
         ]);
       allow delete: if isValidId(userId) && isVerifiedOwner(userId);
@@ -533,67 +563,84 @@ service cloud.firestore {
         && incoming().isPublicMatch == existing().isPublicMatch
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && existing().status != 'finished'
         && (
-          // Action 1: Player Join while waiting
           (
-            existing().status == 'waiting'
-            && !(request.auth.uid in existing().playerUids)
-            && existing().playerUids.size() < (existing().mode == '2P' ? 2 : 4)
-            && incoming().playerUids.size() == existing().playerUids.size() + 1
-            && request.auth.uid in incoming().playerUids
-            && incoming().playerUids.hasAll(existing().playerUids)
+            existing().status != 'finished'
             && (
-              incoming().status == 'waiting'
-              || (
-                incoming().status == 'playing'
-                && incoming().playerUids.size() == (existing().mode == '2P' ? 2 : 4)
+              // Action 1: Player Join while waiting
+              (
+                existing().status == 'waiting'
+                && !(request.auth.uid in existing().playerUids)
+                && existing().playerUids.size() < (existing().mode == '2P' ? 2 : 4)
+                && incoming().playerUids.size() == existing().playerUids.size() + 1
+                && request.auth.uid in incoming().playerUids
+                && incoming().playerUids.hasAll(existing().playerUids)
+                && (
+                  incoming().status == 'waiting'
+                  || (
+                    incoming().status == 'playing'
+                    && incoming().playerUids.size() == (existing().mode == '2P' ? 2 : 4)
+                  )
+                )
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'playerUids', 'seats', 'status', 'currentTurn', 'phase', 'lastEvent', 'updatedAt'
+                ])
+              )
+              ||
+              // Action 2: Host Configure or Start Live Match
+              (
+                existing().hostUid == request.auth.uid
+                && existing().status == 'waiting'
+                && (
+                  incoming().status == 'waiting'
+                  || (
+                    incoming().status == 'playing'
+                    && existing().playerUids.size() >= (incoming().mode == '2P' ? 2 : 4)
+                  )
+                )
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'mode', 'variant', 'stake', 'seats', 'currentTurn', 'phase',
+                  'diceValue', 'rawRoll', 'consecutiveSixes', 'boostActive',
+                  'powerCards', 'tokens', 'validMoves', 'rankings', 'stats',
+                  'lastEvent', 'updatedAt'
+                ])
+              )
+              ||
+              // Action 3: Active Participant Gameplay Turn / Reaction / Finish
+              (
+                existing().status == 'playing'
+                && request.auth.uid in existing().playerUids
+                && incoming().status in ['playing', 'finished']
+                && incoming().playerUids == existing().playerUids
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'currentTurn', 'phase', 'diceValue', 'rawRoll',
+                  'consecutiveSixes', 'boostActive', 'powerCards', 'tokens',
+                  'validMoves', 'rankings', 'stats', 'lastEvent', 'winnerOrder', 'updatedAt'
+                ])
+              )
+              ||
+              // Action 4: Non-host Participant Leave while waiting
+              (
+                existing().status == 'waiting'
+                && request.auth.uid in existing().playerUids
+                && request.auth.uid != existing().hostUid
+                && !(request.auth.uid in incoming().playerUids)
+                && incoming().diff(existing()).affectedKeys().hasOnly(['playerUids', 'seats', 'lastEvent', 'updatedAt'])
               )
             )
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'playerUids', 'seats', 'status', 'currentTurn', 'phase', 'lastEvent', 'updatedAt'
-            ])
           )
           ||
-          // Action 2: Host Configure or Start Live Match
+          // Action 5: Rematch Ready-Up right after match finishes
           (
-            existing().hostUid == request.auth.uid
-            && existing().status == 'waiting'
-            && (
-              incoming().status == 'waiting'
-              || (
-                incoming().status == 'playing'
-                && existing().playerUids.size() >= (incoming().mode == '2P' ? 2 : 4)
-              )
-            )
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'mode', 'variant', 'stake', 'seats', 'currentTurn', 'phase',
-              'diceValue', 'rawRoll', 'consecutiveSixes', 'boostActive',
-              'powerCards', 'tokens', 'validMoves', 'rankings', 'stats',
-              'lastEvent', 'updatedAt'
-            ])
-          )
-          ||
-          // Action 3: Active Participant Gameplay Turn / Reaction / Finish
-          (
-            existing().status == 'playing'
+            existing().status == 'finished'
             && request.auth.uid in existing().playerUids
-            && incoming().status in ['playing', 'finished']
+            && incoming().status == 'finished'
             && incoming().playerUids == existing().playerUids
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'currentTurn', 'phase', 'diceValue', 'rawRoll',
-              'consecutiveSixes', 'boostActive', 'powerCards', 'tokens',
-              'validMoves', 'rankings', 'stats', 'lastEvent', 'winnerOrder', 'updatedAt'
-            ])
-          )
-          ||
-          // Action 4: Non-host Participant Leave while waiting
-          (
-            existing().status == 'waiting'
-            && request.auth.uid in existing().playerUids
-            && request.auth.uid != existing().hostUid
-            && !(request.auth.uid in incoming().playerUids)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['playerUids', 'seats', 'lastEvent', 'updatedAt'])
+            && incoming().rematchUids is list
+            && incoming().rematchUids.size() >= 1
+            && incoming().rematchUids.size() <= 4
+            && request.auth.uid in incoming().rematchUids
+            && incoming().diff(existing()).affectedKeys().hasOnly(['rematchUids', 'updatedAt'])
           )
         );
       allow delete: if isValidRoomCode(roomCode)
@@ -709,6 +756,17 @@ service cloud.firestore {
       allow delete: if isValidId(giftId)
         && isVerifiedUser()
         && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+    }
+
+    match /supportTickets/{ticketId} {
+      allow read: if false;
+      allow create: if isValidId(ticketId)
+        && isVerifiedUser()
+        && isValidSupportTicket(incoming())
+        && incoming().ticketId == ticketId
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
   }
 }
