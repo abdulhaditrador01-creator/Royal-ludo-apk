@@ -7,15 +7,18 @@
     "dev": "node server.js",
     "start": "node server.js",
     "build": "node --check server.js",
-    "lint": "node --check server.js www/config.js www/storage.js www/assets.js www/audio.js www/dice.js www/board.js www/lobby.js www/game.js www/firebase-sync.js && npx eslint firestore.rules"
+    "lint": "node --check server.js www/config.js www/storage.js www/assets.js www/audio.js www/native.js www/dice.js www/board.js www/lobby.js www/game.js www/firebase-sync.js && npx eslint firestore.rules"
   },
   "dependencies": {
     "@capacitor/android": "^6.0.0",
+    "@capacitor/app": "^6.0.0",
     "@capacitor/assets": "^3.0.5",
     "@capacitor/cli": "^6.0.0",
     "@capacitor/core": "^6.0.0",
     "@capacitor/filesystem": "^6.0.0",
     "@capacitor/share": "^6.0.0",
+    "@capacitor/splash-screen": "^6.0.0",
+    "@capacitor/status-bar": "^6.0.0",
     "@codetrix-studio/capacitor-google-auth": "3.4.0-rc.4",
     "express": "^4.21.2"
   },

@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#071326" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Ludo Royale — Grand Imperial Edition</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -202,8 +204,19 @@
     /* ==================== GRAND IMPERIAL ENTRY GATEWAY ==================== */
     #entry-screen {
       justify-content: center;
-      padding: 18px 14px;
+      padding: 10px 12px;
       overflow-y: auto;
+    }
+    #entry-screen .crest-svg {
+      width: 148px;
+      height: 66px;
+      margin-bottom: -14px;
+    }
+    #entry-screen .hero-banner {
+      padding: 14px 10px 12px;
+    }
+    #entry-screen .hero-title {
+      font-size: 26px;
     }
     .entry-shell {
       position: relative;
@@ -213,16 +226,16 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 16px;
+      gap: 10px;
     }
     .entry-gateway-card {
       width: 100%;
-      padding: 20px 18px 18px;
+      padding: 14px 15px 12px;
       display: flex;
       flex-direction: column;
       align-items: center;
       text-align: center;
-      gap: 14px;
+      gap: 9px;
       background: linear-gradient(170deg, rgba(16, 36, 74, 0.96) 0%, rgba(7, 15, 34, 0.99) 100%);
     }
     .entry-headline {
@@ -298,8 +311,8 @@
       width: 100%;
       display: flex;
       flex-direction: column;
-      gap: 9px;
-      padding: 12px;
+      gap: 7px;
+      padding: 10px;
       border-radius: 12px;
       background: rgba(6, 13, 30, 0.82);
       border: 1px solid rgba(245, 184, 46, 0.35);
@@ -422,6 +435,13 @@
     <span id="royal-toast-text">Achievement Unlocked!</span>
   </div>
 
+  <!-- Seamless Auto-Login Royal Splash -->
+  <div id="auth-boot-splash" aria-hidden="true">
+    <div style="font-family:var(--font-display);font-size:26px;font-weight:900;letter-spacing:1.6px;color:#fff4b8;text-shadow:0 3px 12px rgba(0,0,0,0.8);">LUDO ROYALE</div>
+    <div class="splash-spinner"></div>
+    <div style="font-size:12px;font-weight:700;color:#b7c8eb;letter-spacing:0.4px;" id="auth-boot-splash-text">Restoring royal session...</div>
+  </div>
+
   <!-- ==================== GRAND IMPERIAL ENTRY SCREEN ==================== -->
   <section id="entry-screen" class="screen active">
     <div class="imperial-sunburst"></div>
@@ -508,7 +528,18 @@
           </div>
           <input type="text" class="royal-auth-input" id="auth-display-name" placeholder="Player Name (for new account)" maxlength="24" autocomplete="name" style="display:none;" />
           <input type="email" class="royal-auth-input" id="auth-email-input" placeholder="Email address" maxlength="120" autocomplete="email" required />
-          <input type="password" class="royal-auth-input" id="auth-password-input" placeholder="Password (min 6 characters)" maxlength="80" autocomplete="current-password" required />
+          <div class="password-field-wrap">
+            <input type="password" class="royal-auth-input" id="auth-password-input" placeholder="Password (min 6 characters)" maxlength="80" autocomplete="current-password" required />
+            <button type="button" class="password-eye-btn" id="btn-toggle-password" aria-label="Show password" title="Show password">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+          <div class="auth-aux-row" id="auth-forgot-row">
+            <button type="button" class="auth-link-btn" id="btn-forgot-password">Forgot Password?</button>
+          </div>
           <button type="submit" class="email-primary-btn" id="btn-email-submit">Sign in with Email &amp; Password</button>
         </form>
 
@@ -517,6 +548,7 @@
         </button>
 
         <div class="entry-auth-status" id="entry-auth-status">Checking royal session...</div>
+        <button type="button" class="auth-link-btn" id="btn-entry-privacy">Privacy Policy &amp; Support</button>
       </div>
     </div>
   </section>
@@ -539,7 +571,7 @@
                 </linearGradient>
               </defs>
             </svg>
-            <div class="avatar-inner">
+            <div class="avatar-inner" id="lobby-avatar-inner">
               <!-- Royal Sultan Character Avatar -->
               <svg width="32" height="32" viewBox="0 0 36 36" fill="none">
                 <circle cx="18" cy="18" r="17" fill="#183668"/>
@@ -556,7 +588,10 @@
           </div>
 
           <div class="profile-ribbon-box">
-            <div class="player-name" id="pill-profile-name">Hadi</div>
+            <div style="display:flex;align-items:center;gap:5px;min-width:0;">
+              <div class="player-name" id="pill-profile-name">Hadi</div>
+              <span class="rank-tier-chip" id="lobby-rank-chip">GUARD</span>
+            </div>
             <div class="xp-row">
               <span class="xp-badge">XP</span>
               <div class="xp-track"><div class="xp-fill" id="xp-bar-fill"></div></div>
@@ -565,7 +600,7 @@
         </div>
 
         <div class="currency-cluster">
-          <div class="pill-counter coin-pill" id="pill-coins"></div>
+          <div class="pill-counter coin-pill" id="pill-coins" role="button" tabindex="0" title="Open Royal Treasury &amp; Chest"></div>
           <div class="pill-counter trophy-pill" id="pill-trophies"></div>
         </div>
 
@@ -666,6 +701,22 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
               <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
             </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- ACTIVE LIVE MATCH RECONNECT BANNER -->
+      <div class="reconnect-banner" id="lobby-reconnect-banner" style="display:none;">
+        <div style="min-width:0;">
+          <div style="font-size:10px;font-weight:800;color:#6ee7b7;letter-spacing:0.6px;">LIVE MATCH IN PROGRESS</div>
+          <div id="lobby-reconnect-text" style="font-size:12px;font-weight:800;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Room ------</div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0;">
+          <button type="button" class="canvas-btn btn-xs" data-btn-style="slate" id="btn-dismiss-reconnect">
+            <span class="btn-content">Dismiss</span>
+          </button>
+          <button type="button" class="canvas-btn btn-xs" data-btn-style="emerald" id="btn-reconnect-live">
+            <span class="btn-content">Reconnect</span>
           </button>
         </div>
       </div>
@@ -986,9 +1037,12 @@
         <span class="btn-content">Exit</span>
       </button>
 
-      <div class="pot-badge" id="match-pot-badge">
-        <span id="pot-coin-icon"></span>
-        <span id="match-pot-text">WIN REWARD: +500</span>
+      <div style="display:flex;align-items:center;gap:5px;">
+        <div class="pot-badge" id="match-pot-badge">
+          <span id="pot-coin-icon"></span>
+          <span id="match-pot-text">WIN REWARD: +500</span>
+        </div>
+        <div class="turn-timer-pill" id="turn-timer-pill" title="Turn Time Left">18s</div>
       </div>
 
       <div style="display:flex;align-items:center;gap:4px;">
@@ -1262,6 +1316,14 @@
     </button>
   </div>
 
+  <!-- Live Opponent AFK Forfeit Banner -->
+  <div class="live-afk-bar" id="live-afk-forfeit-bar">
+    <span id="live-afk-forfeit-text">Opponent unresponsive (45s)</span>
+    <button type="button" class="canvas-btn btn-xs" data-btn-style="gold" id="btn-claim-afk-forfeit">
+      <span class="btn-content">Claim Win</span>
+    </button>
+  </div>
+
   <!-- Quick Reaction Drawer -->
   <div class="chat-drawer" id="chat-drawer">
     <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -1277,7 +1339,7 @@
   <div class="modal-overlay" id="modal-profiles">
     <div class="modal-box">
       <div class="modal-header">
-        <span class="modal-title">Royal Profiles &amp; Cloud Account</span>
+        <span class="modal-title">Royal Profile, Stats &amp; Settings</span>
         <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-profiles">
           <span class="btn-content">Done</span>
         </button>
@@ -1291,6 +1353,22 @@
           <span class="btn-content" id="label-cloud-auth-action">Sign In</span>
         </button>
       </div>
+
+      <!-- Career Stats & Rank Tier Summary -->
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-size:10.5px;font-weight:800;color:#ffd978;letter-spacing:0.6px;">CAREER STATISTICS</span>
+          <span class="rank-tier-chip" id="profile-rank-badge">Bronze Guard</span>
+        </div>
+        <div class="career-stats-grid" id="profile-career-stats"></div>
+      </div>
+
+      <!-- Royal Avatar Selector -->
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        <span style="font-size:10.5px;font-weight:800;color:#ffd978;letter-spacing:0.6px;">CHOOSE ROYAL AVATAR</span>
+        <div class="avatar-picker-grid" id="avatar-picker-grid"></div>
+      </div>
+
       <div style="display:flex;gap:6px;">
         <input type="text" class="royal-input" id="new-profile-input" placeholder="Enter new royal name..." maxlength="12" />
         <button class="canvas-btn btn-sm" data-btn-style="gold" id="btn-create-profile">
@@ -1298,6 +1376,9 @@
         </button>
       </div>
       <div id="profiles-list-container" style="display:flex;flex-direction:column;gap:7px;"></div>
+      <div style="display:flex;justify-content:center;padding-top:4px;border-top:1px solid rgba(255,255,255,0.1);">
+        <button type="button" class="auth-link-btn" id="btn-open-privacy">Privacy Policy, Terms &amp; Support</button>
+      </div>
     </div>
   </div>
 
@@ -1354,12 +1435,21 @@
             <button type="button" class="opt-pill room-var-pill" data-rvar="RUSH">Quick Rush</button>
             <button type="button" class="opt-pill room-var-pill" data-rvar="POWER">Power-Ups</button>
           </div>
+          <div class="pill-row">
+            <button type="button" class="opt-pill room-stake-pill selected" data-rstake="0">Free (0)</button>
+            <button type="button" class="opt-pill room-stake-pill" data-rstake="500">500</button>
+            <button type="button" class="opt-pill room-stake-pill" data-rstake="2500">2,500</button>
+            <button type="button" class="opt-pill room-stake-pill" data-rstake="10000">10,000</button>
+          </div>
         </div>
 
         <!-- REAL-TIME MATCHMAKING RADAR & 60s TIMER -->
         <div style="display:flex;align-items:center;justify-content:space-between;background:rgba(6,12,28,0.92);padding:11px 13px;border-radius:12px;border:1.5px solid var(--gold-mid);gap:10px;">
           <div style="min-width:0;">
-            <div style="font-size:10px;color:#ffd978;font-weight:800;letter-spacing:0.6px;" id="matchmaking-phase-badge">LIVE MATCHMAKING (NO BOTS)</div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span style="font-size:10px;color:#ffd978;font-weight:800;letter-spacing:0.6px;" id="matchmaking-phase-badge">LIVE MATCHMAKING (NO BOTS)</span>
+              <span id="room-stake-badge" style="font-size:9.5px;font-weight:900;color:#34d399;background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.45);padding:1px 6px;border-radius:6px;">FREE MATCH</span>
+            </div>
             <div id="room-status-banner" style="font-size:12px;font-weight:800;color:#34d399;margin-top:3px;line-height:1.35;">
               Searching for a real online opponent...
             </div>
@@ -1391,12 +1481,15 @@
               <div style="font-size:9.5px;color:var(--text-muted);font-weight:700;">PRIVATE ROOM CODE</div>
               <div id="room-code-display" style="font-size:17px;font-weight:900;letter-spacing:3px;color:var(--gold-light);">------</div>
             </div>
-            <div style="display:flex;gap:6px;">
+            <div style="display:flex;gap:5px;">
               <button type="button" class="canvas-btn btn-xs" data-btn-style="slate" id="btn-copy-room">
                 <span class="btn-content">Copy</span>
               </button>
+              <button type="button" class="canvas-btn btn-xs" data-btn-style="emerald" id="btn-share-room">
+                <span class="btn-content">Share</span>
+              </button>
               <button type="button" class="canvas-btn btn-xs" data-btn-style="navy" id="btn-regen-room">
-                <span class="btn-content">Private Room</span>
+                <span class="btn-content">Private</span>
               </button>
             </div>
           </div>
@@ -1502,10 +1595,111 @@
     </div>
   </div>
 
+  <!-- ==================== CONFIRM EXIT MATCH MODAL ==================== -->
+  <div class="modal-overlay" id="modal-confirm-exit">
+    <div class="modal-box" style="max-width:360px;text-align:center;">
+      <div class="modal-header" style="justify-content:center;">
+        <span class="modal-title">Leave Active Match?</span>
+      </div>
+      <div id="confirm-exit-desc" style="font-size:13px;color:#cbd5e1;line-height:1.45;">
+        Are you sure you want to return to the lobby? Your current match progress will be forfeited.
+      </div>
+      <div class="btn-row-2" style="margin-top:4px;">
+        <button type="button" class="canvas-btn" data-btn-style="slate" id="btn-confirm-exit-no">
+          <span class="btn-content">Stay in Match</span>
+        </button>
+        <button type="button" class="canvas-btn" data-btn-style="crimson" id="btn-confirm-exit-yes">
+          <span class="btn-content">Leave Match</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ROYAL TREASURY & STREAK MODAL ==================== -->
+  <div class="modal-overlay" id="modal-treasury">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">Royal Treasury &amp; Rewards</span>
+        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-treasury">
+          <span class="btn-content">Close</span>
+        </button>
+      </div>
+      <div class="treasury-chest-card">
+        <div style="min-width:0;">
+          <div style="font-size:10px;font-weight:800;color:#ffd978;letter-spacing:0.6px;">4-HOUR TRIBUTE CHEST</div>
+          <div style="font-size:15px;font-weight:900;color:#ffffff;margin-top:2px;">+600 Royal Coins</div>
+          <div id="treasury-chest-status" style="font-size:11px;font-weight:700;color:#34d399;margin-top:2px;">Ready to Claim!</div>
+        </div>
+        <button type="button" class="canvas-btn btn-sm" data-btn-style="gold" id="btn-claim-treasury-chest">
+          <span class="btn-content">Claim</span>
+        </button>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:10.5px;font-weight:800;color:#ffd978;letter-spacing:0.6px;">7-DAY LOGIN STREAK</span>
+          <span id="treasury-streak-label" style="font-size:11px;font-weight:800;color:#6ee7b7;">Day 1</span>
+        </div>
+        <div class="streak-days-row" id="treasury-streak-row"></div>
+      </div>
+
+      <div class="rules-list" style="background:rgba(6,12,28,0.75);padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,0.1);">
+        <p style="font-size:11.5px;"><strong>Earn More Coins:</strong> Spin the Daily Fortune Wheel (up to 10,000), claim Daily Bounties, or enter High-Stakes Live Rooms (up to 40,000 Pot).</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ROYAL FRIENDS & RIVALS MODAL ==================== -->
+  <div class="modal-overlay" id="modal-friends">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">Royal Friends &amp; Rivals</span>
+        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-friends">
+          <span class="btn-content">Close</span>
+        </button>
+      </div>
+      <div class="cloud-acct-card">
+        <div style="min-width:0;">
+          <div style="font-size:9.5px;font-weight:800;color:#94a3b8;letter-spacing:0.6px;">YOUR PLAYER TAG</div>
+          <div id="friends-my-tag" style="font-size:13px;font-weight:900;color:#fff3b0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Guest</div>
+        </div>
+        <button type="button" class="canvas-btn btn-xs" data-btn-style="gold" id="btn-copy-player-tag">
+          <span class="btn-content">Copy Tag</span>
+        </button>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <input type="text" class="royal-input" id="add-friend-input" placeholder="Add friend by name or Player ID..." maxlength="32" />
+        <button type="button" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-add-friend-manual">
+          <span class="btn-content">Add</span>
+        </button>
+      </div>
+      <div id="friends-list-container" style="display:flex;flex-direction:column;gap:7px;max-height:46vh;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- ==================== PRIVACY POLICY & SUPPORT MODAL ==================== -->
+  <div class="modal-overlay" id="modal-privacy">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">Privacy Policy &amp; Support</span>
+        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-privacy">
+          <span class="btn-content">Close</span>
+        </button>
+      </div>
+      <div class="rules-list" style="max-height:58vh;overflow-y:auto;padding-right:4px;">
+        <p><strong>1. Data We Collect:</strong> When playing offline as Guest, all coins, avatars, and stats remain strictly on your device. When you sign in with Email &amp; Password, we store your account email (private, never shown to other players), display name, avatar selection, career stats, and live room match state in Google Firebase.</p>
+        <p><strong>2. Public Hall of Fame:</strong> Only your chosen display name, avatar, trophy count, coin total, and level appear on the signed-in Leaderboard — never your email address.</p>
+        <p><strong>3. Fair Play &amp; Safety:</strong> Live Multiplayer Rooms match real players without bots. No ads or third-party data brokers are used.</p>
+        <p><strong>4. Account Deletion &amp; Support:</strong> To request account deletion or report an issue, contact <strong>abdul.hadi.trador.01@gmail.com</strong>.</p>
+      </div>
+    </div>
+  </div>
+
   <script src="config.js"></script>
   <script src="storage.js"></script>
   <script src="assets.js"></script>
   <script src="audio.js"></script>
+  <script src="native.js"></script>
   <script src="dice.js"></script>
   <script src="board.js"></script>
   <script src="lobby.js"></script>

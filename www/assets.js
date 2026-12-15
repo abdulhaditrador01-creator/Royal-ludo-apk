@@ -33,6 +33,30 @@ const SVG_ICONS = {
   avatar3: `<svg class="svg-icon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8.5" r="4" fill="#eff6ff"/><path d="M5 20c0-3.8 3.1-6.5 7-6.5s7 2.7 7 6.5" fill="#eff6ff"/><circle cx="12" cy="3.5" r="1.5" fill="#fff3b0"/></svg>`
 };
 
+function getRoyalAvatarSvg(avatarId = 'sultan', size = 32) {
+  const id = String(avatarId || 'sultan');
+  const s = `width="${size}" height="${size}" viewBox="0 0 36 36" fill="none"`;
+  switch (id) {
+    case 'queen':
+      return `<svg ${s}><circle cx="18" cy="18" r="17" fill="#4c1d95"/><path d="M7 34C8 27 12 24 18 24C24 24 28 27 29 34H7Z" fill="#be185d" stroke="#f9a8d4" stroke-width="1.3"/><path d="M11 22C11 14 14 10 18 10C22 10 25 14 25 22Z" fill="#2e1065"/><circle cx="18" cy="16.5" r="6" fill="#fde2c4"/><circle cx="16" cy="15.8" r="1" fill="#1e293b"/><circle cx="20" cy="15.8" r="1" fill="#1e293b"/><path d="M15.5 19.2C16.8 20.2 19.2 20.2 20.5 19.2" stroke="#b91c1c" stroke-width="1.2" stroke-linecap="round"/><path d="M11.5 11.5L13 6L16.5 9.2L18 5L19.5 9.2L23 6L24.5 11.5H11.5Z" fill="#fde047" stroke="#92400e" stroke-width="1"/><circle cx="18" cy="9" r="1.3" fill="#ec4899"/></svg>`;
+    case 'knight':
+      return `<svg ${s}><circle cx="18" cy="18" r="17" fill="#1e293b"/><path d="M6 34C7 26 11 23 18 23C25 23 29 26 30 34H6Z" fill="#475569" stroke="#cbd5e1" stroke-width="1.4"/><path d="M14 23L18 29L22 23" fill="#93c5fd"/><path d="M11.5 16C11.5 10.5 14.2 8 18 8C21.8 8 24.5 10.5 24.5 16V22C24.5 24 21.5 25.5 18 25.5C14.5 25.5 11.5 24 11.5 22V16Z" fill="#94a3b8" stroke="#f8fafc" stroke-width="1.2"/><rect x="13" y="15" width="10" height="3" rx="1.4" fill="#0f172a"/><circle cx="15.5" cy="16.5" r="1" fill="#38bdf8"/><circle cx="20.5" cy="16.5" r="1" fill="#38bdf8"/><path d="M18 4L21 8H15L18 4Z" fill="#f59e0b"/></svg>`;
+    case 'vizier':
+      return `<svg ${s}><circle cx="18" cy="18" r="17" fill="#064e3b"/><path d="M6 34C7 27 11 24 18 24C25 24 29 27 30 34H6Z" fill="#047857" stroke="#fde047" stroke-width="1.3"/><circle cx="18" cy="17" r="6" fill="#e6b88a"/><path d="M13 19C14.5 23 21.5 23 23 19L20.5 25H15.5L13 19Z" fill="#cbd5e1"/><circle cx="16" cy="16" r="1" fill="#0f172a"/><circle cx="20" cy="16" r="1" fill="#0f172a"/><path d="M10 13C10 8.5 13.5 6 18 6C22.5 6 26 8.5 26 13H10Z" fill="#ecfdf5" stroke="#10b981" stroke-width="1.1"/><circle cx="18" cy="9.5" r="1.8" fill="#10b981" stroke="#fde047" stroke-width="0.9"/></svg>`;
+    case 'sorceress':
+      return `<svg ${s}><circle cx="18" cy="18" r="17" fill="#3b0764"/><path d="M6 34C7 27 11 24 18 24C25 24 29 27 30 34H6Z" fill="#6b21a8" stroke="#c084fc" stroke-width="1.3"/><path d="M10 22C10 12 13.5 8 18 8C22.5 8 26 12 26 22Z" fill="#1e1b4b"/><circle cx="18" cy="17" r="5.8" fill="#f5d0fe"/><circle cx="15.8" cy="16.2" r="1.1" fill="#7e22ce"/><circle cx="20.2" cy="16.2" r="1.1" fill="#7e22ce"/><path d="M16 19.5Q18 20.5 20 19.5" stroke="#7e22ce" stroke-width="1.1" fill="none"/><polygon points="18,4 19.3,7.2 22.6,7.5 20,9.6 20.8,12.8 18,11 15.2,12.8 16,9.6 13.4,7.5 16.7,7.2" fill="#e879f9"/></svg>`;
+    case 'emir':
+      return `<svg ${s}><circle cx="18" cy="18" r="17" fill="#7c2d12"/><path d="M6 34C7 27 11 24 18 24C25 24 29 27 30 34H6Z" fill="#b45309" stroke="#fde047" stroke-width="1.3"/><circle cx="18" cy="17" r="6" fill="#d99b66"/><path d="M13.5 19C15 21.5 21 21.5 22.5 19" stroke="#291509" stroke-width="2" stroke-linecap="round"/><circle cx="15.8" cy="16" r="1" fill="#1e293b"/><circle cx="20.2" cy="16" r="1" fill="#1e293b"/><path d="M10 14C10.5 8 13.5 6 18 6C22.5 6 25.5 8 26 14L27 21H24V13H12V21H9L10 14Z" fill="#fffbeb"/><rect x="11.5" y="10.2" width="13" height="2.4" rx="1.2" fill="#1c1917" stroke="#fbbf24" stroke-width="0.8"/></svg>`;
+    case 'assassin':
+      return `<svg ${s}><circle cx="18" cy="18" r="17" fill="#0f172a"/><path d="M6 34C7 27 11 24 18 24C25 24 29 27 30 34H6Z" fill="#1e293b" stroke="#f87171" stroke-width="1.3"/><path d="M10 16C10 9.5 13.5 6.5 18 6.5C22.5 6.5 26 9.5 26 16V24H10V16Z" fill="#334155" stroke="#94a3b8" stroke-width="1"/><rect x="12.5" y="14" width="11" height="4" rx="1.5" fill="#090d16"/><circle cx="15.5" cy="16" r="1.1" fill="#ef4444"/><circle cx="20.5" cy="16" r="1.1" fill="#ef4444"/><path d="M12 20L18 23L24 20" stroke="#dc2626" stroke-width="1.6"/></svg>`;
+    case 'pharaoh':
+      return `<svg ${s}><circle cx="18" cy="18" r="17" fill="#1e3a8a"/><path d="M6 34C7 27 11 24 18 24C25 24 29 27 30 34H6Z" fill="#ca8a04" stroke="#fef08a" stroke-width="1.3"/><path d="M9 24L11 9H25L27 24H23L22 14H14L13 24H9Z" fill="#1d4ed8" stroke="#facc15" stroke-width="1.3"/><circle cx="18" cy="17" r="5.6" fill="#eab37c"/><circle cx="15.9" cy="16.2" r="1" fill="#0f172a"/><circle cx="20.1" cy="16.2" r="1" fill="#0f172a"/><path d="M16 19.5H20" stroke="#78350f" stroke-width="1.2" stroke-linecap="round"/><circle cx="18" cy="10" r="2.1" fill="#fde047" stroke="#92400e" stroke-width="0.9"/></svg>`;
+    case 'sultan':
+    default:
+      return `<svg ${s}><circle cx="18" cy="18" r="17" fill="#183668"/><path d="M6 34C7 27 11 24 18 24C25 24 29 27 30 34H6Z" fill="#b91c1c" stroke="#fbbf24" stroke-width="1.3"/><path d="M13 24L18 30L23 24" fill="#fef3c7"/><circle cx="18" cy="16.5" r="6.5" fill="#f1c27d"/><path d="M13 18.5C14.5 21 21.5 21 23 18.5C22.5 22 19.5 23.2 18 23.2C16.5 23.2 13.5 22 13 18.5Z" fill="#3b2314"/><circle cx="15.8" cy="15.5" r="1" fill="#1e293b"/><circle cx="20.2" cy="15.5" r="1" fill="#1e293b"/><path d="M11 11.5L10 6.5L14.5 9L18 5.5L21.5 9L26 6.5L25 11.5H11Z" fill="#ffd447" stroke="#92400e" stroke-width="1"/></svg>`;
+  }
+}
+
 const STICKER_PACK = [
   { id: 0, label: 'Well Played!', icon: SVG_ICONS.stickerCrown },
   { id: 1, label: 'Royal Six!', icon: SVG_ICONS.stickerSix },

@@ -47,15 +47,18 @@ service cloud.firestore {
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'displayName', 'coins', 'trophies', 'xp', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'uid', 'email', 'displayName', 'photoURL',
+          'uid', 'email', 'displayName', 'avatarId', 'photoURL',
           'coins', 'trophies', 'xp', 'totalSixes', 'loginStreak',
-          'lastWheelDate', 'questDate', 'quests', 'claimedQuests',
+          'lastWheelDate', 'lastChestTime', 'matchesPlayed', 'matchesWon',
+          'totalCaptures', 'winStreak', 'bestStreak', 'friends', 'recentOpponents',
+          'questDate', 'quests', 'claimedQuests',
           'achievements', 'unlocked', 'equipped', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
         && data.uid == request.auth.uid
         && (!('email' in data) || (data.email is string && data.email.size() <= 200))
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32
+        && (!('avatarId' in data) || (data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 32))
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
         && data.coins is int && data.coins >= 0 && data.coins <= 100000000
         && data.trophies is int && data.trophies >= 0 && data.trophies <= 10000000
@@ -63,6 +66,14 @@ service cloud.firestore {
         && (!('totalSixes' in data) || (data.totalSixes is int && data.totalSixes >= 0 && data.totalSixes <= 10000000))
         && (!('loginStreak' in data) || (data.loginStreak is int && data.loginStreak >= 0 && data.loginStreak <= 10000))
         && (!('lastWheelDate' in data) || (data.lastWheelDate is string && data.lastWheelDate.size() <= 40))
+        && (!('lastChestTime' in data) || (data.lastChestTime is int && data.lastChestTime >= 0 && data.lastChestTime <= 9999999999999))
+        && (!('matchesPlayed' in data) || (data.matchesPlayed is int && data.matchesPlayed >= 0 && data.matchesPlayed <= 10000000))
+        && (!('matchesWon' in data) || (data.matchesWon is int && data.matchesWon >= 0 && data.matchesWon <= 10000000))
+        && (!('totalCaptures' in data) || (data.totalCaptures is int && data.totalCaptures >= 0 && data.totalCaptures <= 10000000))
+        && (!('winStreak' in data) || (data.winStreak is int && data.winStreak >= 0 && data.winStreak <= 100000))
+        && (!('bestStreak' in data) || (data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 100000))
+        && (!('friends' in data) || (data.friends is list && data.friends.size() <= 30 && (data.friends.size() == 0 || (data.friends[0] is map && data.friends[0].keys().hasOnly(['uid', 'name', 'avatarId', 'trophies'])))))
+        && (!('recentOpponents' in data) || (data.recentOpponents is list && data.recentOpponents.size() <= 15 && (data.recentOpponents.size() == 0 || (data.recentOpponents[0] is map && data.recentOpponents[0].keys().hasOnly(['uid', 'name', 'avatarId', 'trophies'])))))
         && (!('questDate' in data) || (data.questDate is string && data.questDate.size() <= 40))
         && (!('quests' in data) || (data.quests is map && data.quests.keys().size() <= 10))
         && (!('claimedQuests' in data) || (data.claimedQuests is list && data.claimedQuests.size() <= 20 && (data.claimedQuests.size() == 0 || data.claimedQuests[0] is string)))
@@ -75,10 +86,11 @@ service cloud.firestore {
 
     function isValidLeaderboardEntry(data) {
       return data.keys().hasAll(['uid', 'name', 'trophies', 'coins', 'level', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'name', 'trophies', 'coins', 'level', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'avatarId', 'trophies', 'coins', 'level', 'updatedAt'])
         && isValidId(data.uid)
         && data.uid == request.auth.uid
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 32
+        && (!('avatarId' in data) || (data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 32))
         && data.trophies is int && data.trophies >= 0 && data.trophies <= 10000000
         && data.coins is int && data.coins >= 0 && data.coins <= 100000000
         && data.level is int && data.level >= 1 && data.level <= 10000
@@ -139,9 +151,11 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'email', 'displayName', 'photoURL',
+          'email', 'displayName', 'avatarId', 'photoURL',
           'coins', 'trophies', 'xp', 'totalSixes', 'loginStreak',
-          'lastWheelDate', 'questDate', 'quests', 'claimedQuests',
+          'lastWheelDate', 'lastChestTime', 'matchesPlayed', 'matchesWon',
+          'totalCaptures', 'winStreak', 'bestStreak', 'friends', 'recentOpponents',
+          'questDate', 'quests', 'claimedQuests',
           'achievements', 'unlocked', 'equipped', 'updatedAt'
         ]);
       allow delete: if false;
@@ -160,7 +174,7 @@ service cloud.firestore {
         && incoming().uid == existing().uid
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'name', 'trophies', 'coins', 'level', 'updatedAt'
+          'name', 'avatarId', 'trophies', 'coins', 'level', 'updatedAt'
         ]);
       allow delete: if isValidId(userId) && isVerifiedOwner(userId);
     }

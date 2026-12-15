@@ -231,6 +231,8 @@ function activateSwapCard(pid, isRemoteReplay = false) {
 function startMatch(liveConfig = null) {
   const prof = getActiveProfile();
   const isLiveConfig = Boolean(liveConfig && typeof liveConfig === 'object' && Array.isArray(liveConfig.seats) && typeof liveConfig.roomCode === 'string');
+  const restore = isLiveConfig && liveConfig.restoreState ? liveConfig.restoreState : null;
+
   if (!isLiveConfig) {
     state.liveRoomActive = false;
     state.liveRoomCode = null;
@@ -253,8 +255,9 @@ function startMatch(liveConfig = null) {
     }
   }
 
+  const skipStakeDeduction = Boolean(restore || (isLiveConfig && liveConfig.skipStakeDeduction));
   const activeSeats = [0, 1, 2, 3].filter(i => state.seats[i].active);
-  if (state.stake > 0) {
+  if (state.stake > 0 && !skipStakeDeduction) {
     if (prof.coins < state.stake) {
       state.stake = 0;
       updateLobbyUI();
@@ -266,9 +269,9 @@ function startMatch(liveConfig = null) {
 
   state.potTotal = state.stake * activeSeats.length;
   state.inMatch = true;
-  state.rankings = [];
-  state.consecutiveSixes = 0;
-  state.boostActive = false;
+  state.rankings = restore && Array.isArray(restore.rankings) ? [...restore.rankings] : [];
+  state.consecutiveSixes = restore ? Number(restore.consecutiveSixes || 0) : 0;
+  state.boostActive = restore ? Boolean(restore.boostActive) : false;
   state.bestCaptureEvent = null;
   state.afkAuto = false;
   state.missedTurns = [0, 0, 0, 0];
@@ -277,8 +280,12 @@ function startMatch(liveConfig = null) {
   state.camHoldFrames = 0;
 
   for (let i = 0; i < 4; i++) {
-    state.powerCards[i] = { shield: true, boost: true, swap: true };
-    state.stats[i] = { captures: 0, deaths: 0, sixes: 0 };
+    state.powerCards[i] = restore && Array.isArray(restore.powerCards) && restore.powerCards[i]
+      ? { ...restore.powerCards[i] }
+      : { shield: true, boost: true, swap: true };
+    state.stats[i] = restore && Array.isArray(restore.stats) && restore.stats[i]
+      ? { ...restore.stats[i] }
+      : { captures: 0, deaths: 0, sixes: 0 };
   }
 
   state.boardParticles = [];
@@ -292,21 +299,39 @@ function startMatch(liveConfig = null) {
   state.diceSparks = [];
 
   state.tokens = [];
-  activeSeats.forEach(pid => {
-    for (let t = 0; t < 4; t++) {
-      const initialStep = (state.variant === 'RUSH' && t === 0) ? 0 : -1;
-      const [gx, gy] = getStepGridPos(pid, t, initialStep);
+  if (restore && Array.isArray(restore.tokens) && restore.tokens.length > 0) {
+    restore.tokens.forEach(rt => {
+      const pid = Number(rt.playerId);
+      const t = Number(rt.tokenIdx);
+      const step = Number(rt.step);
+      const [gx, gy] = getStepGridPos(pid, t, step);
       state.tokens.push({
         playerId: pid,
         tokenIdx: t,
-        step: initialStep,
-        shieldRounds: 0,
+        step,
+        shieldRounds: Number(rt.shieldRounds || 0),
         visualX: gx,
         visualY: gy,
         hopHeight: 0
       });
-    }
-  });
+    });
+  } else {
+    activeSeats.forEach(pid => {
+      for (let t = 0; t < 4; t++) {
+        const initialStep = (state.variant === 'RUSH' && t === 0) ? 0 : -1;
+        const [gx, gy] = getStepGridPos(pid, t, initialStep);
+        state.tokens.push({
+          playerId: pid,
+          tokenIdx: t,
+          step: initialStep,
+          shieldRounds: 0,
+          visualX: gx,
+          visualY: gy,
+          hopHeight: 0
+        });
+      }
+    });
+  }
 
   lobbyScreen.classList.remove('active');
   gameScreen.classList.add('active');
@@ -316,16 +341,38 @@ function startMatch(liveConfig = null) {
     ? `POT: ${state.potTotal.toLocaleString()}`
     : 'WIN REWARD: +500';
 
+  const localSeat = findLocalHumanSeat();
+  window.liveLastRemoteActivityAt = Date.now();
+  document.getElementById('live-afk-forfeit-bar')?.classList.remove('show');
+
   for (let i = 0; i < 4; i++) {
     const pod = document.getElementById(`pod-${i}`);
     pod.classList.toggle('inactive-seat', !state.seats[i].active);
     document.getElementById(`pod-name-${i}`).textContent = state.seats[i].name;
     document.getElementById(`pod-last-${i}`).textContent = '-';
+
+    const avIcon = document.getElementById(`pod-avatar-icon-${i}`);
+    if (avIcon) {
+      if (state.liveRoomActive && state.seats[i].active && typeof getRoyalAvatarSvg === 'function') {
+        avIcon.innerHTML = getRoyalAvatarSvg(state.seats[i].avatarId || (i === localSeat ? prof.avatarId : 'sultan'), 26);
+      } else if (!state.liveRoomActive && i === localSeat && typeof getRoyalAvatarSvg === 'function') {
+        avIcon.innerHTML = getRoyalAvatarSvg(prof.avatarId || 'sultan', 26);
+      } else {
+        avIcon.innerHTML = SVG_ICONS[`avatar${i}`];
+      }
+    }
+
+    const pDot = document.getElementById(`pod-presence-${i}`);
+    if (pDot) {
+      pDot.classList.remove('away');
+      pDot.classList.toggle('visible', Boolean(state.liveRoomActive && state.seats[i].active && i !== localSeat));
+    }
+
     setDiceCubeOrientation(1, i);
     updatePlayerHomeCount(i);
   }
 
-  if (state.stake > 0) {
+  if (state.stake > 0 && !restore) {
     const yardOrigins = [[3, 3], [12, 3], [12, 12], [3, 12]];
     activeSeats.forEach((pid, idx) => {
       for (let c = 0; c < 4; c++) {
@@ -341,9 +388,15 @@ function startMatch(liveConfig = null) {
     });
   }
 
+  if (window.royalNative && typeof window.royalNative.acquireMatchWakeLock === 'function') {
+    window.royalNative.acquireMatchWakeLock();
+  }
   resizeBoardCanvas();
   refreshAllCanvasButtons();
-  beginTurn(activeSeats[0]);
+  const initialTurn = (restore && typeof restore.currentTurn === 'number' && state.seats[restore.currentTurn]?.active)
+    ? restore.currentTurn
+    : activeSeats[0];
+  beginTurn(initialTurn);
 }
 
 function updatePlayerHomeCount(pid) {
@@ -424,18 +477,52 @@ function beginTurn(pid) {
   dicePedestals.forEach((p, idx) => {
     if (p) p.classList.toggle('can-roll', idx === pid && canControl);
   });
+  turnBanner.classList.toggle('is-my-turn', canControl);
   turnBanner.textContent = canControl
-    ? `${state.seats[pid].name}'s Turn — Tap or Flick Dice`
+    ? `Your Turn — Tap or Flick Dice`
     : (isAI ? `${state.seats[pid].name} is thinking...` : `${state.seats[pid].name}'s Turn (Live)`);
 
   updatePowerCardUI();
+  if (!state.liveRoomActive || isController) {
+    document.getElementById('live-afk-forfeit-bar')?.classList.remove('show');
+  }
+
+  const turnPill = document.getElementById('turn-timer-pill');
+  const turnDurationMs = isAI ? 4200 : 18000;
+  const turnStartedAt = Date.now();
+  const updateTimerReadout = (pct) => {
+    const secsLeft = Math.max(0, Math.ceil((pct / 100) * (turnDurationMs / 1000)));
+    if (turnPill) {
+      turnPill.textContent = `${secsLeft}s`;
+      turnPill.classList.toggle('is-urgent', !isAI && secsLeft <= 5);
+    }
+  };
+  updateTimerReadout(100);
 
   const stepMs = 120;
-  const decrement = isAI ? 2.5 : 0.85;
   state.turnTimerId = setInterval(() => {
     if (!state.inMatch || state.phase === 'GAMEOVER') { clearTurnTimers(); return; }
-    state.turnTimeLeft -= decrement;
-    document.getElementById(`pod-timer-${pid}`).style.width = `${Math.max(0, state.turnTimeLeft)}%`;
+    const elapsed = Date.now() - turnStartedAt;
+    state.turnTimeLeft = Math.max(0, 100 - (elapsed / turnDurationMs) * 100);
+    document.getElementById(`pod-timer-${pid}`).style.width = `${state.turnTimeLeft}%`;
+    updateTimerReadout(state.turnTimeLeft);
+
+    if (state.liveRoomActive && !isController) {
+      const idleMs = Date.now() - (window.liveLastRemoteActivityAt || turnStartedAt);
+      const seatDot = document.getElementById(`pod-presence-${pid}`);
+      if (seatDot) seatDot.classList.toggle('away', idleMs >= 20000);
+      const afkBar = document.getElementById('live-afk-forfeit-bar');
+      const afkTxt = document.getElementById('live-afk-forfeit-text');
+      if (afkBar) {
+        if (idleMs >= 45000) {
+          if (afkTxt) afkTxt.textContent = `${state.seats[pid].name} unresponsive`;
+          afkBar.classList.add('show');
+          refreshAllCanvasButtons();
+        } else {
+          afkBar.classList.remove('show');
+        }
+      }
+    }
 
     if (state.turnTimeLeft <= 0) {
       clearTurnTimers();
@@ -636,11 +723,17 @@ function finishMoveResolution(playerId, movedToken, bonusRoll) {
 
   setTimeout(() => {
     if (!state.inMatch) return;
-    if (bonusRoll) beginTurn(playerId);
-    else {
+    let nextPid = playerId;
+    if (bonusRoll) {
+      nextPid = playerId;
+    } else {
       state.consecutiveSixes = 0;
-      beginTurn(getNextActivePlayer(playerId));
+      nextPid = getNextActivePlayer(playerId);
     }
+    if (state.liveRoomActive && isLocalControllerForSeat(playerId) && typeof window.liveRoomSyncBoardState === 'function') {
+      window.liveRoomSyncBoardState(nextPid);
+    }
+    beginTurn(nextPid);
   }, 320);
 }
 
@@ -700,6 +793,35 @@ function endMatch(finalOrder) {
     prof.coins += rewardCoins;
   }
   prof.xp += rewardXP;
+
+  // Career Stats & Recent Live Opponents Tracking
+  prof.matchesPlayed = (prof.matchesPlayed || 0) + 1;
+  prof.totalCaptures = (prof.totalCaptures || 0) + (state.stats[humanSeat]?.captures || 0);
+  if (humanWon) {
+    prof.matchesWon = (prof.matchesWon || 0) + 1;
+    prof.winStreak = (prof.winStreak || 0) + 1;
+    prof.bestStreak = Math.max(prof.bestStreak || 0, prof.winStreak);
+  } else {
+    prof.winStreak = 0;
+  }
+  if (state.liveRoomActive) {
+    if (!Array.isArray(prof.recentOpponents)) prof.recentOpponents = [];
+    state.seats.forEach((s, idx) => {
+      if (s && s.active && idx !== humanSeat && s.uid && !s.isAI) {
+        prof.recentOpponents = prof.recentOpponents.filter(r => r.uid !== s.uid);
+        prof.recentOpponents.unshift({
+          uid: String(s.uid).slice(0, 64),
+          name: String(s.name || 'Challenger').slice(0, 24),
+          avatarId: String(s.avatarId || 'emir').slice(0, 32),
+          trophies: 0
+        });
+      }
+    });
+    prof.recentOpponents = prof.recentOpponents.slice(0, 15);
+  }
+  document.getElementById('live-afk-forfeit-bar')?.classList.remove('show');
+  document.querySelectorAll('.presence-dot').forEach(d => d.classList.remove('visible', 'away'));
+
   saveProfileStore();
 
   document.getElementById('victory-headline').textContent = humanWon
@@ -732,12 +854,17 @@ function endMatch(finalOrder) {
   replayBtn.style.display = state.bestCaptureEvent ? 'inline-flex' : 'none';
 
   const nextLbl = document.getElementById('label-victory-next');
-  if (state.mode === 'CUP' && humanWon && state.tourneyRound < 2) {
+  if (state.liveRoomActive) {
+    nextLbl.textContent = 'Rematch';
+  } else if (state.mode === 'CUP' && humanWon && state.tourneyRound < 2) {
     nextLbl.textContent = 'Enter Championship Final';
   } else {
     nextLbl.textContent = 'Play Again';
   }
 
+  if (window.royalNative && typeof window.royalNative.releaseMatchWakeLock === 'function') {
+    window.royalNative.releaseMatchWakeLock();
+  }
   document.getElementById('modal-victory').classList.add('open');
   refreshAllCanvasButtons();
   if (state.liveRoomActive && typeof window.liveRoomMarkFinished === 'function') {
@@ -908,7 +1035,12 @@ function bindEvents() {
     });
   });
 
-  const toggleMute = () => { sfx.muted = !sfx.muted; sfx.syncHallAmbience(); updateLobbyUI(); };
+  const toggleMute = () => {
+    sfx.muted = !sfx.muted;
+    sfx.saveAudioPrefs();
+    sfx.syncHallAmbience();
+    updateLobbyUI();
+  };
   document.getElementById('btn-sound-lobby').addEventListener('click', toggleMute);
   document.getElementById('btn-sound-game').addEventListener('click', toggleMute);
 
@@ -1001,9 +1133,15 @@ function bindEvents() {
 
   document.getElementById('btn-start-match').addEventListener('click', () => startMatch(null));
 
-  document.getElementById('btn-leave-match').addEventListener('click', () => {
+  const performLeaveMatch = () => {
+    document.getElementById('modal-confirm-exit')?.classList.remove('open');
+    document.getElementById('live-afk-forfeit-bar')?.classList.remove('show');
+    document.querySelectorAll('.presence-dot').forEach(d => d.classList.remove('visible', 'away'));
     state.inMatch = false;
     clearTurnTimers();
+    if (window.royalNative && typeof window.royalNative.releaseMatchWakeLock === 'function') {
+      window.royalNative.releaseMatchWakeLock();
+    }
     if (state.liveRoomActive && typeof window.liveRoomLeaveMatch === 'function') {
       window.liveRoomLeaveMatch();
     }
@@ -1013,7 +1151,47 @@ function bindEvents() {
     afkBanner.classList.remove('show');
     chatDrawer.classList.remove('open');
     updateLobbyUI();
+  };
+
+  document.getElementById('btn-claim-afk-forfeit')?.addEventListener('click', () => {
+    if (!state.inMatch || !state.liveRoomActive || state.phase === 'GAMEOVER') return;
+    const mySeat = findLocalHumanSeat();
+    const activeSeats = [0, 1, 2, 3].filter(i => state.seats[i].active);
+    const others = activeSeats.filter(i => i !== mySeat);
+    const finalOrder = [mySeat, ...others];
+    showRoyalToast('Victory claimed due to opponent inactivity!', SVG_ICONS.trophy);
+    endMatch(finalOrder);
   });
+
+  window.openConfirmExitModal = () => {
+    const modal = document.getElementById('modal-confirm-exit');
+    const desc = document.getElementById('confirm-exit-desc');
+    if (desc) {
+      desc.textContent = state.liveRoomActive
+        ? 'Leave this Live Match? You can reconnect before the room ends, or forfeit if opponents finish.'
+        : 'Are you sure you want to return to the lobby? Your current match progress will be lost.';
+    }
+    if (modal) {
+      modal.classList.add('open');
+      refreshAllCanvasButtons();
+    } else {
+      performLeaveMatch();
+    }
+  };
+
+  document.getElementById('btn-leave-match').addEventListener('click', () => {
+    if (state.inMatch && state.phase !== 'GAMEOVER') {
+      window.openConfirmExitModal();
+    } else {
+      performLeaveMatch();
+    }
+  });
+
+  document.getElementById('btn-confirm-exit-no')?.addEventListener('click', () => {
+    document.getElementById('modal-confirm-exit')?.classList.remove('open');
+  });
+
+  document.getElementById('btn-confirm-exit-yes')?.addEventListener('click', performLeaveMatch);
 
   document.getElementById('btn-quick-roll').addEventListener('click', () => {
     if (state.phase === 'ROLL' && canLocalControlSeat(state.currentTurn)) {
@@ -1078,6 +1256,9 @@ function bindEvents() {
     if (replayAnimId) cancelAnimationFrame(replayAnimId);
     document.getElementById('modal-victory').classList.remove('open');
     state.inMatch = false;
+    if (window.royalNative && typeof window.royalNative.releaseMatchWakeLock === 'function') {
+      window.royalNative.releaseMatchWakeLock();
+    }
     if (state.liveRoomActive && typeof window.liveRoomLeaveMatch === 'function') {
       window.liveRoomLeaveMatch();
     }
@@ -1091,12 +1272,23 @@ function bindEvents() {
     if (replayAnimId) cancelAnimationFrame(replayAnimId);
     document.getElementById('modal-victory').classList.remove('open');
     if (state.liveRoomActive) {
+      const prevCode = state.liveRoomCode;
+      const prevMode = state.mode;
+      const prevVariant = state.variant;
+      const prevStake = state.stake;
       state.inMatch = false;
-      if (typeof window.liveRoomLeaveMatch === 'function') window.liveRoomLeaveMatch();
       state.liveRoomActive = false;
+      if (window.royalNative && typeof window.royalNative.releaseMatchWakeLock === 'function') {
+        window.royalNative.releaseMatchWakeLock();
+      }
       gameScreen.classList.remove('active');
       lobbyScreen.classList.add('active');
       updateLobbyUI();
+      if (typeof window.liveRoomRequestRematch === 'function' && prevCode) {
+        window.liveRoomRequestRematch(prevCode, prevMode, prevVariant, prevStake);
+      } else if (typeof window.liveRoomLeaveMatch === 'function') {
+        window.liveRoomLeaveMatch();
+      }
       return;
     }
     if (state.mode === 'CUP' && state.tourneyRound === 1) {

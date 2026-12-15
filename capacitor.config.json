@@ -10,6 +10,13 @@
       "serverClientId": "93950174789-ctqc6a4nvg3l41t2cjchf57tgj3s7aan.apps.googleusercontent.com",
       "scopes": ["profile", "email"],
       "forceCodeForRefreshToken": true
+    },
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "launchAutoHide": true,
+      "backgroundColor": "#071326",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP"
     }
   }
 }

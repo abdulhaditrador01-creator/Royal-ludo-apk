@@ -7,12 +7,21 @@ function createDefaultProfileData(id, name) {
   return {
     id,
     name,
+    avatarId: 'sultan',
     coins: 12000,
     trophies: 0,
     xp: 0,
     totalSixes: 0,
     loginStreak: 1,
     lastWheelDate: '',
+    lastChestTime: 0,
+    matchesPlayed: 0,
+    matchesWon: 0,
+    totalCaptures: 0,
+    winStreak: 0,
+    bestStreak: 0,
+    friends: [],
+    recentOpponents: [],
     questDate: new Date().toDateString(),
     quests: { q_login: 1, q_captures: 0, q_sixes: 0, q_wins: 0, q_home: 0 },
     claimedQuests: [],
@@ -30,6 +39,15 @@ function loadProfileStore() {
       const store = JSON.parse(raw);
       if (store && Array.isArray(store.profiles) && store.profiles.length > 0) {
         store.profiles.forEach(p => {
+          if (!p.avatarId) p.avatarId = 'sultan';
+          if (typeof p.lastChestTime !== 'number') p.lastChestTime = 0;
+          if (typeof p.matchesPlayed !== 'number') p.matchesPlayed = 0;
+          if (typeof p.matchesWon !== 'number') p.matchesWon = 0;
+          if (typeof p.totalCaptures !== 'number') p.totalCaptures = 0;
+          if (typeof p.winStreak !== 'number') p.winStreak = 0;
+          if (typeof p.bestStreak !== 'number') p.bestStreak = 0;
+          if (!Array.isArray(p.friends)) p.friends = [];
+          if (!Array.isArray(p.recentOpponents)) p.recentOpponents = [];
           if (!p.quests) p.quests = {};
           if (p.questDate !== today) {
             p.questDate = today;

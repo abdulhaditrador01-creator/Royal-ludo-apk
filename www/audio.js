@@ -5,16 +5,32 @@
  */
 class SoundEngine {
   constructor() {
-    this.muted = false;
-    this.hallEnabled = false;
+    let savedMuted = false;
+    let savedHall = false;
+    try {
+      savedMuted = localStorage.getItem('ludo_sfx_muted') === '1';
+      savedHall = localStorage.getItem('ludo_music_enabled') === '1';
+    } catch (_e) {}
+
+    this.muted = savedMuted;
+    this.hallEnabled = savedHall;
     this.ctx = null;
     this.masterGain = null;
     this.noiseBuffer = null;
     this.hallNodes = null;
+    this.musicTimer = null;
+    this.musicStep = 0;
     this.micActive = false;
     this.micLevel = 0;
     this.micAnalyser = null;
     this.micStream = null;
+  }
+
+  saveAudioPrefs() {
+    try {
+      localStorage.setItem('ludo_sfx_muted', this.muted ? '1' : '0');
+      localStorage.setItem('ludo_music_enabled', this.hallEnabled ? '1' : '0');
+    } catch (_e) {}
   }
 
   ensureCtx() {
@@ -120,11 +136,41 @@ class SoundEngine {
 
   toggleHallAmbience() {
     this.hallEnabled = !this.hallEnabled;
+    this.saveAudioPrefs();
     this.syncHallAmbience();
+  }
+
+  stopRoyalMusicLoop() {
+    if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+  }
+
+  startRoyalMusicLoop() {
+    if (this.musicTimer) return;
+    // Soft C-major / A-minor palace lute & harp arpeggio
+    const motif = [
+      392.00, 493.88, 587.33, 783.99,
+      659.25, 587.33, 493.88, 523.25,
+      440.00, 523.25, 659.25, 783.99,
+      659.25, 523.25, 493.88, 392.00
+    ];
+    const playStep = () => {
+      if (!this.hallEnabled || this.muted || !this.ctx || this.ctx.state !== 'running') return;
+      const freq = motif[this.musicStep % motif.length];
+      this.musicStep++;
+      this.playTone(freq, 'sine', 0.95, 0.024, 0, freq * 0.996);
+      if (this.musicStep % 4 === 1) {
+        this.playTone(freq * 0.5, 'triangle', 1.4, 0.016, 0.04);
+      }
+    };
+    this.musicTimer = setInterval(playStep, 1150);
   }
 
   syncHallAmbience() {
     if (!this.hallEnabled || this.muted) {
+      this.stopRoyalMusicLoop();
       if (this.hallNodes && this.ctx) {
         try {
           this.hallNodes.gain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.2);
@@ -160,7 +206,8 @@ class SoundEngine {
 
         this.hallNodes = { filter, gain, oscs };
       }
-      this.hallNodes.gain.gain.setTargetAtTime(0.032, this.ctx.currentTime, 0.4);
+      this.hallNodes.gain.gain.setTargetAtTime(0.026, this.ctx.currentTime, 0.4);
+      this.startRoyalMusicLoop();
     } catch (e) {}
   }
 
@@ -318,3 +365,10 @@ class SoundEngine {
 }
 
 const sfx = new SoundEngine();
+
+// Unlock persisted royal ambience smoothly on first user interaction
+window.addEventListener('pointerdown', () => {
+  if (sfx.hallEnabled && !sfx.muted) {
+    sfx.syncHallAmbience();
+  }
+}, { once: true });

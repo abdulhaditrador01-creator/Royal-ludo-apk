@@ -57,6 +57,33 @@ const ACHIEVEMENT_DEFS = [
   { id: 'ach_cup_king', title: 'Tournament Monarch', desc: 'Win a Royal Knockout Cup Final', reward: 5000 }
 ];
 
+const TREASURY_CHEST_COOLDOWN_MS = 4 * 60 * 60 * 1000;
+const TREASURY_CHEST_REWARD = 600;
+
+const ROYAL_AVATARS = [
+  { id: 'sultan', name: 'Imperial Sultan', bg: '#183668', accent: '#ffd447' },
+  { id: 'queen', name: 'Crown Queen', bg: '#4c1d95', accent: '#f9a8d4' },
+  { id: 'knight', name: 'Gold Knight', bg: '#1e293b', accent: '#93c5fd' },
+  { id: 'vizier', name: 'Grand Vizier', bg: '#064e3b', accent: '#6ee7b7' },
+  { id: 'sorceress', name: 'Arcane Mystic', bg: '#3b0764', accent: '#c084fc' },
+  { id: 'emir', name: 'Desert Emir', bg: '#7c2d12', accent: '#fde047' },
+  { id: 'assassin', name: 'Shadow Blade', bg: '#0f172a', accent: '#f87171' },
+  { id: 'pharaoh', name: 'Sun Pharaoh', bg: '#1e3a8a', accent: '#fbbf24' }
+];
+
+const RANK_TIERS = [
+  { min: 1500, name: 'Imperial Sultan', short: 'SULTAN', color: '#fde047', bg: 'rgba(245,158,11,0.22)', border: 'rgba(253,224,71,0.75)' },
+  { min: 700, name: 'Grand Vizier', short: 'VIZIER', color: '#c084fc', bg: 'rgba(147,51,234,0.22)', border: 'rgba(192,132,252,0.7)' },
+  { min: 300, name: 'Golden Emir', short: 'EMIR', color: '#fbbf24', bg: 'rgba(217,119,6,0.2)', border: 'rgba(251,191,36,0.65)' },
+  { min: 100, name: 'Silver Knight', short: 'KNIGHT', color: '#93c5fd', bg: 'rgba(59,130,246,0.2)', border: 'rgba(147,197,253,0.6)' },
+  { min: 0, name: 'Bronze Guard', short: 'GUARD', color: '#fdba74', bg: 'rgba(180,83,9,0.2)', border: 'rgba(253,186,116,0.5)' }
+];
+
+function getRankTier(trophies = 0) {
+  const t = Number(trophies) || 0;
+  return RANK_TIERS.find(r => t >= r.min) || RANK_TIERS[RANK_TIERS.length - 1];
+}
+
 const ARMORY_CATALOG = {
   dice: [
     { id: 'ivory', name: 'Royal Ivory', price: 0, bg: '#f8fafc', pip: '#dc2626', aura: '#fff3b0', spark: '#f5b932' },
