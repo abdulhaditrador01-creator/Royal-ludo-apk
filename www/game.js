@@ -253,6 +253,12 @@ function startMatch(liveConfig = null) {
     for (let i = 0; i < 4; i++) {
       state.seats[i] = { ...liveConfig.seats[i] };
     }
+    if (typeof window.liveRoomInitSocial === 'function') {
+      window.liveRoomInitSocial(liveConfig.roomCode, liveConfig.mySeat, state.seats);
+    }
+  }
+  if (typeof window.setActiveMatchDrawerTab === 'function') {
+    window.setActiveMatchDrawerTab('stickers');
   }
 
   const skipStakeDeduction = Boolean(restore || (isLiveConfig && liveConfig.skipStakeDeduction));
@@ -427,12 +433,14 @@ function renderAvatarTimerRings() {
     rctx.lineWidth = 3;
     rctx.stroke();
 
-    if (i === localSeat && sfx.micActive && micLvl > 0.05) {
+    const peerLvl = Array.isArray(sfx.peerLevels) ? (sfx.peerLevels[i] || 0) : 0;
+    const activeLvl = (i === localSeat && sfx.micActive) ? micLvl : peerLvl;
+    if (activeLvl > 0.05) {
       rctx.save();
       rctx.beginPath();
-      rctx.arc(cx, cy, rad + 2 + micLvl * 4, 0, Math.PI * 2);
-      rctx.strokeStyle = `rgba(16, 185, 129, ${0.45 + micLvl * 0.5})`;
-      rctx.lineWidth = 2.5 + micLvl * 2;
+      rctx.arc(cx, cy, rad + 2 + activeLvl * 4, 0, Math.PI * 2);
+      rctx.strokeStyle = `rgba(16, 185, 129, ${0.45 + activeLvl * 0.5})`;
+      rctx.lineWidth = 2.5 + activeLvl * 2;
       rctx.stroke();
       rctx.restore();
     }
@@ -1139,6 +1147,11 @@ function bindEvents() {
     document.querySelectorAll('.presence-dot').forEach(d => d.classList.remove('visible', 'away'));
     state.inMatch = false;
     clearTurnTimers();
+    sfx.stopMic();
+    document.getElementById('btn-ptt-mic')?.setAttribute('data-btn-style', 'slate');
+    const micLbl = document.getElementById('label-mic-btn');
+    if (micLbl) micLbl.innerHTML = `${SVG_ICONS.mic}<span>Mic</span>`;
+    if (typeof window.liveRoomTeardownSocial === 'function') window.liveRoomTeardownSocial();
     if (window.royalNative && typeof window.royalNative.releaseMatchWakeLock === 'function') {
       window.royalNative.releaseMatchWakeLock();
     }
@@ -1219,10 +1232,17 @@ function bindEvents() {
   });
 
   document.getElementById('btn-ptt-mic').addEventListener('click', async () => {
-    const active = await sfx.toggleMic();
+    const wanted = !sfx.micActive;
+    const active = await sfx.toggleMic(wanted);
+    if (wanted && !active) {
+      showRoyalToast('Microphone permission required for Live Voice.', SVG_ICONS.mic);
+    }
     const btn = document.getElementById('btn-ptt-mic');
     btn.setAttribute('data-btn-style', active ? 'emerald' : 'slate');
     document.getElementById('label-mic-btn').innerHTML = `${SVG_ICONS.mic}<span>${active ? 'Live' : 'Mic'}</span>`;
+    if (state.liveRoomActive && typeof window.liveVoiceSyncMicState === 'function') {
+      window.liveVoiceSyncMicState(active);
+    }
     refreshAllCanvasButtons();
   });
 
@@ -1245,7 +1265,11 @@ function bindEvents() {
   });
 
   document.getElementById('btn-toggle-chat').addEventListener('click', () => {
+    const opening = !chatDrawer.classList.contains('open');
     chatDrawer.classList.toggle('open');
+    if (opening && typeof window.setActiveMatchDrawerTab === 'function') {
+      window.setActiveMatchDrawerTab(state.liveRoomActive ? 'text' : 'stickers');
+    }
     refreshAllCanvasButtons();
   });
   document.getElementById('btn-close-chat').addEventListener('click', () => chatDrawer.classList.remove('open'));
@@ -1256,6 +1280,11 @@ function bindEvents() {
     if (replayAnimId) cancelAnimationFrame(replayAnimId);
     document.getElementById('modal-victory').classList.remove('open');
     state.inMatch = false;
+    sfx.stopMic();
+    document.getElementById('btn-ptt-mic')?.setAttribute('data-btn-style', 'slate');
+    const micLbl = document.getElementById('label-mic-btn');
+    if (micLbl) micLbl.innerHTML = `${SVG_ICONS.mic}<span>Mic</span>`;
+    if (typeof window.liveRoomTeardownSocial === 'function') window.liveRoomTeardownSocial();
     if (window.royalNative && typeof window.royalNative.releaseMatchWakeLock === 'function') {
       window.royalNative.releaseMatchWakeLock();
     }
@@ -1278,6 +1307,11 @@ function bindEvents() {
       const prevStake = state.stake;
       state.inMatch = false;
       state.liveRoomActive = false;
+      sfx.stopMic();
+      document.getElementById('btn-ptt-mic')?.setAttribute('data-btn-style', 'slate');
+      const micLbl = document.getElementById('label-mic-btn');
+      if (micLbl) micLbl.innerHTML = `${SVG_ICONS.mic}<span>Mic</span>`;
+      if (typeof window.liveRoomTeardownSocial === 'function') window.liveRoomTeardownSocial();
       if (window.royalNative && typeof window.royalNative.releaseMatchWakeLock === 'function') {
         window.royalNative.releaseMatchWakeLock();
       }

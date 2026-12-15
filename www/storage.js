@@ -22,6 +22,7 @@ function createDefaultProfileData(id, name) {
     bestStreak: 0,
     friends: [],
     recentOpponents: [],
+    blockedUids: [],
     questDate: new Date().toDateString(),
     quests: { q_login: 1, q_captures: 0, q_sixes: 0, q_wins: 0, q_home: 0 },
     claimedQuests: [],
@@ -48,6 +49,7 @@ function loadProfileStore() {
           if (typeof p.bestStreak !== 'number') p.bestStreak = 0;
           if (!Array.isArray(p.friends)) p.friends = [];
           if (!Array.isArray(p.recentOpponents)) p.recentOpponents = [];
+          if (!Array.isArray(p.blockedUids)) p.blockedUids = [];
           if (!p.quests) p.quests = {};
           if (p.questDate !== today) {
             p.questDate = today;

@@ -24,6 +24,8 @@ class SoundEngine {
     this.micLevel = 0;
     this.micAnalyser = null;
     this.micStream = null;
+    this.peerLevels = [0, 0, 0, 0];
+    this.voiceDucking = false;
   }
 
   saveAudioPrefs() {
@@ -206,38 +208,74 @@ class SoundEngine {
 
         this.hallNodes = { filter, gain, oscs };
       }
-      this.hallNodes.gain.gain.setTargetAtTime(0.026, this.ctx.currentTime, 0.4);
+      this.hallNodes.gain.gain.setTargetAtTime(this.voiceDucking ? 0.008 : 0.026, this.ctx.currentTime, 0.35);
       this.startRoyalMusicLoop();
     } catch (e) {}
   }
 
-  async toggleMic() {
-    this.micActive = !this.micActive;
-    if (this.micActive) {
+  setVoiceDucking(active) {
+    this.voiceDucking = Boolean(active);
+    if (this.hallNodes && this.ctx && this.hallEnabled && !this.muted) {
+      try {
+        this.hallNodes.gain.gain.setTargetAtTime(this.voiceDucking ? 0.008 : 0.026, this.ctx.currentTime, 0.25);
+      } catch (_e) {}
+    }
+  }
+
+  stopMic() {
+    this.micActive = false;
+    if (this.micStream) {
+      this.micStream.getTracks().forEach(t => t.stop());
+      this.micStream = null;
+    }
+    this.micAnalyser = null;
+    this.micLevel = 0;
+    this.setVoiceDucking(false);
+  }
+
+  async toggleMic(forceState = null) {
+    const nextState = forceState === null ? !this.micActive : Boolean(forceState);
+    if (nextState) {
       this.ensureCtx();
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && this.ctx) {
-        try {
-          this.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        this.micActive = false;
+        return false;
+      }
+      try {
+        if (!this.micStream) {
+          this.micStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true
+            }
+          });
+        }
+        this.micStream.getAudioTracks().forEach(t => { t.enabled = true; });
+        if (this.ctx && !this.micAnalyser) {
           const src = this.ctx.createMediaStreamSource(this.micStream);
           this.micAnalyser = this.ctx.createAnalyser();
           this.micAnalyser.fftSize = 64;
           src.connect(this.micAnalyser);
-        } catch (e) {
-          this.micAnalyser = null;
         }
+        this.micActive = true;
+        this.setVoiceDucking(true);
+      } catch (_e) {
+        this.stopMic();
+        return false;
       }
     } else {
       if (this.micStream) {
-        this.micStream.getTracks().forEach(t => t.stop());
-        this.micStream = null;
+        this.micStream.getAudioTracks().forEach(t => { t.enabled = false; });
       }
-      this.micAnalyser = null;
+      this.micActive = false;
       this.micLevel = 0;
+      this.setVoiceDucking(false);
     }
     return this.micActive;
   }
 
-  sampleMicLevel(pulseTick) {
+  sampleMicLevel(_pulseTick) {
     if (!this.micActive) {
       this.micLevel = 0;
       return 0;
@@ -247,12 +285,18 @@ class SoundEngine {
       this.micAnalyser.getByteFrequencyData(arr);
       let sum = 0;
       for (let i = 0; i < arr.length; i++) sum += arr[i];
-      const avg = sum / (arr.length * 140);
-      this.micLevel = Math.min(1, Math.max(0.22, avg));
+      const avg = sum / (arr.length * 120);
+      this.micLevel = Math.min(1, avg > 0.04 ? avg : 0);
     } else {
-      this.micLevel = 0.35 + Math.abs(Math.sin(pulseTick * 0.22)) * 0.65;
+      this.micLevel = 0;
     }
     return this.micLevel;
+  }
+
+  playMessageChime() {
+    this.haptic(16);
+    this.playRoyalBell(783.99, 0.18, 0.09, 0);
+    this.playRoyalBell(1046.50, 0.24, 0.10, 0.07);
   }
 
   // Tactile UI click

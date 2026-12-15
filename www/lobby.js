@@ -10,6 +10,8 @@ function populateStaticVectors() {
   if (crownR) crownR.innerHTML = SVG_ICONS.crown;
 
   document.getElementById('icon-rules-lobby').innerHTML = SVG_ICONS.book;
+  const inboxIcon = document.getElementById('icon-inbox-lobby');
+  if (inboxIcon) inboxIcon.innerHTML = SVG_ICONS.mail;
 
   // Custom 3D Illustrated Feature Card Icons (Lucky Spin, Armory, Royal Quests, Live Rooms)
   document.getElementById('label-wheel-btn').innerHTML = `
@@ -173,11 +175,41 @@ function populateStaticVectors() {
     navFriends.addEventListener('click', () => {
       if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
       setActiveNav('nav-btn-friends');
-      renderFriendsModal();
+      const sr = document.getElementById('friends-search-results');
+      if (sr) sr.style.display = 'none';
+      if (typeof window.refreshFriendsPresence === 'function') {
+        window.refreshFriendsPresence();
+      }
+      setActiveFriendsModalTab('friends');
       document.getElementById('modal-friends').classList.add('open');
       refreshAllCanvasButtons();
     });
   }
+
+  const btnOpenInbox = document.getElementById('btn-open-inbox');
+  if (btnOpenInbox) {
+    btnOpenInbox.addEventListener('click', () => {
+      if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+      setActiveNav('nav-btn-friends');
+      const sr = document.getElementById('friends-search-results');
+      if (sr) sr.style.display = 'none';
+      if (typeof window.refreshFriendsPresence === 'function') {
+        window.refreshFriendsPresence();
+      }
+      setActiveFriendsModalTab('inbox');
+      document.getElementById('modal-friends')?.classList.add('open');
+      refreshAllCanvasButtons();
+    });
+  }
+
+  document.getElementById('tab-social-friends')?.addEventListener('click', () => {
+    if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+    setActiveFriendsModalTab('friends');
+  });
+  document.getElementById('tab-social-inbox')?.addEventListener('click', () => {
+    if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+    setActiveFriendsModalTab('inbox');
+  });
 
   const pillCoins = document.getElementById('pill-coins');
   if (pillCoins) {
@@ -208,7 +240,79 @@ function populateStaticVectors() {
       showRoyalToast(`Player Tag: ${tag}`, SVG_ICONS.crown);
     }
   });
-  document.getElementById('btn-add-friend-manual')?.addEventListener('click', addFriendFromInput);
+  document.getElementById('btn-add-friend-manual')?.addEventListener('click', handleFriendSearchAndAdd);
+  document.getElementById('add-friend-input')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleFriendSearchAndAdd();
+    }
+  });
+
+  document.getElementById('btn-back-to-friends')?.addEventListener('click', () => {
+    if (typeof window.closeFriendDmChat === 'function') window.closeFriendDmChat();
+    document.getElementById('modal-friend-chat')?.classList.remove('open');
+    setActiveFriendsModalTab(activeFriendsModalTab);
+    document.getElementById('modal-friends')?.classList.add('open');
+    refreshAllCanvasButtons();
+  });
+
+  document.getElementById('dm-chat-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const inp = document.getElementById('dm-chat-input');
+    const txt = String(inp?.value || '').trim();
+    if (!txt) return;
+    if (inp) inp.value = '';
+    if (typeof window.sendFriendDmMessage === 'function') {
+      await window.sendFriendDmMessage(txt);
+    }
+  });
+
+  document.getElementById('btn-dm-challenge')?.addEventListener('click', async () => {
+    if (typeof window.sendDmRoomChallenge === 'function') {
+      await window.sendDmRoomChallenge();
+    }
+  });
+
+  document.getElementById('btn-dm-safety')?.addEventListener('click', () => {
+    if (window.activeDmFriend && typeof window.openReportModal === 'function') {
+      window.openReportModal(window.activeDmFriend.uid, window.activeDmFriend.name, 'chat');
+    }
+  });
+
+  document.getElementById('btn-block-only')?.addEventListener('click', () => {
+    if (typeof window.blockReportTarget === 'function') window.blockReportTarget(false);
+  });
+
+  document.getElementById('btn-submit-report')?.addEventListener('click', () => {
+    if (typeof window.blockReportTarget === 'function') window.blockReportTarget(true);
+  });
+
+  document.getElementById('btn-accept-direct-invite')?.addEventListener('click', () => {
+    if (typeof window.respondDirectRoomInvite === 'function') window.respondDirectRoomInvite(true);
+  });
+
+  document.getElementById('btn-decline-direct-invite')?.addEventListener('click', () => {
+    if (typeof window.respondDirectRoomInvite === 'function') window.respondDirectRoomInvite(false);
+  });
+
+  document.querySelectorAll('.match-drawer-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tab = btn.getAttribute('data-dtab') || 'stickers';
+      setActiveMatchDrawerTab(tab);
+    });
+  });
+
+  document.getElementById('match-live-chat-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const inp = document.getElementById('match-live-chat-input');
+    const txt = String(inp?.value || '').trim();
+    if (!txt) return;
+    if (inp) inp.value = '';
+    if (typeof window.sendLiveRoomChatMessage === 'function') {
+      await window.sendLiveRoomChatMessage(txt);
+    }
+  });
+
   document.getElementById('btn-open-privacy')?.addEventListener('click', () => {
     document.getElementById('modal-privacy').classList.add('open');
     refreshAllCanvasButtons();
@@ -220,7 +324,12 @@ function populateStaticVectors() {
 
   // Return bottom nav highlight back to ARENA when any modal closes
   document.querySelectorAll('[data-close-modal]').forEach(btn => {
-    btn.addEventListener('click', () => setActiveNav('nav-btn-arena'));
+    btn.addEventListener('click', () => {
+      if (btn.getAttribute('data-close-modal') === 'modal-friend-chat' && typeof window.closeFriendDmChat === 'function') {
+        window.closeFriendDmChat();
+      }
+      setActiveNav('nav-btn-arena');
+    });
   });
 
   // Wire Setup Drawer open/close
@@ -601,29 +710,357 @@ function claimTreasuryChest() {
   renderTreasuryModal();
 }
 
-function addFriendFromInput() {
-  const inp = document.getElementById('add-friend-input');
-  const raw = String(inp?.value || '').trim();
-  if (!raw) return;
-  const prof = getActiveProfile();
-  if (!Array.isArray(prof.friends)) prof.friends = [];
-  const cleanName = raw.split('#')[0].slice(0, 18) || 'Challenger';
-  const cleanUid = (raw.includes('#') ? raw.split('#')[1] : `tag_${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '')}`).slice(0, 48);
+let activeMatchDrawerTab = 'stickers';
 
-  if (prof.friends.some(f => f.uid === cleanUid || f.name.toLowerCase() === cleanName.toLowerCase())) {
-    showRoyalToast(`${cleanName} is already in your Friends list!`, SVG_ICONS.crown);
-    return;
+function setActiveMatchDrawerTab(tab) {
+  activeMatchDrawerTab = tab || 'stickers';
+  const isLive = typeof state !== 'undefined' && state.liveRoomActive;
+  const tabsRow = document.getElementById('match-drawer-tabs');
+  if (tabsRow) tabsRow.style.display = isLive ? 'grid' : 'none';
+  if (!isLive) activeMatchDrawerTab = 'stickers';
+
+  document.querySelectorAll('.match-drawer-tab').forEach(b => {
+    b.setAttribute('data-btn-style', b.getAttribute('data-dtab') === activeMatchDrawerTab ? 'gold' : 'slate');
+  });
+
+  const stickerGrid = document.getElementById('sticker-grid');
+  const chatPanel = document.getElementById('match-live-chat-panel');
+  const voicePanel = document.getElementById('match-live-voice-panel');
+  if (stickerGrid) stickerGrid.style.display = activeMatchDrawerTab === 'stickers' ? 'grid' : 'none';
+  if (chatPanel) chatPanel.style.display = activeMatchDrawerTab === 'text' ? 'flex' : 'none';
+  if (voicePanel) {
+    voicePanel.style.display = activeMatchDrawerTab === 'voice' ? 'flex' : 'none';
+    if (activeMatchDrawerTab === 'voice') renderMatchVoicePeersList();
   }
-  if (prof.friends.length >= 30) {
-    showRoyalToast('Friends list is full (max 30).', SVG_ICONS.crown);
-    return;
-  }
-  prof.friends.unshift({ uid: cleanUid, name: cleanName, avatarId: 'knight', trophies: 0 });
-  if (inp) inp.value = '';
-  saveProfileStore();
-  showRoyalToast(`Added ${cleanName} to Royal Friends!`, SVG_ICONS.crown);
-  renderFriendsModal();
+  refreshAllCanvasButtons();
 }
+window.setActiveMatchDrawerTab = setActiveMatchDrawerTab;
+
+function renderMatchVoicePeersList() {
+  const list = document.getElementById('match-voice-peers-list');
+  if (!list || typeof state === 'undefined') return;
+  const myUid = window.firebaseAuthUser?.uid || '';
+  const mutedSet = window.liveMutedPeerUids || new Set();
+  const peerStates = window.liveVoicePeersMap || {};
+
+  const rows = state.seats
+    .map((s, idx) => ({ ...s, seatIdx: idx }))
+    .filter(s => s.active && s.uid && s.uid !== myUid);
+
+  if (rows.length === 0) {
+    list.innerHTML = `<div style="font-size:11px;color:#94a3b8;text-align:center;padding:8px;">No remote live players connected yet.</div>`;
+    return;
+  }
+
+  list.innerHTML = '';
+  rows.forEach(s => {
+    const isMuted = mutedSet.has(s.uid);
+    const micOn = Boolean(peerStates[s.uid]?.micOn);
+    const row = document.createElement('div');
+    row.className = 'live-voice-peer-row';
+    row.innerHTML = `
+      <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+        <span style="display:inline-flex;border-radius:50%;overflow:hidden;border:1px solid rgba(245,185,50,0.45);flex-shrink:0;">${getRoyalAvatarSvg(s.avatarId || 'sultan', 22)}</span>
+        <div style="min-width:0;">
+          <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f8fafc;">${s.name}</div>
+          <div style="font-size:9.5px;color:${micOn ? '#34d399' : '#94a3b8'};">${micOn ? 'Voice Mic Live' : 'Mic Off'}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:5px;flex-shrink:0;">
+        <button type="button" class="canvas-btn btn-xs btn-mute-peer" data-btn-style="${isMuted ? 'crimson' : 'navy'}">
+          <span class="btn-content">${isMuted ? 'Unmute' : 'Mute'}</span>
+        </button>
+        <button type="button" class="canvas-btn btn-xs btn-report-peer" data-btn-style="slate">
+          <span class="btn-content">Report</span>
+        </button>
+      </div>
+    `;
+    row.querySelector('.btn-mute-peer').addEventListener('click', () => {
+      if (typeof window.toggleMuteVoicePeer === 'function') {
+        window.toggleMuteVoicePeer(s.uid);
+        renderMatchVoicePeersList();
+      }
+    });
+    row.querySelector('.btn-report-peer').addEventListener('click', () => {
+      document.getElementById('chat-drawer')?.classList.remove('open');
+      if (typeof window.openReportModal === 'function') {
+        window.openReportModal(s.uid, s.name, 'voice', state.liveRoomCode || '');
+      }
+    });
+    list.appendChild(row);
+  });
+  refreshAllCanvasButtons();
+}
+window.renderMatchVoicePeersList = renderMatchVoicePeersList;
+
+async function handleFriendSearchAndAdd() {
+  const inp = document.getElementById('add-friend-input');
+  const resultsEl = document.getElementById('friends-search-results');
+  const raw = String(inp?.value || '').trim();
+  if (!raw) {
+    if (resultsEl) resultsEl.style.display = 'none';
+    return;
+  }
+
+  if (window.firebaseAuthUser && typeof window.searchCloudPlayers === 'function') {
+    if (resultsEl) {
+      resultsEl.style.display = 'flex';
+      resultsEl.innerHTML = `<div style="font-size:11px;color:#fde68a;padding:6px;">Searching royal directory...</div>`;
+    }
+    const matches = await window.searchCloudPlayers(raw);
+    if (!resultsEl) return;
+    if (!matches || matches.length === 0) {
+      resultsEl.innerHTML = `<div style="font-size:11px;color:#fca5a5;padding:7px;background:rgba(7,13,30,0.75);border-radius:10px;">No player found matching "${raw}". Ask them to share their 6-character #TAG from the Friends screen.</div>`;
+      return;
+    }
+    resultsEl.innerHTML = '';
+    matches.forEach(m => {
+      const tier = getRankTier(m.trophies || 0);
+      const isAlready = (window.cloudMutualFriends || []).some(f => f.uid === m.uid);
+      const isPending = (window.cloudFriendRequests?.outgoing || []).some(r => r.toUid === m.uid) ||
+        (window.cloudFriendRequests?.incoming || []).some(r => r.fromUid === m.uid);
+      const card = document.createElement('div');
+      card.className = 'friend-card';
+      card.style.borderColor = 'rgba(52,211,153,0.45)';
+      card.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <span style="display:inline-flex;border-radius:50%;overflow:hidden;border:1px solid rgba(245,185,50,0.55);flex-shrink:0;">${getRoyalAvatarSvg(m.avatarId || 'sultan', 28)}</span>
+          <div style="min-width:0;">
+            <div style="font-size:12.5px;font-weight:800;color:#fff3b0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.name} <span style="font-size:9.5px;color:#94a3b8;">#${m.uid.slice(0, 6).toUpperCase()}</span></div>
+            <div style="font-size:9.5px;color:${tier.color};font-weight:800;">${tier.name} • ${Number(m.trophies || 0).toLocaleString()} Trophies</div>
+          </div>
+        </div>
+        <button type="button" class="canvas-btn btn-xs btn-send-req" data-btn-style="${isAlready || isPending ? 'slate' : 'emerald'}">
+          <span class="btn-content">${isAlready ? 'Friends' : (isPending ? 'Pending' : '+ Request')}</span>
+        </button>
+      `;
+      const btn = card.querySelector('.btn-send-req');
+      if (!isAlready && !isPending) {
+        btn.addEventListener('click', async () => {
+          if (typeof window.sendCloudFriendRequest === 'function') {
+            const ok = await window.sendCloudFriendRequest(m);
+            if (ok) {
+              if (inp) inp.value = '';
+              resultsEl.style.display = 'none';
+              renderFriendsModal();
+            }
+          }
+        });
+      }
+      resultsEl.appendChild(card);
+    });
+    refreshAllCanvasButtons();
+    return;
+  }
+
+  // Offline Guest fallback
+  showRoyalToast('Sign in with Email to search players and send Friend Requests!', SVG_ICONS.crown);
+}
+
+let activeFriendsModalTab = 'friends';
+
+function escapeSocialText(str) {
+  return String(str || '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[ch]));
+}
+
+function formatInboxTime(ms) {
+  if (!ms || !Number.isFinite(ms)) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 7) return `${diffDay}d`;
+  return new Date(ms).toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+function setActiveFriendsModalTab(tab) {
+  activeFriendsModalTab = tab === 'inbox' ? 'inbox' : 'friends';
+  const friendsBtn = document.getElementById('tab-social-friends');
+  const inboxBtn = document.getElementById('tab-social-inbox');
+  const friendsPanel = document.getElementById('friends-tab-panel');
+  const inboxPanel = document.getElementById('inbox-tab-panel');
+
+  if (friendsBtn) friendsBtn.setAttribute('data-btn-style', activeFriendsModalTab === 'friends' ? 'gold' : 'slate');
+  if (inboxBtn) inboxBtn.setAttribute('data-btn-style', activeFriendsModalTab === 'inbox' ? 'gold' : 'slate');
+  if (friendsPanel) friendsPanel.style.display = activeFriendsModalTab === 'friends' ? 'flex' : 'none';
+  if (inboxPanel) inboxPanel.style.display = activeFriendsModalTab === 'inbox' ? 'flex' : 'none';
+
+  if (activeFriendsModalTab === 'inbox') {
+    renderSocialInbox();
+  } else {
+    renderFriendsModal();
+  }
+}
+window.setActiveFriendsModalTab = setActiveFriendsModalTab;
+
+function renderSocialInbox() {
+  const container = document.getElementById('inbox-list-container');
+  if (!container) return;
+  container.innerHTML = '';
+
+  const prof = getActiveProfile();
+  const uid = window.firebaseAuthUser?.uid;
+  const blockedSet = new Set(Array.isArray(prof.blockedUids) ? prof.blockedUids : []);
+  const pendingInvites = (window.cloudPendingRoomInvites || []).filter(inv => !blockedSet.has(inv.fromUid));
+  const incomingReqs = (window.cloudFriendRequests?.incoming || []).filter(r => !blockedSet.has(r.fromUid));
+  const threads = (window.cloudFriendThreads || []).filter(t => !blockedSet.has(t.otherUid));
+  const presenceMap = window.cloudFriendsPresence || {};
+  const mutualMap = new Map((window.cloudMutualFriends || []).map(f => [f.uid, f]));
+
+  if (typeof window.updateFriendsNavBadge === 'function') {
+    window.updateFriendsNavBadge();
+  }
+
+  if (!uid) {
+    container.innerHTML = `
+      <div style="text-align:center;padding:18px 12px;color:#94a3b8;font-size:12px;line-height:1.5;background:rgba(7,13,30,0.65);border-radius:12px;border:1px dashed rgba(245,185,50,0.3);">
+        Sign in with Email &amp; Password to receive real-time Friend Messages, Friend Requests, and Live Room Invites in your Inbox!
+      </div>
+    `;
+    refreshAllCanvasButtons();
+    return;
+  }
+
+  if (pendingInvites.length > 0) {
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'font-size:10px;font-weight:800;color:#fcd34d;letter-spacing:0.6px;margin-top:2px;';
+    hdr.textContent = `ROOM INVITES (${pendingInvites.length})`;
+    container.appendChild(hdr);
+
+    pendingInvites.forEach(inv => {
+      const card = document.createElement('div');
+      card.className = 'friend-card';
+      card.style.borderColor = 'rgba(245,185,50,0.65)';
+      const stakeLabel = Number(inv.stake || 0) > 0 ? `${Number(inv.stake).toLocaleString()} Coins` : 'Free';
+      card.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <span style="display:inline-flex;border-radius:50%;overflow:hidden;border:1px solid rgba(245,185,50,0.65);flex-shrink:0;">${getRoyalAvatarSvg(inv.fromAvatar || 'sultan', 28)}</span>
+          <div style="min-width:0;">
+            <div style="font-size:12.5px;font-weight:800;color:#fff3b0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeSocialText(inv.fromName)}</div>
+            <div style="font-size:9.5px;color:#fde68a;font-weight:700;">${escapeSocialText(inv.mode || '2P')} • ${stakeLabel} • Room #${escapeSocialText(inv.roomCode)}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0;">
+          <button type="button" class="canvas-btn btn-xs btn-inv-join" data-btn-style="emerald"><span class="btn-content">Join</span></button>
+          <button type="button" class="canvas-btn btn-xs btn-inv-decline" data-btn-style="crimson"><span class="btn-content">✕</span></button>
+        </div>
+      `;
+      card.querySelector('.btn-inv-join').addEventListener('click', () => window.respondDirectRoomInvite?.(true, inv));
+      card.querySelector('.btn-inv-decline').addEventListener('click', () => window.respondDirectRoomInvite?.(false, inv));
+      container.appendChild(card);
+    });
+  }
+
+  if (incomingReqs.length > 0) {
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'font-size:10px;font-weight:800;color:#6ee7b7;letter-spacing:0.6px;margin-top:4px;';
+    hdr.textContent = `FRIEND REQUESTS (${incomingReqs.length})`;
+    container.appendChild(hdr);
+
+    incomingReqs.forEach(req => {
+      const card = document.createElement('div');
+      card.className = 'friend-card';
+      card.style.borderColor = 'rgba(52,211,153,0.55)';
+      card.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <span style="display:inline-flex;border-radius:50%;overflow:hidden;border:1px solid rgba(52,211,153,0.6);flex-shrink:0;">${getRoyalAvatarSvg(req.fromAvatar || 'sultan', 28)}</span>
+          <div style="min-width:0;">
+            <div style="font-size:12.5px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeSocialText(req.fromName)}</div>
+            <div style="font-size:9.5px;color:#6ee7b7;font-weight:700;">Wants to be your Royal Friend</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0;">
+          <button type="button" class="canvas-btn btn-xs btn-inbox-req-accept" data-btn-style="emerald"><span class="btn-content">Accept</span></button>
+          <button type="button" class="canvas-btn btn-xs btn-inbox-req-decline" data-btn-style="crimson"><span class="btn-content">✕</span></button>
+        </div>
+      `;
+      card.querySelector('.btn-inbox-req-accept').addEventListener('click', () => window.respondFriendRequest?.(req.requestId, true));
+      card.querySelector('.btn-inbox-req-decline').addEventListener('click', () => window.respondFriendRequest?.(req.requestId, false));
+      container.appendChild(card);
+    });
+  }
+
+  if (threads.length > 0) {
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'font-size:10px;font-weight:800;color:#93c5fd;letter-spacing:0.6px;margin-top:4px;';
+    hdr.textContent = `MESSAGES (${threads.length})`;
+    container.appendChild(hdr);
+
+    threads.forEach(t => {
+      const pInfo = presenceMap[t.otherUid] || {};
+      const mutualInfo = mutualMap.get(t.otherUid) || {};
+      const displayName = pInfo.name || mutualInfo.name || t.otherName || 'Friend';
+      const displayAvatar = pInfo.avatarId || mutualInfo.avatarId || t.otherAvatar || 'knight';
+      const status = pInfo.onlineStatus || 'offline';
+      const isUnread = Number(t.unread || 0) > 0;
+      const isMeLast = t.lastSenderUid === uid;
+      const prefix = isMeLast ? 'You: ' : (t.lastType === 'invite' ? 'Challenge: ' : '');
+      const preview = `${prefix}${t.lastMessage || 'Open conversation'}`;
+      const timeLabel = formatInboxTime(t.updatedAtMs);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `inbox-thread-card${isUnread ? ' has-unread' : ''}`;
+      btn.innerHTML = `
+        <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1;">
+          <span style="display:inline-flex;border-radius:50%;overflow:hidden;border:1px solid rgba(245,185,50,0.5);flex-shrink:0;">${getRoyalAvatarSvg(displayAvatar, 34)}</span>
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <div style="display:flex;align-items:center;gap:5px;min-width:0;">
+                <span class="friend-status-dot ${status}"></span>
+                <span style="font-size:12.5px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeSocialText(displayName)}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                ${isUnread ? '<span class="unread-pill">NEW</span>' : ''}
+                ${timeLabel ? `<span style="font-size:9.5px;color:#94a3b8;font-weight:700;">${escapeSocialText(timeLabel)}</span>` : ''}
+              </div>
+            </div>
+            <div class="inbox-thread-preview">${escapeSocialText(preview)}</div>
+          </div>
+        </div>
+      `;
+      btn.addEventListener('click', () => {
+        if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+        document.getElementById('modal-friends')?.classList.remove('open');
+        window.openFriendDmChat?.({
+          uid: t.otherUid,
+          name: displayName,
+          avatarId: displayAvatar,
+          onlineStatus: status
+        });
+      });
+      container.appendChild(btn);
+    });
+  }
+
+  if (pendingInvites.length === 0 && incomingReqs.length === 0 && threads.length === 0) {
+    const emptyBox = document.createElement('div');
+    emptyBox.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:18px 12px;color:#94a3b8;font-size:12px;line-height:1.45;background:rgba(7,13,30,0.65);border-radius:12px;border:1px dashed rgba(245,185,50,0.3);';
+    emptyBox.innerHTML = `
+      <div>Your Royal Inbox is clear. Friend messages, requests, and room invites appear here automatically.</div>
+      <button type="button" class="canvas-btn btn-xs" data-btn-style="gold" id="btn-inbox-find-friends">
+        <span class="btn-content">Find Friends</span>
+      </button>
+    `;
+    emptyBox.querySelector('#btn-inbox-find-friends').addEventListener('click', () => {
+      if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+      setActiveFriendsModalTab('friends');
+    });
+    container.appendChild(emptyBox);
+  }
+
+  refreshAllCanvasButtons();
+}
+window.renderSocialInbox = renderSocialInbox;
 
 function renderFriendsModal() {
   const prof = getActiveProfile();
@@ -637,58 +1074,129 @@ function renderFriendsModal() {
   if (!container) return;
   container.innerHTML = '';
 
-  const friends = Array.isArray(prof.friends) ? prof.friends : [];
-  const recents = Array.isArray(prof.recentOpponents) ? prof.recentOpponents : [];
+  const blockedSet = new Set(Array.isArray(prof.blockedUids) ? prof.blockedUids : []);
+  const incomingReqs = (window.cloudFriendRequests?.incoming || []).filter(r => !blockedSet.has(r.fromUid));
+  const outgoingReqs = (window.cloudFriendRequests?.outgoing || []).filter(r => !blockedSet.has(r.toUid));
+  const mutualFriends = (window.cloudMutualFriends || []).filter(f => !blockedSet.has(f.uid));
+  const presenceMap = window.cloudFriendsPresence || {};
+  const unreadMap = window.cloudChatUnreadMap || {};
+  const recents = (Array.isArray(prof.recentOpponents) ? prof.recentOpponents : [])
+    .filter(r => !blockedSet.has(r.uid) && !mutualFriends.some(f => f.uid === r.uid));
 
-  const createChallengeAction = async (targetName) => {
+  const createChallengeAction = async (friendObj) => {
     document.getElementById('modal-friends')?.classList.remove('open');
     document.querySelectorAll('.nav-tab-btn').forEach(t => t.classList.toggle('active', t.id === 'nav-btn-arena'));
-    if (typeof window.liveRoomInviteFriend === 'function') {
-      await window.liveRoomInviteFriend(targetName);
+    if (friendObj?.uid && window.firebaseAuthUser && typeof window.sendDirectRoomInvite === 'function') {
+      await window.sendDirectRoomInvite(friendObj);
+    } else if (typeof window.liveRoomInviteFriend === 'function') {
+      await window.liveRoomInviteFriend(friendObj?.name || 'Friend');
     } else {
       document.getElementById('modal-room')?.classList.add('open');
     }
   };
 
-  if (friends.length === 0 && recents.length === 0) {
-    container.innerHTML = `
-      <div style="text-align:center;padding:16px 10px;color:#94a3b8;font-size:12px;line-height:1.45;background:rgba(7,13,30,0.65);border-radius:12px;border:1px dashed rgba(245,185,50,0.3);">
-        No friends added yet. Enter a player's name above or play a Live Match to automatically track recent rivals!
-      </div>
-    `;
-    refreshAllCanvasButtons();
-    return;
-  }
-
-  if (friends.length > 0) {
+  if (incomingReqs.length > 0) {
     const hdr = document.createElement('div');
-    hdr.style.cssText = 'font-size:10px;font-weight:800;color:#ffd978;letter-spacing:0.6px;margin-top:2px;';
-    hdr.textContent = `SAVED FRIENDS (${friends.length})`;
+    hdr.style.cssText = 'font-size:10px;font-weight:800;color:#6ee7b7;letter-spacing:0.6px;margin-top:2px;';
+    hdr.textContent = `FRIEND REQUESTS (${incomingReqs.length})`;
     container.appendChild(hdr);
 
-    friends.forEach(f => {
-      const tier = getRankTier(f.trophies || 0);
+    incomingReqs.forEach(req => {
+      const card = document.createElement('div');
+      card.className = 'friend-card';
+      card.style.borderColor = 'rgba(52,211,153,0.55)';
+      card.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <span style="display:inline-flex;border-radius:50%;overflow:hidden;border:1px solid rgba(52,211,153,0.6);flex-shrink:0;">${getRoyalAvatarSvg(req.fromAvatar || 'sultan', 28)}</span>
+          <div style="min-width:0;">
+            <div style="font-size:12.5px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${req.fromName}</div>
+            <div style="font-size:9.5px;color:#6ee7b7;font-weight:700;">Wants to be your Royal Friend</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0;">
+          <button type="button" class="canvas-btn btn-xs btn-req-accept" data-btn-style="emerald"><span class="btn-content">Accept</span></button>
+          <button type="button" class="canvas-btn btn-xs btn-req-decline" data-btn-style="crimson"><span class="btn-content">✕</span></button>
+        </div>
+      `;
+      card.querySelector('.btn-req-accept').addEventListener('click', () => window.respondFriendRequest?.(req.requestId, true));
+      card.querySelector('.btn-req-decline').addEventListener('click', () => window.respondFriendRequest?.(req.requestId, false));
+      container.appendChild(card);
+    });
+  }
+
+  if (mutualFriends.length > 0) {
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'font-size:10px;font-weight:800;color:#ffd978;letter-spacing:0.6px;margin-top:4px;';
+    hdr.textContent = `ROYAL FRIENDS (${mutualFriends.length})`;
+    container.appendChild(hdr);
+
+    mutualFriends.forEach(f => {
+      const pInfo = presenceMap[f.uid] || {};
+      const status = pInfo.onlineStatus || 'offline';
+      const statusText = status === 'in_match' ? 'In Match' : (status === 'online' ? 'Online' : 'Offline');
+      const unreadCount = unreadMap[f.uid] || 0;
+      const tier = getRankTier(pInfo.trophies ?? f.trophies ?? 0);
+
       const card = document.createElement('div');
       card.className = 'friend-card';
       card.innerHTML = `
         <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-          <span style="display:inline-flex;border-radius:50%;overflow:hidden;border:1px solid rgba(245,185,50,0.5);flex-shrink:0;">${getRoyalAvatarSvg(f.avatarId || 'knight', 28)}</span>
+          <span style="display:inline-flex;border-radius:50%;overflow:hidden;border:1px solid rgba(245,185,50,0.5);flex-shrink:0;">${getRoyalAvatarSvg(pInfo.avatarId || f.avatarId || 'knight', 30)}</span>
           <div style="min-width:0;">
-            <div style="font-size:12.5px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${f.name}</div>
-            <div style="font-size:9.5px;color:${tier.color};font-weight:800;">${tier.name}</div>
+            <div style="display:flex;align-items:center;gap:5px;">
+              <span class="friend-status-dot ${status}"></span>
+              <span style="font-size:12.5px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${pInfo.name || f.name}</span>
+              ${unreadCount > 0 ? `<span class="unread-pill">${unreadCount}</span>` : ''}
+            </div>
+            <div style="font-size:9.5px;color:${tier.color};font-weight:800;">${statusText} • ${tier.short}</div>
           </div>
         </div>
-        <div style="display:flex;gap:5px;flex-shrink:0;">
+        <div style="display:flex;gap:4px;flex-shrink:0;">
+          <button type="button" class="canvas-btn btn-xs btn-dm-friend" data-btn-style="navy"><span class="btn-content">Chat</span></button>
           <button type="button" class="canvas-btn btn-xs btn-challenge-friend" data-btn-style="gold"><span class="btn-content">Invite</span></button>
           <button type="button" class="canvas-btn btn-xs btn-remove-friend" data-btn-style="crimson"><span class="btn-content">✕</span></button>
         </div>
       `;
-      card.querySelector('.btn-challenge-friend').addEventListener('click', () => createChallengeAction(f.name));
-      card.querySelector('.btn-remove-friend').addEventListener('click', () => {
-        prof.friends = prof.friends.filter(item => item.uid !== f.uid || item.name !== f.name);
-        saveProfileStore();
-        renderFriendsModal();
+      card.querySelector('.btn-dm-friend').addEventListener('click', () => {
+        document.getElementById('modal-friends')?.classList.remove('open');
+        window.openFriendDmChat?.({
+          uid: f.uid,
+          name: pInfo.name || f.name,
+          avatarId: pInfo.avatarId || f.avatarId || 'knight',
+          onlineStatus: status
+        });
       });
+      card.querySelector('.btn-challenge-friend').addEventListener('click', () => createChallengeAction({
+        uid: f.uid,
+        name: pInfo.name || f.name,
+        avatarId: pInfo.avatarId || f.avatarId || 'knight'
+      }));
+      card.querySelector('.btn-remove-friend').addEventListener('click', () => window.removeMutualFriend?.(f.requestId, f.name));
+      container.appendChild(card);
+    });
+  }
+
+  if (outgoingReqs.length > 0) {
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'font-size:10px;font-weight:800;color:#94a3b8;letter-spacing:0.6px;margin-top:4px;';
+    hdr.textContent = `SENT REQUESTS (${outgoingReqs.length})`;
+    container.appendChild(hdr);
+
+    outgoingReqs.forEach(req => {
+      const card = document.createElement('div');
+      card.className = 'friend-card';
+      card.style.opacity = '0.82';
+      card.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <span style="display:inline-flex;border-radius:50%;overflow:hidden;border:1px solid rgba(148,163,184,0.4);flex-shrink:0;">${getRoyalAvatarSvg(req.toAvatar || 'sultan', 26)}</span>
+          <div style="min-width:0;">
+            <div style="font-size:12px;font-weight:800;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${req.toName}</div>
+            <div style="font-size:9.5px;color:#94a3b8;font-weight:700;">Pending acceptance...</div>
+          </div>
+        </div>
+        <button type="button" class="canvas-btn btn-xs btn-cancel-req" data-btn-style="slate"><span class="btn-content">Cancel</span></button>
+      `;
+      card.querySelector('.btn-cancel-req').addEventListener('click', () => window.removeMutualFriend?.(req.requestId, req.toName));
       container.appendChild(card);
     });
   }
@@ -700,7 +1208,7 @@ function renderFriendsModal() {
     container.appendChild(hdr);
 
     recents.forEach(r => {
-      const alreadyFriend = friends.some(f => f.uid === r.uid);
+      const hasPending = outgoingReqs.some(q => q.toUid === r.uid) || incomingReqs.some(q => q.fromUid === r.uid);
       const card = document.createElement('div');
       card.className = 'friend-card';
       card.innerHTML = `
@@ -711,29 +1219,60 @@ function renderFriendsModal() {
             <div style="font-size:9.5px;color:#94a3b8;font-weight:700;">Recent Live Match Rival</div>
           </div>
         </div>
-        <div style="display:flex;gap:5px;flex-shrink:0;">
-          ${alreadyFriend ? '' : '<button type="button" class="canvas-btn btn-xs btn-add-recent" data-btn-style="emerald"><span class="btn-content">+ Friend</span></button>'}
-          <button type="button" class="canvas-btn btn-xs btn-challenge-recent" data-btn-style="navy"><span class="btn-content">Invite</span></button>
+        <div style="display:flex;gap:4px;flex-shrink:0;">
+          ${hasPending ? '<span style="font-size:10px;color:#fde68a;font-weight:800;padding:4px;">Pending</span>' : '<button type="button" class="canvas-btn btn-xs btn-add-recent" data-btn-style="emerald"><span class="btn-content">+ Friend</span></button>'}
+          <button type="button" class="canvas-btn btn-xs btn-report-recent" data-btn-style="slate"><span class="btn-content">!</span></button>
         </div>
       `;
       const addBtn = card.querySelector('.btn-add-recent');
       if (addBtn) {
-        addBtn.addEventListener('click', () => {
-          if (prof.friends.length < 30) {
-            prof.friends.unshift({ uid: r.uid, name: r.name, avatarId: r.avatarId || 'emir', trophies: Number(r.trophies || 0) });
-            saveProfileStore();
-            showRoyalToast(`Added ${r.name} as Friend!`, SVG_ICONS.crown);
+        addBtn.addEventListener('click', async () => {
+          if (r.uid && window.firebaseAuthUser && typeof window.sendCloudFriendRequest === 'function') {
+            await window.sendCloudFriendRequest({ uid: r.uid, name: r.name, avatarId: r.avatarId || 'emir', trophies: Number(r.trophies || 0) });
             renderFriendsModal();
+          } else {
+            showRoyalToast('Sign in with Email to send cloud Friend Requests!', SVG_ICONS.crown);
           }
         });
       }
-      card.querySelector('.btn-challenge-recent').addEventListener('click', () => createChallengeAction(r.name));
+      card.querySelector('.btn-report-recent').addEventListener('click', () => {
+        if (r.uid && typeof window.openReportModal === 'function') {
+          window.openReportModal(r.uid, r.name, 'match');
+        }
+      });
       container.appendChild(card);
     });
   }
 
+  if (incomingReqs.length === 0 && mutualFriends.length === 0 && outgoingReqs.length === 0 && recents.length === 0) {
+    container.innerHTML = `
+      <div style="text-align:center;padding:16px 10px;color:#94a3b8;font-size:12px;line-height:1.45;background:rgba(7,13,30,0.65);border-radius:12px;border:1px dashed rgba(245,185,50,0.3);">
+        ${uid
+          ? 'No friends added yet. Search a player by #TAG or Name above, or play a Live Match to meet rivals!'
+          : 'Sign in with Email & Password to send Friend Requests, chat in real time, and challenge friends!'}
+      </div>
+    `;
+  }
+
+  if (blockedSet.size > 0) {
+    const blkRow = document.createElement('div');
+    blkRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-radius:10px;background:rgba(127,29,29,0.22);border:1px solid rgba(239,68,68,0.35);margin-top:4px;';
+    blkRow.innerHTML = `
+      <span style="font-size:10.5px;font-weight:800;color:#fca5a5;">Blocked Players: ${blockedSet.size}</span>
+      <button type="button" class="canvas-btn btn-xs" data-btn-style="slate" id="btn-clear-blocked"><span class="btn-content">Unblock All</span></button>
+    `;
+    blkRow.querySelector('#btn-clear-blocked').addEventListener('click', () => {
+      prof.blockedUids = [];
+      saveProfileStore();
+      showRoyalToast('Unblocked all players.', SVG_ICONS.shield);
+      renderFriendsModal();
+    });
+    container.appendChild(blkRow);
+  }
+
   refreshAllCanvasButtons();
 }
+window.renderFriendsModal = renderFriendsModal;
 
 let activeQuestTab = 'quests';
 

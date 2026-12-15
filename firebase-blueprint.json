@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Private authenticated player profile, economy, quests, achievements, and Armory cosmetics.",
+      "description": "Private authenticated player profile, economy, quests, achievements, blocked list, and Armory cosmetics.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -24,6 +24,7 @@
         "bestStreak": { "type": "integer" },
         "friends": { "type": "array" },
         "recentOpponents": { "type": "array" },
+        "blockedUids": { "type": "array" },
         "questDate": { "type": "string", "maxLength": 40 },
         "quests": { "type": "object" },
         "claimedQuests": { "type": "array" },
@@ -37,18 +38,97 @@
     },
     "LeaderboardEntry": {
       "title": "LeaderboardEntry",
-      "description": "Public non-PII player ranking entry for the Imperial Hall of Fame.",
+      "description": "Public non-PII player ranking and directory profile for Hall of Fame, tag lookup, and live presence.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 32 },
         "avatarId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "playerTag": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "onlineStatus": { "type": "string", "enum": ["online", "in_match", "offline"] },
+        "lastSeenAt": { "type": "integer" },
         "trophies": { "type": "integer" },
         "coins": { "type": "integer" },
         "level": { "type": "integer" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "name", "trophies", "coins", "level", "updatedAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Mutual friend relationship and pending request between two verified players.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "fromAvatar": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "fromTrophies": { "type": "integer" },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "toAvatar": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "toTrophies": { "type": "integer" },
+        "participants": { "type": "array" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "fromUid", "fromName", "toUid", "toName", "participants", "status", "createdAt", "updatedAt"]
+    },
+    "RoomInvite": {
+      "title": "RoomInvite",
+      "description": "Direct real-time private room challenge invite sent to a friend.",
+      "type": "object",
+      "properties": {
+        "inviteId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "fromAvatar": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomCode": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "mode": { "type": "string", "enum": ["2P", "4P", "2V2"] },
+        "variant": { "type": "string", "enum": ["CLASSIC", "RUSH", "POWER"] },
+        "stake": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["inviteId", "fromUid", "fromName", "toUid", "roomCode", "mode", "variant", "stake", "status", "createdAt", "updatedAt"]
+    },
+    "FriendChatThread": {
+      "title": "FriendChatThread",
+      "description": "1-on-1 direct chat thread metadata between two friends.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participants": { "type": "array" },
+        "participantNames": { "type": "object" },
+        "participantAvatars": { "type": "object" },
+        "lastMessage": { "type": "string", "maxLength": 300 },
+        "lastSenderUid": { "type": "string", "maxLength": 128 },
+        "lastType": { "type": "string", "enum": ["text", "invite"] },
+        "readBy": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["chatId", "participants", "lastMessage", "lastSenderUid", "lastType", "readBy", "createdAt", "updatedAt"]
+    },
+    "FriendChatMessage": {
+      "title": "FriendChatMessage",
+      "description": "Individual message inside a 1-on-1 friend chat thread.",
+      "type": "object",
+      "properties": {
+        "msgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "type": { "type": "string", "enum": ["text", "invite"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "roomCode": { "type": "string", "maxLength": 6 },
+        "mode": { "type": "string", "maxLength": 8 },
+        "stake": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["msgId", "senderUid", "senderName", "type", "text", "createdAt"]
     },
     "LiveRoom": {
       "title": "LiveRoom",
@@ -95,20 +175,126 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "RoomChatMessage": {
+      "title": "RoomChatMessage",
+      "description": "In-match real-time text chat message scoped to room participants.",
+      "type": "object",
+      "properties": {
+        "msgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "seat": { "type": "integer" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["msgId", "senderUid", "senderName", "seat", "text", "createdAt"]
+    },
+    "VoicePeer": {
+      "title": "VoicePeer",
+      "description": "WebRTC voice participation state for a player inside a live room.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seat": { "type": "integer" },
+        "micOn": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "seat", "micOn", "updatedAt"]
+    },
+    "VoiceSignal": {
+      "title": "VoiceSignal",
+      "description": "Ephemeral WebRTC SDP offer/answer or ICE candidate signal between room participants.",
+      "type": "object",
+      "properties": {
+        "sigId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["offer", "answer", "ice", "hangup"] },
+        "payload": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sigId", "fromUid", "toUid", "kind", "payload", "createdAt"]
+    },
+    "PlayerReport": {
+      "title": "PlayerReport",
+      "description": "Write-only safety report submitted for chat or voice abuse moderation.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportedUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportedName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "context": { "type": "string", "enum": ["chat", "voice", "match", "profile"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "roomCode": { "type": "string", "maxLength": 6 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reportId", "reporterUid", "reportedUid", "reportedName", "context", "reason", "createdAt"]
+    }
+    "PlayerTag": {
+      "title": "PlayerTag",
+      "description": "O(1) non-PII Player Tag directory entry for verified friend lookup.",
+      "type": "object",
+      "properties": {
+        "tag": { "type": "string", "minLength": 4, "maxLength": 16, "pattern": "^[A-Z0-9]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "avatarId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "trophies": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tag", "uid", "name", "trophies", "updatedAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private owner-only user profile document storing coins, trophies, quests, achievements, and Armory gear."
+      "description": "Private owner-only user profile document storing coins, trophies, quests, achievements, blocked UIDs, and Armory gear."
     },
     "/leaderboard/{userId}": {
       "schema": { "$ref": "#/entities/LeaderboardEntry" },
-      "description": "Public-to-signed-in Imperial Hall of Fame ranking entries (no PII)."
+      "description": "Public-to-signed-in Imperial Hall of Fame ranking & player directory entries (no PII)."
+    },
+    "/playerTags/{tag}": {
+      "schema": { "$ref": "#/entities/PlayerTag" },
+      "description": "O(1) Player Tag lookup entries without PII or list scraping."
+    },
+    "/friendRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Mutual friend requests and accepted friendships keyed by sorted UID pair."
+    },
+    "/roomInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/RoomInvite" },
+      "description": "Direct real-time room challenge invites between friends."
+    },
+    "/friendChats/{chatId}": {
+      "schema": { "$ref": "#/entities/FriendChatThread" },
+      "description": "1-on-1 direct message chat threads between friends."
+    },
+    "/friendChats/{chatId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/FriendChatMessage" },
+      "description": "Real-time 1-on-1 chat messages and in-chat challenge cards."
     },
     "/rooms/{roomCode}": {
       "schema": { "$ref": "#/entities/LiveRoom" },
       "description": "Real-time multiplayer Ludo room state keyed by 6-digit roomCode."
+    },
+    "/rooms/{roomCode}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/RoomChatMessage" },
+      "description": "Real-time in-match chat messages for room participants."
+    },
+    "/rooms/{roomCode}/voicePeers/{peerUid}": {
+      "schema": { "$ref": "#/entities/VoicePeer" },
+      "description": "Live room voice peer state for WebRTC microphone connections."
+    },
+    "/rooms/{roomCode}/voiceSignals/{sigId}": {
+      "schema": { "$ref": "#/entities/VoiceSignal" },
+      "description": "Live room WebRTC signaling messages for peer-to-peer audio."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/PlayerReport" },
+      "description": "Write-only user safety reports for Play Store compliance."
     }
   }
 }

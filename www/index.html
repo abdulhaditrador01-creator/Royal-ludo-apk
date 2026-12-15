@@ -435,6 +435,26 @@
     <span id="royal-toast-text">Achievement Unlocked!</span>
   </div>
 
+  <!-- Real-Time Direct Friend Room Invite Banner -->
+  <div id="direct-invite-banner" class="direct-invite-banner" aria-live="polite">
+    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+      <span id="direct-invite-avatar" style="display:inline-flex;border-radius:50%;overflow:hidden;border:1.5px solid #ffd447;flex-shrink:0;"></span>
+      <div style="min-width:0;">
+        <div style="font-size:10px;font-weight:800;color:#ffd978;letter-spacing:0.5px;">FRIEND MATCH INVITE</div>
+        <div id="direct-invite-text" style="font-size:12px;font-weight:800;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Friend invited you!</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:5px;flex-shrink:0;">
+      <button type="button" class="canvas-btn btn-xs" data-btn-style="emerald" id="btn-accept-direct-invite">
+        <span class="btn-content">Join</span>
+      </button>
+      <button type="button" class="canvas-btn btn-xs" data-btn-style="crimson" id="btn-decline-direct-invite">
+        <span class="btn-content">✕</span>
+      </button>
+    </div>
+  </div>
+  <div id="webrtc-remote-audio-pool" style="display:none;" aria-hidden="true"></div>
+
   <!-- Seamless Auto-Login Royal Splash -->
   <div id="auth-boot-splash" aria-hidden="true">
     <div style="font-family:var(--font-display);font-size:26px;font-weight:900;letter-spacing:1.6px;color:#fff4b8;text-shadow:0 3px 12px rgba(0,0,0,0.8);">LUDO ROYALE</div>
@@ -605,6 +625,10 @@
         </div>
 
         <div class="icon-controls">
+          <button class="sq-btn" id="btn-open-inbox" title="Messages Inbox" aria-label="Inbox">
+            <span id="icon-inbox-lobby"></span>
+            <span class="sq-notif-badge" id="inbox-top-badge"></span>
+          </button>
           <button class="sq-btn" id="btn-hall-lobby" title="Toggle Royal Hall Ambience" aria-label="Music">
             <span id="icon-hall-lobby"></span>
           </button>
@@ -917,6 +941,7 @@
       </button>
 
       <button type="button" class="nav-tab-btn" id="nav-btn-friends">
+        <span class="nav-notif-dot" id="friends-notif-dot"></span>
         <span class="nav-tab-icon">
           <svg viewBox="0 0 24 24" fill="none">
             <circle cx="9" cy="8" r="3.5" fill="#ffd447" stroke="#78350f" stroke-width="1.2"/>
@@ -1324,15 +1349,33 @@
     </button>
   </div>
 
-  <!-- Quick Reaction Drawer -->
+  <!-- Quick Reaction, Live Chat & Voice Safety Drawer -->
   <div class="chat-drawer" id="chat-drawer">
     <div style="display:flex;align-items:center;justify-content:space-between;">
-      <span style="font-size:12px;font-weight:800;color:var(--gold-light);">Royal Heraldic Reactions</span>
+      <span style="font-size:12px;font-weight:800;color:var(--gold-light);" id="chat-drawer-title">Royal Reactions &amp; Comms</span>
       <button class="canvas-btn btn-xs" data-btn-style="slate" id="btn-close-chat">
         <span class="btn-content">Close</span>
       </button>
     </div>
+    <div class="drawer-tab-row" id="match-drawer-tabs" style="display:none;">
+      <button type="button" class="canvas-btn btn-xs match-drawer-tab" data-btn-style="gold" data-dtab="stickers"><span class="btn-content">Stickers</span></button>
+      <button type="button" class="canvas-btn btn-xs match-drawer-tab" data-btn-style="slate" data-dtab="text"><span class="btn-content">Live Chat</span></button>
+      <button type="button" class="canvas-btn btn-xs match-drawer-tab" data-btn-style="slate" data-dtab="voice"><span class="btn-content">Voice</span></button>
+    </div>
     <div class="sticker-grid" id="sticker-grid"></div>
+    <div id="match-live-chat-panel" style="display:none;flex-direction:column;gap:6px;">
+      <div class="live-chat-feed" id="match-live-chat-feed">
+        <div style="color:#94a3b8;text-align:center;padding:8px 0;">Say hello to your live opponents!</div>
+      </div>
+      <form id="match-live-chat-form" style="display:flex;gap:6px;">
+        <input type="text" class="royal-input" id="match-live-chat-input" placeholder="Send live message..." maxlength="140" />
+        <button type="submit" class="canvas-btn btn-xs" data-btn-style="gold"><span class="btn-content">Send</span></button>
+      </form>
+    </div>
+    <div id="match-live-voice-panel" style="display:none;flex-direction:column;gap:6px;">
+      <div style="font-size:10.5px;color:#cbd5e1;font-weight:700;">Mute individual players or report voice/chat abuse:</div>
+      <div id="match-voice-peers-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+    </div>
   </div>
 
   <!-- ==================== MULTI-PROFILE MANAGER MODAL ==================== -->
@@ -1649,31 +1692,115 @@
     </div>
   </div>
 
-  <!-- ==================== ROYAL FRIENDS & RIVALS MODAL ==================== -->
+  <!-- ==================== ROYAL FRIENDS & INBOX MODAL ==================== -->
   <div class="modal-overlay" id="modal-friends">
     <div class="modal-box">
       <div class="modal-header">
-        <span class="modal-title">Royal Friends &amp; Rivals</span>
+        <span class="modal-title" id="social-modal-title">Royal Friends &amp; Inbox</span>
         <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-friends">
           <span class="btn-content">Close</span>
         </button>
       </div>
-      <div class="cloud-acct-card">
-        <div style="min-width:0;">
-          <div style="font-size:9.5px;font-weight:800;color:#94a3b8;letter-spacing:0.6px;">YOUR PLAYER TAG</div>
-          <div id="friends-my-tag" style="font-size:13px;font-weight:900;color:#fff3b0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Guest</div>
+      <div class="btn-row-2">
+        <button type="button" class="canvas-btn btn-sm social-modal-tab" data-btn-style="gold" data-ftab="friends" id="tab-social-friends">
+          <span class="btn-content">Friends</span>
+        </button>
+        <button type="button" class="canvas-btn btn-sm social-modal-tab" data-btn-style="slate" data-ftab="inbox" id="tab-social-inbox">
+          <span class="btn-content" id="label-social-inbox-tab">Inbox</span>
+        </button>
+      </div>
+
+      <div id="friends-tab-panel" style="display:flex;flex-direction:column;gap:9px;">
+        <div class="cloud-acct-card">
+          <div style="min-width:0;">
+            <div style="font-size:9.5px;font-weight:800;color:#94a3b8;letter-spacing:0.6px;">YOUR PLAYER TAG</div>
+            <div id="friends-my-tag" style="font-size:13px;font-weight:900;color:#fff3b0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Guest</div>
+          </div>
+          <button type="button" class="canvas-btn btn-xs" data-btn-style="gold" id="btn-copy-player-tag">
+            <span class="btn-content">Copy Tag</span>
+          </button>
         </div>
-        <button type="button" class="canvas-btn btn-xs" data-btn-style="gold" id="btn-copy-player-tag">
-          <span class="btn-content">Copy Tag</span>
+        <div style="display:flex;gap:6px;">
+          <input type="text" class="royal-input" id="add-friend-input" placeholder="Search Tag (#A1B2C3) or Name..." maxlength="32" />
+          <button type="button" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-add-friend-manual">
+            <span class="btn-content">Find</span>
+          </button>
+        </div>
+        <div id="friends-search-results" style="display:none;flex-direction:column;gap:6px;"></div>
+        <div id="friends-list-container" style="display:flex;flex-direction:column;gap:7px;max-height:44vh;overflow-y:auto;"></div>
+      </div>
+
+      <div id="inbox-tab-panel" style="display:none;flex-direction:column;gap:8px;">
+        <div id="inbox-list-container" style="display:flex;flex-direction:column;gap:7px;max-height:54vh;overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 1-ON-1 REAL-TIME FRIEND CHAT MODAL ==================== -->
+  <div class="modal-overlay" id="modal-friend-chat">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <button type="button" class="canvas-btn btn-xs" data-btn-style="slate" id="btn-back-to-friends">
+            <span class="btn-content">←</span>
+          </button>
+          <span id="dm-chat-avatar" style="display:inline-flex;border-radius:50%;overflow:hidden;border:1px solid rgba(245,185,50,0.6);flex-shrink:0;"></span>
+          <div style="min-width:0;">
+            <div class="modal-title" id="dm-chat-friend-name" style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Friend Chat</div>
+            <div style="display:flex;align-items:center;gap:5px;font-size:10px;font-weight:800;color:#94a3b8;" id="dm-chat-friend-status">
+              <span class="friend-status-dot offline"></span><span>Offline</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0;">
+          <button type="button" class="canvas-btn btn-xs" data-btn-style="gold" id="btn-dm-challenge">
+            <span class="btn-content">Invite</span>
+          </button>
+          <button type="button" class="canvas-btn btn-xs" data-btn-style="crimson" id="btn-dm-safety" title="Block or Report">
+            <span class="btn-content">!</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="dm-chat-messages" id="dm-chat-messages"></div>
+
+      <form id="dm-chat-form" style="display:flex;gap:6px;">
+        <input type="text" class="royal-input" id="dm-chat-input" placeholder="Message your friend..." maxlength="280" autocomplete="off" />
+        <button type="submit" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-dm-send">
+          <span class="btn-content">Send</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== SAFETY REPORT / BLOCK MODAL ==================== -->
+  <div class="modal-overlay" id="modal-report">
+    <div class="modal-box" style="max-width:370px;">
+      <div class="modal-header">
+        <span class="modal-title">Player Safety &amp; Report</span>
+        <button type="button" class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-report">
+          <span class="btn-content">Close</span>
         </button>
       </div>
-      <div style="display:flex;gap:6px;">
-        <input type="text" class="royal-input" id="add-friend-input" placeholder="Add friend by name or Player ID..." maxlength="32" />
-        <button type="button" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-add-friend-manual">
-          <span class="btn-content">Add</span>
+      <div id="report-target-label" style="font-size:12.5px;font-weight:800;color:#fff3b0;">Player: Challenger</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <label style="font-size:10.5px;font-weight:800;color:#94a3b8;">REASON</label>
+        <select class="royal-input" id="report-reason-select">
+          <option value="Abusive language in chat">Abusive language in chat</option>
+          <option value="Disruptive or offensive voice audio">Disruptive or offensive voice audio</option>
+          <option value="Unsportsmanlike behavior / griefing">Unsportsmanlike behavior / griefing</option>
+          <option value="Inappropriate player name">Inappropriate player name</option>
+        </select>
+        <input type="text" class="royal-input" id="report-details-input" placeholder="Optional details..." maxlength="150" />
+      </div>
+      <div class="btn-row-2" style="margin-top:4px;">
+        <button type="button" class="canvas-btn btn-sm" data-btn-style="slate" id="btn-block-only">
+          <span class="btn-content">Block User</span>
+        </button>
+        <button type="button" class="canvas-btn btn-sm" data-btn-style="crimson" id="btn-submit-report">
+          <span class="btn-content">Report &amp; Block</span>
         </button>
       </div>
-      <div id="friends-list-container" style="display:flex;flex-direction:column;gap:7px;max-height:46vh;overflow-y:auto;"></div>
     </div>
   </div>
 

@@ -33,6 +33,20 @@ jobs:
           echo "Verified android/app/google-services.json contains Android client_type 1 + SHA-1 hash."
           npx capacitor-assets generate --android
           npx cap sync android
+          python3 - <<'PY'
+          import pathlib
+          manifest_path = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          xml = manifest_path.read_text(encoding="utf-8")
+          perms = [
+              '    <uses-permission android:name="android.permission.RECORD_AUDIO" />',
+              '    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+          ]
+          missing = [p for p in perms if p.strip() not in xml]
+          if missing and "<application" in xml:
+              xml = xml.replace("<application", "\n".join(missing) + "\n    <application", 1)
+              manifest_path.write_text(xml, encoding="utf-8")
+              print("Injected voice chat audio permissions into AndroidManifest.xml")
+          PY
           mkdir -p android/app/src/main/res/values
           printf '%s\n' \
             '<?xml version="1.0" encoding="utf-8"?>' \
