@@ -114,7 +114,19 @@ const ARMORY_CATALOG = {
     { id: 'antique_crimson', name: 'Antique Gold & Crimson', price: 100, bg: '#ead8a8', pip: '#fbbf24', aura: '#d97706', spark: '#dc2626' },
     { id: 'imperial_gold_red', name: 'Imperial Red & Gold', price: 100, bg: '#dc2626', pip: '#facc15', aura: '#fde047', spark: '#f59e0b' },
     { id: 'moroccan_blue', name: 'Moroccan Gold & Blue', price: 100, bg: '#e7cf9b', pip: '#fbbf24', aura: '#2563eb', spark: '#f59e0b' },
-    { id: 'violet_lotus', name: 'Violet Lotus Blossom', price: 100, bg: '#6d28d9', pip: '#f97316', aura: '#22d3ee', spark: '#facc15' }
+    { id: 'violet_lotus', name: 'Violet Lotus Blossom', price: 100, bg: '#6d28d9', pip: '#f97316', aura: '#22d3ee', spark: '#facc15' },
+    { id: 'solar_phoenix', name: 'Solar Phoenix', price: 4500, bg: '#f97316', pip: '#7f1d1d', aura: '#fde047', spark: '#ff4500', isLegendary: true },
+    { id: 'thunder_zeus', name: 'Thunder Zeus', price: 4500, bg: '#fde047', pip: '#1e1b4b', aura: '#fef08a', spark: '#38bdf8', isLegendary: true },
+    { id: 'shadow_samurai', name: 'Shadow Samurai', price: 4800, bg: '#e11d48', pip: '#1f0409', aura: '#fb7185', spark: '#e11d48', isLegendary: true },
+    { id: 'royal_diamond', name: 'Royal Diamond', price: 5200, bg: '#bae6fd', pip: '#1e3a8a', aura: '#ffffff', spark: '#7dd3fc', isLegendary: true },
+    { id: 'emerald_cobra', name: 'Emerald Cobra', price: 4600, bg: '#22c55e', pip: '#052e16', aura: '#bef264', spark: '#22c55e', isLegendary: true },
+    { id: 'cosmic_nebula', name: 'Cosmic Nebula', price: 5000, bg: '#a855f7', pip: '#2e1065', aura: '#e879f9', spark: '#38bdf8', isLegendary: true },
+    { id: 'pharaoh_scarab', name: 'Pharaoh Scarab', price: 5000, bg: '#eab308', pip: '#134e4a', aura: '#facc15', spark: '#2dd4bf', isLegendary: true },
+    { id: 'sakura_kitsune', name: 'Sakura Kitsune', price: 5400, bg: '#fbcfe8', pip: '#9d174d', aura: '#fbcfe8', spark: '#f472b6', isLegendary: true },
+    { id: 'artist_paint', name: 'Artist Paint', price: 4800, bg: '#ffe6f7', pip: '#ff1e56', aura: '#ff2e93', spark: '#00f2fe', isLegendary: true },
+    { id: 'glacial_wolf', name: 'Glacial Wolf', price: 5200, bg: '#7dd3fc', pip: '#0c4a6e', aura: '#67e8f9', spark: '#38bdf8', isLegendary: true },
+    { id: 'imperial_lion', name: 'Imperial Lion', price: 6000, bg: '#f59e0b', pip: '#7c2d12', aura: '#ffd700', spark: '#ff7700', isLegendary: true },
+    { id: 'cyber_mecha', name: 'Cyber Mecha', price: 5600, bg: '#10b981', pip: '#022c22', aura: '#34d399', spark: '#10b981', isLegendary: true }
   ],
   pawn: [
     { id: 'royal', name: 'Imperial Dome', price: 0 },

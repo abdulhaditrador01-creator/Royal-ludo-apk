@@ -709,6 +709,8 @@ function buildHumanOnlySeats(hostUid, hostName, mode) {
   const hostPhoto = (typeof isSafeAvatarPhotoUrl === 'function' && isSafeAvatarPhotoUrl(prof?.photoURL)) ? prof.photoURL : '';
   const hostFrame = String(prof?.equipped?.frame || 'none').slice(0, 40);
   const hostTitle = String(prof?.equipped?.title || 'none').slice(0, 40);
+  const hostDice = String(prof?.equipped?.dice || 'ivory').slice(0, 40);
+  const hostPawn = String(prof?.equipped?.pawn || 'royal').slice(0, 40);
   return [0, 1, 2, 3].map((i) => ({
     uid: i === 0 ? hostUid : '',
     name: i === 0 ? hostName : defaultNames[i],
@@ -716,6 +718,8 @@ function buildHumanOnlySeats(hostUid, hostName, mode) {
     photoURL: i === 0 ? hostPhoto : '',
     equippedFrame: i === 0 ? hostFrame : 'none',
     equippedTitle: i === 0 ? hostTitle : 'none',
+    equippedDice: i === 0 ? hostDice : 'ivory',
+    equippedPawn: i === 0 ? hostPawn : 'royal',
     active: activeIndices.has(i),
     isAI: false
   }));
@@ -789,6 +793,8 @@ async function tryJoinRoomTransaction(code) {
       photoURL: (typeof isSafeAvatarPhotoUrl === 'function' && isSafeAvatarPhotoUrl(prof.photoURL)) ? prof.photoURL : '',
       equippedFrame: String(prof.equipped?.frame || 'none').slice(0, 40),
       equippedTitle: String(prof.equipped?.title || 'none').slice(0, 40),
+      equippedDice: String(prof.equipped?.dice || 'ivory').slice(0, 40),
+      equippedPawn: String(prof.equipped?.pawn || 'royal').slice(0, 40),
       active: true,
       isAI: false
     };
@@ -1107,7 +1113,20 @@ async function leaveLiveRoom(silent = false) {
       } else if (Array.isArray(room.playerUids) && room.playerUids.includes(currentUser.uid)) {
         const nextUids = room.playerUids.filter((u) => u !== currentUser.uid);
         const nextSeats = room.seats.map((s) =>
-          s.uid === currentUser.uid ? { ...s, uid: '', isAI: false, name: 'Waiting...' } : { ...s, isAI: false }
+          s.uid === currentUser.uid
+            ? {
+                ...s,
+                uid: '',
+                isAI: false,
+                name: 'Waiting...',
+                avatarId: 'sultan',
+                photoURL: '',
+                equippedFrame: 'none',
+                equippedTitle: 'none',
+                equippedDice: 'ivory',
+                equippedPawn: 'royal'
+              }
+            : { ...s, isAI: false }
         );
         const nextSeq = (room.lastEvent?.seq || 0) + 1;
         await updateDoc(doc(db, 'rooms', code), {
@@ -1384,11 +1403,16 @@ async function hostUpdateRoomConfig(newMode, newVariant, newStake = null) {
   const variant = newVariant || activeRoomDoc.variant;
   const stake = newStake !== null ? Number(newStake || 0) : Number(activeRoomDoc.stake || 0);
   const activeIndices = new Set(getSeatOrderForMode(mode));
-  const seats = activeRoomDoc.seats.map((s, i) => ({
-    ...s,
-    isAI: false,
-    active: s.uid ? true : activeIndices.has(i)
-  }));
+  const seats = activeRoomDoc.seats.map((s, i) => {
+    const isSelf = currentUser && s.uid === currentUser.uid;
+    return {
+      ...s,
+      isAI: false,
+      active: s.uid ? true : activeIndices.has(i),
+      equippedDice: isSelf ? String(prof?.equipped?.dice || s.equippedDice || 'ivory').slice(0, 40) : (s.equippedDice || 'ivory'),
+      equippedPawn: isSelf ? String(prof?.equipped?.pawn || s.equippedPawn || 'royal').slice(0, 40) : (s.equippedPawn || 'royal')
+    };
+  });
 
   const path = `rooms/${activeRoomDoc.roomCode}`;
   try {
@@ -1521,6 +1545,21 @@ function handleRoomSnapshot(room) {
 
   if (!state.liveRoomActive || !state.inMatch || state.liveRoomCode !== room.roomCode) {
     return;
+  }
+
+  if (Array.isArray(room.seats)) {
+    room.seats.forEach((rs, idx) => {
+      if (!rs || !state.seats[idx]) return;
+      if (rs.equippedDice && state.seats[idx].equippedDice !== rs.equippedDice) {
+        state.seats[idx].equippedDice = rs.equippedDice;
+        if (typeof applyDiceCubeSkin === 'function' && diceCubes[idx]) {
+          applyDiceCubeSkin(diceCubes[idx], rs.equippedDice);
+        }
+      }
+      if (rs.equippedPawn && state.seats[idx].equippedPawn !== rs.equippedPawn) {
+        state.seats[idx].equippedPawn = rs.equippedPawn;
+      }
+    });
   }
 
   const ev = room.lastEvent;

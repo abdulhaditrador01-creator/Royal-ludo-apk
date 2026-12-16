@@ -163,13 +163,13 @@ function activateBoostCard(pid, isRemoteReplay = false) {
     state.diceValue += 2;
     state.validMoves = computeValidMoves(pid, state.diceValue);
     if (state.validMoves.length === 0) {
-      turnBanner.textContent = `Boosted to ${state.diceValue} — No valid moves!`;
+      if (turnBanner) turnBanner.textContent = `Boosted to ${state.diceValue} — No valid moves!`;
       setTimeout(() => { if (state.inMatch) beginTurn(getNextActivePlayer(pid)); }, 750);
     } else {
-      turnBanner.textContent = `Boosted Roll: ${state.diceValue}! Tap a glowing pawn`;
+      if (turnBanner) turnBanner.textContent = `Boosted Roll: ${state.diceValue}! Tap a glowing pawn`;
     }
   } else {
-    turnBanner.textContent = `${state.seats[pid].name} primed +2 Wind Boost! Roll Dice!`;
+    if (turnBanner) turnBanner.textContent = `${state.seats[pid].name} primed +2 Wind Boost! Roll Dice!`;
   }
   updatePowerCardUI();
   if (!isRemoteReplay && state.liveRoomActive && isLocalControllerForSeat(pid) && typeof window.liveRoomPublishCard === 'function') {
@@ -256,6 +256,8 @@ function startMatch(liveConfig = null) {
     for (let i = 0; i < 4; i++) {
       const val = document.getElementById(`seat-name-${i}`).value.trim();
       state.seats[i].name = val || PLAYERS_META[i].name;
+      state.seats[i].equippedDice = !state.seats[i].isAI ? (prof.equipped?.dice || 'ivory') : 'ivory';
+      state.seats[i].equippedPawn = !state.seats[i].isAI ? (prof.equipped?.pawn || 'royal') : 'royal';
     }
   } else {
     state.liveRoomActive = true;
@@ -401,6 +403,9 @@ function startMatch(liveConfig = null) {
       pDot.classList.toggle('visible', Boolean(state.liveRoomActive && state.seats[i].active && i !== localSeat));
     }
 
+    if (typeof applyDiceCubeSkin === 'function' && diceCubes[i]) {
+      applyDiceCubeSkin(diceCubes[i], getSeatEquippedDice(i));
+    }
     setDiceCubeOrientation(1, i);
     updatePlayerHomeCount(i);
   }
@@ -585,6 +590,9 @@ window.startSpectateMatch = function (room) {
       pDot.classList.remove('away');
       pDot.classList.toggle('visible', Boolean(state.seats[i].active));
     }
+    if (typeof applyDiceCubeSkin === 'function' && diceCubes[i]) {
+      applyDiceCubeSkin(diceCubes[i], getSeatEquippedDice(i));
+    }
     setDiceCubeOrientation(1, i);
     updatePlayerHomeCount(i);
   }
@@ -678,10 +686,12 @@ function beginTurn(pid) {
   dicePedestals.forEach((p, idx) => {
     if (p) p.classList.toggle('can-roll', idx === pid && canControl);
   });
-  turnBanner.classList.toggle('is-my-turn', canControl);
-  turnBanner.textContent = canControl
-    ? `Your Turn — Tap or Flick Dice`
-    : (isAI ? `${state.seats[pid].name} is thinking...` : `${state.seats[pid].name}'s Turn (Live)`);
+  if (turnBanner) {
+    turnBanner.classList.toggle('is-my-turn', canControl);
+    turnBanner.textContent = canControl
+      ? `Your Turn — Tap or Flick Dice`
+      : (isAI ? `${state.seats[pid].name} is thinking...` : `${state.seats[pid].name}'s Turn (Live)`);
+  }
 
   updatePowerCardUI();
   if (!state.liveRoomActive || isController) {
@@ -927,7 +937,7 @@ function finishMoveResolution(playerId, movedToken, bonusRoll) {
           if (state.stats[playerId].captures >= 3) unlockAchievement('ach_hat_trick');
         }
         bonusRoll = true;
-        turnBanner.textContent = `${state.seats[playerId].name} captured a token! +1 Roll`;
+        if (turnBanner) turnBanner.textContent = `${state.seats[playerId].name} captured a token! +1 Roll`;
       }
     }
   }

@@ -722,7 +722,17 @@ function updateLobbyUI() {
     }
   }
 
-  diceCubes.forEach(c => { if (c) c.className = `dice-cube skin-${prof.equipped.dice}`; });
+  diceCubes.forEach((c, idx) => {
+    if (!c) return;
+    const skinId = (state.inMatch && typeof getSeatEquippedDice === 'function')
+      ? getSeatEquippedDice(idx)
+      : prof.equipped.dice;
+    if (typeof applyDiceCubeSkin === 'function') {
+      applyDiceCubeSkin(c, skinId);
+    } else {
+      c.className = `dice-cube skin-${skinId}`;
+    }
+  });
   refreshAllCanvasButtons();
 }
 
@@ -1944,6 +1954,9 @@ function renderArmoryShop() {
       pctx.scale(2, 2);
 
       if (activeArmoryTab === 'dice') {
+        if (typeof isLegendaryDiceTheme === 'function' && isLegendaryDiceTheme(item.id) && typeof drawLegendaryDiceThumbnail === 'function') {
+          drawLegendaryDiceThumbnail(pctx, item.id, 16, 7, 40);
+        } else {
         pctx.save();
         pctx.beginPath();
         pctx.roundRect(16, 7, 40, 40, 8);
@@ -2231,6 +2244,10 @@ function renderArmoryShop() {
             pctx.stroke();
           }
         });
+        }
+        preview.classList.add('armory-preview-trigger');
+        preview.title = 'Tap to Preview at 6';
+        preview.addEventListener('click', () => openDicePreviewModal(item.id));
       } else if (activeArmoryTab === 'pawn') {
         if (item.id === 'classic_pawn' || item.id === 'astral_pawn' || item.id === 'cyber_pawn' || item.id === 'ocean_pawn') {
           const isAstral = item.id === 'astral_pawn';
@@ -2320,11 +2337,190 @@ function renderArmoryShop() {
 
     if (previewEl) card.appendChild(previewEl);
     card.appendChild(title);
-    card.appendChild(actionBtn);
+
+    if (activeArmoryTab === 'dice') {
+      const actionsRow = document.createElement('div');
+      actionsRow.className = 'armory-card-actions';
+
+      const previewBtn = document.createElement('button');
+      previewBtn.className = 'canvas-btn btn-xs';
+      previewBtn.setAttribute('data-btn-style', 'navy');
+      previewBtn.innerHTML = '<span class="btn-content">Preview 6</span>';
+      previewBtn.addEventListener('click', () => openDicePreviewModal(item.id));
+
+      actionsRow.appendChild(previewBtn);
+      actionsRow.appendChild(actionBtn);
+      card.appendChild(actionsRow);
+    } else {
+      card.appendChild(actionBtn);
+    }
     grid.appendChild(card);
   });
 
   refreshAllCanvasButtons();
+}
+
+let previewModalThemeId = 'solar_phoenix';
+let previewRollAnimId = null;
+
+function refreshPreviewModalActionBtn() {
+  const actBtn = document.getElementById('btn-preview-armory-action');
+  if (!actBtn) return;
+  const prof = getActiveProfile();
+  const item = (ARMORY_CATALOG.dice || []).find((d) => d.id === previewModalThemeId);
+  if (!item) return;
+  const unlockedList = Array.isArray(prof.unlocked?.dice) ? prof.unlocked.dice : ['ivory'];
+  const isUnlocked = unlockedList.includes(item.id);
+  const isEquipped = prof.equipped?.dice === item.id;
+
+  if (isEquipped) {
+    actBtn.setAttribute('data-btn-style', 'emerald');
+    actBtn.innerHTML = '<span class="btn-content">EQUIPPED IN ARMORY</span>';
+    actBtn.onclick = null;
+  } else if (isUnlocked) {
+    actBtn.setAttribute('data-btn-style', 'navy');
+    actBtn.innerHTML = '<span class="btn-content">EQUIP THIS DICE</span>';
+    actBtn.onclick = () => {
+      prof.equipped.dice = item.id;
+      saveProfileStore();
+      updateLobbyUI();
+      renderArmoryShop();
+      refreshPreviewModalActionBtn();
+    };
+  } else {
+    actBtn.setAttribute('data-btn-style', 'gold');
+    actBtn.innerHTML = `<span class="btn-content">UNLOCK FOR ${item.price.toLocaleString()}</span>`;
+    actBtn.onclick = () => {
+      if (prof.coins >= item.price) {
+        prof.coins -= item.price;
+        if (!Array.isArray(prof.unlocked.dice)) prof.unlocked.dice = ['ivory'];
+        prof.unlocked.dice.push(item.id);
+        prof.equipped.dice = item.id;
+        sfx.coinClink(1);
+        saveProfileStore();
+        updateLobbyUI();
+        renderArmoryShop();
+        refreshPreviewModalActionBtn();
+      } else {
+        const resEl = document.getElementById('dice-preview-result');
+        if (resEl) resEl.textContent = 'NEED MORE COINS TO UNLOCK!';
+      }
+    };
+  }
+  if (typeof refreshAllCanvasButtons === 'function') refreshAllCanvasButtons();
+}
+
+function triggerPreviewDiceRoll(forcedVal = null) {
+  const cube = document.getElementById('dice-preview-cube');
+  const bounce = document.getElementById('dice-preview-bounce');
+  const shadow = document.getElementById('dice-preview-shadow');
+  const fxCanvas = document.getElementById('dice-preview-fx-canvas');
+  const badge = document.getElementById('dice-preview-result');
+  if (!cube || !bounce) return;
+
+  if (previewRollAnimId) {
+    cancelAnimationFrame(previewRollAnimId);
+    previewRollAnimId = null;
+  }
+
+  const targetVal = forcedVal || (Math.floor(Math.random() * 6) + 1);
+  const rotTargets = {
+    1: { rx: 0, ry: 0 },
+    2: { rx: 0, ry: -90 },
+    3: { rx: -90, ry: 0 },
+    4: { rx: 90, ry: 0 },
+    5: { rx: 0, ry: 90 },
+    6: { rx: 0, ry: 180 }
+  };
+  const tgt = rotTargets[targetVal] || rotTargets[6];
+  const endRx = 360 * 3 + tgt.rx;
+  const endRy = 360 * 2 + tgt.ry;
+
+  if (badge) badge.textContent = targetVal === 6 ? 'SUMMONING 6-ROLL FX...' : 'TUMBLING 3D DICE...';
+  if (fxCanvas) {
+    const fctx = fxCanvas.getContext('2d');
+    fctx && fctx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+  }
+
+  sfx.diceRattle && sfx.diceRattle();
+  const dur = 680;
+  const start = performance.now();
+
+  function step(now) {
+    const t = Math.min(1, (now - start) / dur);
+    const ease = 1 - Math.pow(1 - t, 3);
+    const arcY = Math.sin(t * Math.PI) * -52;
+    const bounceScale = 1 + Math.sin(t * Math.PI) * 0.14;
+    const rx = ease * endRx;
+    const ry = ease * endRy;
+    const rz = Math.sin(t * Math.PI * 2) * 32 * (1 - ease);
+
+    bounce.style.transform = `translateY(${arcY.toFixed(1)}px) scale(${bounceScale.toFixed(3)})`;
+    if (shadow) {
+      const sScale = 1 - Math.sin(t * Math.PI) * 0.35;
+      shadow.style.transform = `scale(${sScale.toFixed(2)})`;
+      shadow.style.opacity = String((0.75 - Math.sin(t * Math.PI) * 0.4).toFixed(2));
+    }
+    cube.style.transform = `rotateX(${rx.toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) rotateZ(${rz.toFixed(1)}deg)`;
+
+    if (t < 1) {
+      previewRollAnimId = requestAnimationFrame(step);
+      return;
+    }
+
+    previewRollAnimId = null;
+    bounce.style.transform = 'translateY(0) scale(1)';
+    if (shadow) {
+      shadow.style.transform = 'scale(1)';
+      shadow.style.opacity = '0.75';
+    }
+    cube.style.transform = `rotateX(${tgt.rx}deg) rotateY(${tgt.ry}deg)`;
+
+    if (targetVal === 6) {
+      if (typeof sfx.playDiceThemeSix === 'function') sfx.playDiceThemeSix(previewModalThemeId);
+      else sfx.sixFanfare && sfx.sixFanfare();
+      if (isLegendaryDiceTheme(previewModalThemeId)) {
+        if (badge) badge.textContent = 'ROLLED 6! MYTHIC EMBLEM FX ACTIVE';
+        playDiceSixShowcase(previewModalThemeId, fxCanvas, { centerYRatio: 0.48, emblemAlpha: 0.94 });
+      } else {
+        if (badge) badge.textContent = 'ROLLED 6! GOLDEN FANFARE ACTIVE';
+      }
+    } else {
+      if (badge) badge.textContent = `ROLLED ${targetVal} — TAP "PREVIEW AT 6" FOR SPECIAL FX`;
+    }
+  }
+
+  previewRollAnimId = requestAnimationFrame(step);
+}
+
+function openDicePreviewModal(themeId) {
+  const modal = document.getElementById('modal-dice-preview');
+  const cube = document.getElementById('dice-preview-cube');
+  const titleEl = document.getElementById('dice-preview-title');
+  const subEl = document.getElementById('dice-preview-subtitle');
+  if (!modal || !cube) return;
+
+  previewModalThemeId = themeId || 'ivory';
+  const item = (ARMORY_CATALOG.dice || []).find((d) => d.id === previewModalThemeId);
+  if (titleEl) titleEl.textContent = item ? item.name : previewModalThemeId;
+  if (subEl) {
+    subEl.textContent = isLegendaryDiceTheme(previewModalThemeId)
+      ? 'ULTRA-HD CUSTOM PIPS • EMBLEM & 6-ROLL SYNTH'
+      : '3D DIE SHOWCASE & 6-ROLL ANIMATION';
+  }
+
+  if (typeof applyDiceCubeSkin === 'function') {
+    applyDiceCubeSkin(cube, previewModalThemeId);
+  }
+  modal.classList.add('open');
+  refreshPreviewModalActionBtn();
+
+  const btnRoll = document.getElementById('btn-preview-roll-random');
+  const btnSix = document.getElementById('btn-preview-roll-six');
+  if (btnRoll) btnRoll.onclick = () => triggerPreviewDiceRoll(null);
+  if (btnSix) btnSix.onclick = () => triggerPreviewDiceRoll(6);
+
+  setTimeout(() => triggerPreviewDiceRoll(6), 90);
 }
 
 let wheelAngle = 0;

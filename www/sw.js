@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ludo-royale-shell-v1';
+const CACHE_NAME = 'ludo-royale-shell-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const CORE_ASSETS = [
   './assets.js',
   './audio.js',
   './native.js',
+  './dice-fx.js',
   './dice.js',
   './board.js',
   './lobby.js',

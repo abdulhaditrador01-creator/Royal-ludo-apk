@@ -41,8 +41,9 @@ function renderDiceRunicAura() {
   if (!activeDactx) return;
   const cx = 96, cy = 96;
   const prof = getActiveProfile();
-  const diceSkin = ARMORY_CATALOG.dice.find(d => d.id === prof.equipped.dice) || ARMORY_CATALOG.dice[0];
-  const isAnimatedSkin = ['plasma', 'neon', 'inferno', 'frost'].includes(diceSkin.id);
+  const diceSkinId = (typeof getSeatEquippedDice === 'function') ? getSeatEquippedDice(pid) : (prof.equipped.dice || 'ivory');
+  const diceSkin = ARMORY_CATALOG.dice.find(d => d.id === diceSkinId) || ARMORY_CATALOG.dice[0];
+  const isAnimatedSkin = ['plasma', 'neon', 'inferno', 'frost'].includes(diceSkin.id) || (typeof isLegendaryDiceTheme === 'function' && isLegendaryDiceTheme(diceSkin.id));
   const isActiveHuman = state.inMatch && state.phase === 'ROLL' && !isSeatControlledByAI(pid);
 
   // Ambient continuous sparks for animated dice skins
@@ -119,7 +120,8 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
   sfx.diceRattle();
 
   const prof = getActiveProfile();
-  const diceSkin = ARMORY_CATALOG.dice.find(d => d.id === prof.equipped.dice) || ARMORY_CATALOG.dice[0];
+  const diceSkinId = (typeof getSeatEquippedDice === 'function') ? getSeatEquippedDice(pid) : (prof.equipped.dice || 'ivory');
+  const diceSkin = ARMORY_CATALOG.dice.find(d => d.id === diceSkinId) || ARMORY_CATALOG.dice[0];
   spawnDicePedestalSparks(14, diceSkin.spark);
 
   const rawRoll = (forcedRoll !== null) ? forcedRoll : (Math.floor(Math.random() * 6) + 1);
@@ -152,17 +154,22 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
         saveProfileStore();
         if (prof.totalSixes >= 15) unlockAchievement('ach_royal_six');
       }
-      sfx.sixFanfare();
+      if (typeof sfx.playDiceThemeSix === 'function') sfx.playDiceThemeSix(diceSkinId);
+      else sfx.sixFanfare();
+      if (typeof isLegendaryDiceTheme === 'function' && isLegendaryDiceTheme(diceSkinId) && typeof playDiceSixShowcase === 'function') {
+        const fxCanvas = document.getElementById('board-six-fx-canvas');
+        if (fxCanvas) playDiceSixShowcase(diceSkinId, fxCanvas, { centerYRatio: 0.5, emblemAlpha: 0.88 });
+      }
       triggerScreenShake(6);
-      spawnShockwave(7.5, 7.5, '#fff0a6', 4.4);
-      spawnBoardParticles(7.5, 7.5, '#f5b932', 22);
-      spawnCallout(7.5, 7.5, 'ROYAL SIX!', '#fff0a6');
+      spawnShockwave(7.5, 7.5, diceSkin.aura || '#fff0a6', 4.4);
+      spawnBoardParticles(7.5, 7.5, diceSkin.spark || '#f5b932', 22);
+      spawnCallout(7.5, 7.5, 'ROYAL SIX!', diceSkin.aura || '#fff0a6');
     } else {
       state.consecutiveSixes = 0;
     }
 
     if (state.consecutiveSixes >= 3) {
-      turnBanner.textContent = `${state.seats[pid].name} rolled three 6s! Turn forfeited.`;
+      if (turnBanner) turnBanner.textContent = `${state.seats[pid].name} rolled three 6s! Turn forfeited.`;
       state.consecutiveSixes = 0;
       setTimeout(() => { if (state.inMatch) beginTurn(getNextActivePlayer(pid)); }, 820);
       return;
@@ -170,7 +177,7 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
 
     const moves = computeValidMoves(pid, totalSteps);
     if (moves.length === 0) {
-      turnBanner.textContent = `No valid moves for ${state.seats[pid].name}`;
+      if (turnBanner) turnBanner.textContent = `No valid moves for ${state.seats[pid].name}`;
       setTimeout(() => {
         if (state.inMatch) {
           if (rawRoll === 6) beginTurn(pid);
@@ -190,21 +197,21 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
     const allInYard = moves.every(idx => getToken(pid, idx)?.step === -1);
 
     if (isAI && isController) {
-      turnBanner.textContent = `${state.seats[pid].name} moving...`;
+      if (turnBanner) turnBanner.textContent = `${state.seats[pid].name} moving...`;
       state.aiTimeoutId = setTimeout(() => {
         if (state.inMatch && state.phase === 'SELECT') {
           executeTokenMove(pid, chooseBestAIMove(pid, moves));
         }
       }, 380);
     } else if (autoMoveOn && isController && !state.spectating && (moves.length === 1 || allInYard)) {
-      turnBanner.textContent = `Moving ${state.seats[pid].name}'s pawn...`;
+      if (turnBanner) turnBanner.textContent = `Moving ${state.seats[pid].name}'s pawn...`;
       setTimeout(() => {
         if (state.inMatch && state.phase === 'SELECT') executeTokenMove(pid, moves[0]);
       }, 230);
     } else if (canControl) {
-      turnBanner.textContent = `Tap a glowing pawn to advance ${totalSteps}`;
+      if (turnBanner) turnBanner.textContent = `Tap a glowing pawn to advance ${totalSteps}`;
     } else {
-      turnBanner.textContent = `${state.seats[pid].name} choosing move...`;
+      if (turnBanner) turnBanner.textContent = `${state.seats[pid].name} choosing move...`;
     }
   }, highVelocity ? 330 : 420);
 }

@@ -568,6 +568,122 @@ class SoundEngine {
       this.playTone(n.f * 0.5, 'triangle', n.d, 0.09, n.t);
     });
   }
+
+  // Signature Web Audio 6-roll synth for each Ultra-HD Legendary Dice theme
+  playDiceThemeSix(themeId) {
+    if (this.muted) return;
+    this.ensureCtx();
+    if (!this.ctx) {
+      if (this.sixFanfare) this.sixFanfare();
+      return;
+    }
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const dest = this.masterGain || ctx.destination;
+    const play = (freq, type, startOffset, dur, gainVal, curveFn) => {
+      try {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now + startOffset);
+        if (curveFn) curveFn(osc.frequency, freq, now + startOffset, dur);
+        g.gain.setValueAtTime(gainVal, now + startOffset);
+        g.gain.exponentialRampToValueAtTime(0.001, now + startOffset + dur);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(now + startOffset);
+        osc.stop(now + startOffset + dur + 0.03);
+      } catch (_e) {}
+    };
+
+    if (themeId === 'solar_phoenix') {
+      this.haptic(85);
+      [220, 330, 440, 660].forEach((f, idx) => {
+        play(f, idx === 0 ? 'sawtooth' : 'sine', 0, 1.4, 0.14, (fp, base, t0) => {
+          fp.exponentialRampToValueAtTime(base * 1.55, t0 + 0.5);
+          fp.exponentialRampToValueAtTime(base * 0.9, t0 + 1.35);
+        });
+      });
+    } else if (themeId === 'thunder_zeus') {
+      this.haptic(95);
+      [85, 165, 330, 740].forEach((f, idx) => {
+        play(f, idx < 2 ? 'sawtooth' : 'square', 0, 1.3, 0.13, (fp, base, t0) => {
+          fp.exponentialRampToValueAtTime(base * 0.45, t0 + 1.25);
+        });
+      });
+      this.playNoiseBurst(0.28, 720, 'lowpass', 1.2, 0.2, 0);
+    } else if (themeId === 'shadow_samurai') {
+      this.haptic(80);
+      [520, 780, 1140].forEach((f, idx) => {
+        play(f, 'triangle', idx * 0.08, 0.5, 0.16, (fp, base, t0) => {
+          fp.exponentialRampToValueAtTime(base * 0.45, t0 + 0.45);
+        });
+      });
+    } else if (themeId === 'royal_diamond') {
+      this.haptic(70);
+      [523, 659, 784, 1046, 1318].forEach((f, idx) => {
+        play(f, 'sine', idx * 0.06, 0.65, 0.14);
+      });
+    } else if (themeId === 'emerald_cobra') {
+      this.haptic(80);
+      [140, 280, 560].forEach((f) => {
+        play(f, 'sawtooth', 0, 1.3, 0.14, (fp, base, t0) => {
+          fp.exponentialRampToValueAtTime(base * 0.45, t0 + 1.25);
+        });
+      });
+    } else if (themeId === 'cosmic_nebula') {
+      this.haptic(75);
+      [261, 392, 523, 784].forEach((f, idx) => {
+        play(f, 'sine', idx * 0.05, 0.7, 0.13, (fp, base, t0) => {
+          fp.linearRampToValueAtTime(base * 1.25, t0 + 0.65);
+        });
+      });
+    } else if (themeId === 'pharaoh_scarab') {
+      this.haptic(80);
+      [196, 293, 392, 587].forEach((f, idx) => {
+        play(f, 'triangle', idx * 0.06, 0.55, 0.14, (fp, base, t0) => {
+          fp.exponentialRampToValueAtTime(base * 1.3, t0 + 0.5);
+        });
+      });
+    } else if (themeId === 'sakura_kitsune') {
+      this.haptic(65);
+      [440, 554, 659, 880, 1108].forEach((f, idx) => {
+        play(f, 'sine', idx * 0.05, 0.55, 0.13);
+      });
+    } else if (themeId === 'artist_paint') {
+      this.haptic(75);
+      [330, 440, 554, 659, 880].forEach((f, idx) => {
+        play(f, 'sine', idx * 0.05, 0.5, 0.14, (fp, base, t0) => {
+          fp.exponentialRampToValueAtTime(base * 1.45, t0 + 0.45);
+        });
+      });
+    } else if (themeId === 'glacial_wolf') {
+      this.haptic(80);
+      [190, 310, 460].forEach((f) => {
+        play(f, 'sine', 0, 1.4, 0.15, (fp, base, t0) => {
+          fp.exponentialRampToValueAtTime(base * 1.35, t0 + 0.45);
+          fp.exponentialRampToValueAtTime(base * 0.9, t0 + 1.35);
+        });
+      });
+    } else if (themeId === 'imperial_lion') {
+      this.haptic(95);
+      [62, 102, 154].forEach((f, idx) => {
+        play(f, idx === 0 ? 'sawtooth' : 'triangle', 0, 1.4, 0.18, (fp, base, t0) => {
+          fp.exponentialRampToValueAtTime(base * 0.42, t0 + 1.35);
+        });
+      });
+    } else if (themeId === 'cyber_mecha') {
+      this.haptic(85);
+      [110, 220, 440, 660].forEach((f, idx) => {
+        play(f, idx % 2 === 0 ? 'sawtooth' : 'triangle', 0, 1.4, 0.11, (fp, base, t0) => {
+          fp.exponentialRampToValueAtTime(base * 1.8, t0 + 0.35);
+          fp.exponentialRampToValueAtTime(base * 0.7, t0 + 1.35);
+        });
+      });
+    } else {
+      if (this.sixFanfare) this.sixFanfare();
+    }
+  }
 }
 
 const sfx = new SoundEngine();

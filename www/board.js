@@ -2278,9 +2278,10 @@ function renderBoard() {
       return 0;
     });
 
-    const pawnStyle = prof.equipped.pawn;
-
     sortedTokens.forEach(tok => {
+      const pawnStyle = (typeof getSeatEquippedPawn === 'function')
+        ? getSeatEquippedPawn(tok.playerId)
+        : (prof?.equipped?.pawn || 'royal');
       const [baseGx, baseGy] = getTokenGridPos(tok);
       const key = `${baseGx.toFixed(2)},${baseGy.toFixed(2)}`;
       const group = cellGroups[key];

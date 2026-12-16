@@ -473,3 +473,42 @@ canvas.dice-aura-canvas {
 .face-5 { transform: rotateY(-90deg) translateZ(19px); }
 .face-3 { transform: rotateX(90deg) translateZ(19px); }
 .face-4 { transform: rotateX(-90deg) translateZ(19px); }
+
+/* Ultra-HD Custom Canvas2D Face Skins */
+.dice-cube.custom-face-skin .pip {
+  display: none !important;
+}
+.dice-cube.custom-face-skin .dice-face::before,
+.dice-cube.custom-face-skin .dice-face::after {
+  display: none !important;
+}
+.dice-cube.custom-face-skin .dice-face {
+  padding: 0;
+  background-color: transparent;
+  box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.2);
+}
+
+/* Live Shop 3D Preview Stage Cube (88px) */
+.dice-cube.preview-size {
+  width: 88px;
+  height: 88px;
+}
+.dice-cube.preview-size .dice-face {
+  border-radius: 14px;
+  padding: 12px;
+  border-width: 2px;
+}
+.dice-cube.preview-size .pip {
+  width: 14px;
+  height: 14px;
+}
+.dice-cube.preview-size .pip.red {
+  width: 18px;
+  height: 18px;
+}
+.dice-cube.preview-size .face-1 { transform: rotateY(0deg) translateZ(44px); }
+.dice-cube.preview-size .face-6 { transform: rotateY(180deg) translateZ(44px); }
+.dice-cube.preview-size .face-2 { transform: rotateY(90deg) translateZ(44px); }
+.dice-cube.preview-size .face-5 { transform: rotateY(-90deg) translateZ(44px); }
+.dice-cube.preview-size .face-3 { transform: rotateX(90deg) translateZ(44px); }
+.dice-cube.preview-size .face-4 { transform: rotateX(-90deg) translateZ(44px); }

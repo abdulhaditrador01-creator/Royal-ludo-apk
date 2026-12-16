@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Ludo Royale - Royal Diamond (Ultra-HD)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: radial-gradient(circle at 50% 44%, #1e3a8a 0%, #091536 62%, #01040d 100%);
+    font-family: 'Segoe UI', system-ui, sans-serif; height: 100vh; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 28px 16px 36px; color: #e0f2fe;
+  }
+  #webgl { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; }
+  #shaderCanvas {
+    position: fixed; inset: 0; width: 100%; height: 100%; z-index: 4;
+    pointer-events: none; mix-blend-mode: screen;
+  }
+  #emblemCanvas {
+    position: fixed; inset: 0; width: 100%; height: 100%; z-index: 6;
+    pointer-events: none;
+  }
+  .title-pill {
+    z-index: 10; padding: 7px 24px; border-radius: 999px;
+    background: linear-gradient(180deg, #38bdf8, #1d4ed8);
+    border: 2px solid #ffffff; color: #ffffff; font-weight: 900;
+    font-size: 14px; letter-spacing: 1.5px; text-transform: uppercase;
+    box-shadow: 0 6px 24px rgba(186, 230, 253, 0.6);
+  }
+  .controls { z-index: 10; display: flex; gap: 14px; width: 100%; max-width: 370px; }
+  button {
+    flex: 1; padding: 15px; border-radius: 14px; font-weight: 800; font-size: 15px;
+    cursor: pointer; text-transform: uppercase; border: 2px solid #ffffff;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65); transition: transform 0.12s;
+  }
+  button:active { transform: scale(0.95); }
+  .btn-roll { background: linear-gradient(180deg, #1e3a8a, #0c1942); color: #e0f2fe; }
+  .btn-six { background: linear-gradient(180deg, #ffffff, #38bdf8); color: #111111; }
+</style>
+</head>
+<body>
+  <canvas id="webgl"></canvas>
+  <canvas id="shaderCanvas"></canvas>
+  <canvas id="emblemCanvas"></canvas>
+
+  <div class="title-pill">Royal Diamond • Ultra-HD</div>
+
+  <div class="controls">
+    <button class="btn-roll" onclick="rollDice()">Roll Dice</button>
+    <button class="btn-six" onclick="rollDice(6)">Trigger 6</button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    // =========================================================================
+    // 1. CLEAN GPU GLSL AURA & SHOCKWAVE SHADER
+    // =========================================================================
+    const sCanvas = document.getElementById('shaderCanvas');
+    const gl = sCanvas.getContext('webgl');
+    sCanvas.width = innerWidth; sCanvas.height = innerHeight;
+
+    const vsSource = `attribute vec2 pos; void main(){ gl_Position = vec4(pos, 0.0, 1.0); }`;
+    const fsSource = `
+      precision highp float;
+      uniform vec2 u_res;
+      uniform float u_time;
+      uniform float u_intensity;
+
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+                   mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.04; a *= 0.5; }
+        return v;
+      }
+
+      void main() {
+        if (u_intensity <= 0.01) { gl_FragColor = vec4(0.0); return; }
+        vec2 uv = (gl_FragCoord.xy - 0.5 * u_res.xy) / min(u_res.x, u_res.y);
+        uv.y += 0.04;
+        float dist = length(uv);
+        float angle = atan(uv.y, uv.x);
+
+        float turb = fbm(vec2(angle * 3.5, dist * 6.5 - u_time * 4.5));
+        float energy = fbm(uv * 5.5 - vec2(0.0, u_time * 3.8) + turb * 1.4);
+
+        float radius = 0.40 * u_intensity;
+        float core = smoothstep(radius + 0.25, 0.02, dist - energy * 0.22);
+        float ring = smoothstep(0.045, 0.0, abs(dist - (1.0 - u_intensity) * 0.85)) * u_intensity * 1.5;
+
+        vec3 c1 = vec3(0.35, 0.85, 1.0);
+        vec3 c2 = vec3(1.0, 1.0, 1.0);
+        vec3 col = c1 * core * 1.5 + c2 * pow(core, 2.2) * 1.7 + c2 * ring;
+        gl_FragColor = vec4(col * u_intensity, 1.0);
+      }
+    `;
+
+    function compile(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      return s;
+    }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSource));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSource));
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'pos');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+    const uRes = gl.getUniformLocation(prog, 'u_res');
+    const uTime = gl.getUniformLocation(prog, 'u_time');
+    const uInt = gl.getUniformLocation(prog, 'u_intensity');
+
+    // =========================================================================
+    // 2. HIGH-DETAIL 2D ILLUSTRATED EMBLEM SPRITE (CLEAN & BALANCED)
+    // =========================================================================
+    const emblemSprite = document.createElement('canvas');
+    emblemSprite.width = 1024;
+    emblemSprite.height = 1024;
+    const eg = emblemSprite.getContext('2d');
+
+    function buildEmblem() {
+      eg.clearRect(0, 0, 1024, 1024);
+      eg.save();
+      eg.translate(512, 512);
+      
+      const aura = eg.createRadialGradient(0, 0, 35, 0, 0, 430);
+      aura.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+      aura.addColorStop(0.45, 'rgba(125, 211, 252, 0.65)');
+      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      eg.fillStyle = aura; eg.beginPath(); eg.arc(0, 0, 430, 0, Math.PI*2); eg.fill();
+
+      // Faceted Giant Brilliant Diamond
+      const dGrad = eg.createLinearGradient(-220, -240, 220, 240);
+      dGrad.addColorStop(0, '#ffffff'); dGrad.addColorStop(0.45, '#bae6fd'); dGrad.addColorStop(0.8, '#0284c7'); dGrad.addColorStop(1, '#1e3a8a');
+      eg.fillStyle = dGrad; eg.strokeStyle = '#ffffff'; eg.lineWidth = 7;
+      eg.beginPath();
+      eg.moveTo(-145, -185); eg.lineTo(145, -185); eg.lineTo(245, -65); eg.lineTo(0, 265); eg.lineTo(-245, -65);
+      eg.closePath(); eg.fill(); eg.stroke();
+
+      // Inner Diamond Facet Lines
+      eg.strokeStyle = 'rgba(255,255,255,0.85)'; eg.lineWidth = 4;
+      eg.beginPath();
+      eg.moveTo(-245, -65); eg.lineTo(245, -65);
+      eg.moveTo(-145, -185); eg.lineTo(-95, -65); eg.lineTo(0, 265);
+      eg.moveTo(145, -185); eg.lineTo(95, -65); eg.lineTo(0, 265);
+      eg.moveTo(0, -185); eg.lineTo(-95, -65); eg.moveTo(0, -185); eg.lineTo(95, -65);
+      eg.stroke();
+    
+      eg.restore();
+    }
+    buildEmblem();
+
+    const eCanvas = document.getElementById('emblemCanvas');
+    const ectx = eCanvas.getContext('2d');
+    eCanvas.width = innerWidth;
+    eCanvas.height = innerHeight;
+
+    const particles = Array.from({ length: 50 }, (_, i) => ({
+      angle: (i / 50) * Math.PI * 2,
+      radius: 85 + Math.random() * 130,
+      speed: 1.5 + Math.random() * 2.5,
+      size: 2 + Math.random() * 4.5
+    }));
+
+    function renderEmblemLayer(intensity, elapsed) {
+      ectx.clearRect(0, 0, eCanvas.width, eCanvas.height);
+      if (intensity <= 0.01) return;
+
+      const cx = eCanvas.width * 0.5 + Math.sin(elapsed * 42) * 5 * intensity;
+      const cy = eCanvas.height * 0.45 + Math.cos(elapsed * 38) * 4 * intensity;
+      const baseSize = Math.min(eCanvas.width, eCanvas.height) * 0.80;
+      const drawSize = baseSize * (0.30 + intensity * 0.80);
+
+      ectx.save();
+      ectx.globalAlpha = intensity;
+      ectx.translate(cx, cy);
+      ectx.rotate(Math.sin(elapsed * 12) * 0.025 * intensity);
+      ectx.drawImage(emblemSprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+
+      ectx.globalCompositeOperation = 'lighter';
+      particles.forEach((p, idx) => {
+        const a = p.angle + elapsed * p.speed;
+        const r = p.radius * (0.45 + intensity * 0.85);
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r * 0.8;
+        const g = ectx.createRadialGradient(px, py, 0, px, py, p.size * 2.8);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.45, idx % 2 === 0 ? '#ffffff' : '#7dd3fc');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ectx.fillStyle = g;
+        ectx.beginPath();
+        ectx.arc(px, py, p.size * 2.8, 0, Math.PI * 2);
+        ectx.fill();
+      });
+      ectx.restore();
+    }
+
+    // =========================================================================
+    // 3. THREE.JS SLEEK 3D DICE CUBE
+    // =========================================================================
+    const webgl = document.getElementById('webgl');
+    const renderer = new THREE.WebGLRenderer({ canvas: webgl, antialias: true, alpha: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(0, 2.1, 6.8);
+    camera.lookAt(0, 0.1, 0);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.95));
+    const key = new THREE.DirectionalLight(0xffffff, 1.8);
+    key.position.set(4, 7, 6);
+    scene.add(key);
+
+    
+      function drawPip(g, cx, cy, r) {
+        g.save(); g.fillStyle = '#1e3a8a'; g.shadowColor = '#ffffff'; g.shadowBlur = 14;
+        g.beginPath();
+        g.moveTo(cx, cy - r*0.95); g.lineTo(cx + r*0.75, cy); g.lineTo(cx, cy + r*0.95); g.lineTo(cx - r*0.75, cy);
+        g.closePath(); g.fill(); g.restore();
+      }
+    
+
+    function makeFace(n) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const g = c.getContext('2d');
+      const grad = g.createRadialGradient(256, 256, 30, 256, 256, 350);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.65, '#bae6fd');
+      grad.addColorStop(1, '#1d4ed8');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 512, 512);
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 24;
+      g.strokeRect(12, 12, 488, 488);
+
+      const map = {
+        1: [[256,256]], 2: [[175,175],[337,337]], 3: [[160,160],[256,256],[352,352]],
+        4: [[170,170],[342,170],[170,342],[342,342]],
+        5: [[165,165],[347,165],[256,256],[165,347],[347,347]],
+        6: [[170,135],[342,135],[170,256],[342,256],[170,377],[342,377]]
+      };
+      map[n].forEach(([sx, sy]) => drawPip(g, sx, sy, n === 1 ? 72 : 44, n));
+      return new THREE.CanvasTexture(c);
+    }
+
+    const mats = [3, 4, 2, 5, 1, 6].map(n => new THREE.MeshStandardMaterial({
+      map: makeFace(n), emissive: 0x1e40af, emissiveIntensity: 0.22, roughness: 0.22, metalness: 0.3
+    }));
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(1.78, 1.78, 1.78), mats);
+    scene.add(cube);
+
+    const targetRot = {
+      1: [0.22, 0], 6: [0.22, Math.PI],
+      2: [Math.PI/2 + 0.22, 0], 5: [-Math.PI/2 + 0.22, 0],
+      3: [0.22, -Math.PI/2], 4: [0.22, Math.PI/2]
+    };
+
+    function playSound(isSix) {
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      const now = ac.currentTime;
+      if (!isSix) {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(300, now);
+        o.frequency.exponentialRampToValueAtTime(120, now + 0.14);
+        g.gain.setValueAtTime(0.18, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        o.connect(g); g.connect(ac.destination);
+        o.start(); o.stop(now + 0.15);
+      } else {
+        
+      [523, 659, 784, 1046, 1318].forEach((f, idx) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f, now + idx * 0.06);
+        g.gain.setValueAtTime(0.16, now + idx * 0.06);
+        g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.65);
+        o.connect(g); g.connect(ac.destination);
+        o.start(now + idx * 0.06); o.stop(now + idx * 0.06 + 0.68);
+      });
+    
+      }
+    }
+
+    let anim = { rolling: false, t: 0, start: [0,0,0], end: [0,0,0], res: 1, fxT: 0 };
+
+    function rollDice(forced) {
+      if (anim.rolling) return;
+      anim.rolling = true;
+      anim.t = 0;
+      anim.fxT = 0;
+      anim.res = forced || (Math.floor(Math.random() * 6) + 1);
+      anim.start = [cube.rotation.x, cube.rotation.y, cube.rotation.z];
+      const [tx, ty] = targetRot[anim.res];
+      anim.end = [tx + Math.PI * 6, ty + Math.PI * 6, Math.PI * 4];
+      playSound(false);
+    }
+
+    const clock = new THREE.Clock();
+    function loop() {
+      requestAnimationFrame(loop);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+      let fxIntensity = 0;
+
+      if (anim.rolling) {
+        anim.t += dt;
+        const p = Math.min(anim.t / 0.72, 1);
+        const ease = 1 - Math.pow(1 - p, 3);
+        const s = p < 0.25 ? (1 - p * 1.3) : (0.68 + (p - 0.25) * 0.42);
+        cube.scale.setScalar(s);
+        cube.rotation.x = anim.start[0] + (anim.end[0] - anim.start[0]) * ease;
+        cube.rotation.y = anim.start[1] + (anim.end[1] - anim.start[1]) * ease;
+        cube.rotation.z = anim.start[2] + (anim.end[2] - anim.start[2]) * ease;
+
+        if (p >= 1) {
+          anim.rolling = false;
+          cube.scale.setScalar(1);
+          const [fx, fy] = targetRot[anim.res];
+          cube.rotation.set(fx, fy, 0);
+          if (anim.res === 6) {
+            anim.fxT = 1.65;
+            playSound(true);
+          }
+        }
+      }
+
+      if (anim.fxT > 0) {
+        anim.fxT -= dt;
+        const prog = 1 - (anim.fxT / 1.65);
+        fxIntensity = prog < 0.14 ? (prog / 0.14) : (prog > 0.72 ? (1 - prog) / 0.28 : 1.0);
+        fxIntensity = Math.max(0, Math.min(1, fxIntensity));
+        camera.position.x = Math.sin(elapsed * 48) * 0.08 * fxIntensity;
+        camera.position.y = 2.1 + Math.cos(elapsed * 44) * 0.07 * fxIntensity;
+      } else {
+        camera.position.x = 0;
+        camera.position.y = 2.1;
+      }
+
+      renderEmblemLayer(fxIntensity, elapsed);
+
+      gl.viewport(0, 0, sCanvas.width, sCanvas.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform2f(uRes, sCanvas.width, sCanvas.height);
+      gl.uniform1f(uTime, elapsed);
+      gl.uniform1f(uInt, fxIntensity);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      renderer.render(scene, camera);
+    }
+    loop();
+
+    window.addEventListener('resize', () => {
+      sCanvas.width = innerWidth; sCanvas.height = innerHeight;
+      eCanvas.width = innerWidth; eCanvas.height = innerHeight;
+      renderer.setSize(innerWidth, innerHeight);
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+    });
+  </script>
+</body>
+</html>

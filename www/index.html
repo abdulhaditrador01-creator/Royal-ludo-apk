@@ -1361,6 +1361,7 @@
     <!-- Central 15x15 High-DPI Ludo Board -->
     <div class="board-container anim-stagger" id="board-container" style="animation-delay:0.10s;">
       <canvas id="ludo-board"></canvas>
+      <canvas id="board-six-fx-canvas"></canvas>
     </div>
 
     <!-- Bottom Player Pods (Blue 3 & Yellow 2) -->
@@ -1855,6 +1856,73 @@
     </div>
   </div>
 
+  <!-- ==================== DICE 3D PREVIEW & 6-FX MODAL ==================== -->
+  <div class="modal-overlay" id="modal-dice-preview" style="z-index: 75;">
+    <div class="modal-box" style="max-width: 390px;">
+      <div class="modal-header">
+        <div>
+          <span class="modal-title" id="dice-preview-title">Solar Phoenix</span>
+          <div id="dice-preview-subtitle" style="font-size:10px;font-weight:800;color:#94a3b8;letter-spacing:0.5px;margin-top:2px;">3D DIE &amp; 6-ROLL SHOWCASE</div>
+        </div>
+        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-dice-preview">
+          <span class="btn-content">Close</span>
+        </button>
+      </div>
+
+      <div class="dice-preview-stage" id="dice-preview-stage">
+        <canvas id="dice-preview-fx-canvas"></canvas>
+        <div class="dice-floor-shadow" id="dice-preview-shadow" style="width:94px;height:18px;bottom:34px;"></div>
+        <div class="dice-bounce-wrap" id="dice-preview-bounce" style="position:relative;z-index:3;">
+          <div class="dice-cube preview-size" id="dice-preview-cube">
+            <div class="dice-face face-1">
+              <span></span><span></span><span></span>
+              <span></span><span class="pip red"></span><span></span>
+              <span></span><span></span><span></span>
+            </div>
+            <div class="dice-face face-6">
+              <span class="pip"></span><span></span><span class="pip"></span>
+              <span class="pip"></span><span></span><span class="pip"></span>
+              <span class="pip"></span><span></span><span class="pip"></span>
+            </div>
+            <div class="dice-face face-2">
+              <span></span><span></span><span class="pip"></span>
+              <span></span><span></span><span></span>
+              <span class="pip"></span><span></span><span></span>
+            </div>
+            <div class="dice-face face-5">
+              <span class="pip"></span><span></span><span class="pip"></span>
+              <span></span><span class="pip"></span><span></span>
+              <span class="pip"></span><span></span><span class="pip"></span>
+            </div>
+            <div class="dice-face face-3">
+              <span></span><span></span><span class="pip"></span>
+              <span></span><span class="pip"></span><span></span>
+              <span class="pip"></span><span></span><span></span>
+            </div>
+            <div class="dice-face face-4">
+              <span class="pip"></span><span></span><span class="pip"></span>
+              <span></span><span></span><span></span>
+              <span class="pip"></span><span></span><span class="pip"></span>
+            </div>
+          </div>
+        </div>
+        <div class="dice-preview-badge" id="dice-preview-result">ROLLED 6! FX TRIGGERED</div>
+      </div>
+
+      <div class="btn-row-2">
+        <button type="button" class="canvas-btn btn-sm" data-btn-style="navy" id="btn-preview-roll-random">
+          <span class="btn-content">Roll Dice</span>
+        </button>
+        <button type="button" class="canvas-btn btn-sm" data-btn-style="gold" id="btn-preview-roll-six">
+          <span class="btn-content">Preview at 6</span>
+        </button>
+      </div>
+      <button type="button" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-preview-armory-action" style="width:100%;">
+        <span class="btn-content">EQUIP</span>
+      </button>
+    </div>
+  </div>
+
   <!-- ==================== DAILY SPIN WHEEL MODAL ==================== -->
   <div class="modal-overlay" id="modal-wheel">
     <div class="modal-box" style="align-items:center;text-align:center;">
@@ -2258,6 +2326,7 @@
   <script src="assets.js"></script>
   <script src="audio.js"></script>
   <script src="native.js"></script>
+  <script src="dice-fx.js"></script>
   <script src="dice.js"></script>
   <script src="board.js"></script>
   <script src="lobby.js"></script>
