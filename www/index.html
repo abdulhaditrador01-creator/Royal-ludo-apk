@@ -1492,6 +1492,7 @@
       <div class="dock-cluster">
         <button class="canvas-btn btn-xs" data-btn-style="navy" id="btn-toggle-chat">
           <span class="btn-content" id="label-chat-btn">React</span>
+          <span class="sq-notif-badge" id="match-chat-badge"></span>
         </button>
         <button class="canvas-btn btn-xs" data-btn-style="purple" id="btn-quick-emotes" title="1-Tap Floating Emotes">
           <span class="btn-content" id="label-quick-emotes-btn">Emote</span>
@@ -1533,7 +1534,7 @@
     </div>
     <div class="drawer-tab-row" id="match-drawer-tabs" style="display:none;">
       <button type="button" class="canvas-btn btn-xs match-drawer-tab" data-btn-style="gold" data-dtab="stickers"><span class="btn-content">Stickers</span></button>
-      <button type="button" class="canvas-btn btn-xs match-drawer-tab" data-btn-style="slate" data-dtab="text"><span class="btn-content">Live Chat</span></button>
+      <button type="button" class="canvas-btn btn-xs match-drawer-tab" data-btn-style="slate" data-dtab="text" style="position:relative;"><span class="btn-content">Live Chat</span><span class="sq-notif-badge" id="match-drawer-chat-badge"></span></button>
       <button type="button" class="canvas-btn btn-xs match-drawer-tab" data-btn-style="slate" data-dtab="voice"><span class="btn-content">Voice</span></button>
     </div>
     <div class="sticker-grid" id="sticker-grid"></div>
@@ -1542,7 +1543,7 @@
         <div style="color:#94a3b8;text-align:center;padding:8px 0;">Say hello to your live opponents!</div>
       </div>
       <form id="match-live-chat-form" style="display:flex;gap:6px;">
-        <input type="text" class="royal-input" id="match-live-chat-input" placeholder="Send live message..." maxlength="140" />
+        <input type="text" class="royal-input" id="match-live-chat-input" placeholder="Send live message..." maxlength="140" autocomplete="off" />
         <button type="submit" class="canvas-btn btn-xs" data-btn-style="gold"><span class="btn-content">Send</span></button>
       </form>
     </div>
@@ -1793,6 +1794,21 @@
           <button type="button" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-start-live-room" style="display:none;">
             <span class="btn-content">Start Live Match</span>
           </button>
+        </div>
+
+        <!-- LIVE ROOM PRE-MATCH CHAT -->
+        <div id="room-live-chat-panel" class="room-live-chat-card" style="display:none;">
+          <div class="room-live-chat-head">
+            <span>LIVE ROOM CHAT</span>
+            <span id="room-live-chat-code" style="color:#6ee7b7;">ROOM #------</span>
+          </div>
+          <div class="live-chat-feed room-live-chat-feed" id="room-live-chat-feed">
+            <div style="color:#94a3b8;text-align:center;padding:8px 0;">Say hello to players in this room!</div>
+          </div>
+          <form id="room-live-chat-form" style="display:flex;gap:6px;">
+            <input type="text" class="royal-input" id="room-live-chat-input" placeholder="Message room..." maxlength="140" autocomplete="off" />
+            <button type="submit" class="canvas-btn btn-xs" data-btn-style="gold" id="btn-room-chat-send"><span class="btn-content">Send</span></button>
+          </form>
         </div>
 
         <!-- PRIVATE FRIEND ROOM CODE -->

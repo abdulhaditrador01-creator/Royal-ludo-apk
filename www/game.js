@@ -1244,7 +1244,10 @@ function playBestCaptureReplay() {
 function showPlayerSpeech(pid, sticker) {
   const bubble = document.getElementById(`bubble-${pid}`);
   if (!bubble) return;
-  bubble.innerHTML = `${sticker.icon}<span>${sticker.label}</span>`;
+  bubble.innerHTML = sticker && sticker.icon ? String(sticker.icon) : '';
+  const lblSpan = document.createElement('span');
+  lblSpan.textContent = String((sticker && sticker.label) || '');
+  bubble.appendChild(lblSpan);
   bubble.classList.remove('show');
   void bubble.offsetWidth;
   bubble.classList.add('show');

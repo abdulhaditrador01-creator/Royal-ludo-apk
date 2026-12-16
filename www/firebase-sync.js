@@ -179,6 +179,11 @@ function updateAccountUI() {
     roomGate.style.display = currentUser ? 'none' : 'flex';
     roomPanel.style.display = currentUser ? 'flex' : 'none';
   }
+  const roomChatPanel = document.getElementById('room-live-chat-panel');
+  if (roomChatPanel && !currentUser) {
+    roomChatPanel.style.display = 'none';
+  }
+
   if (typeof refreshAllCanvasButtons === 'function') refreshAllCanvasButtons();
 }
 
@@ -1140,6 +1145,12 @@ async function leaveLiveRoom(silent = false) {
       // Non-fatal cleanup if room already closed
     }
   }
+  if (typeof window.liveRoomTeardownSocial === 'function' && !(typeof state !== 'undefined' && state.inMatch)) {
+    window.liveRoomTeardownSocial(true);
+  }
+  if (typeof window.liveRoomTeardownSocial === 'function' && !(typeof state !== 'undefined' && state.inMatch)) {
+    window.liveRoomTeardownSocial(true);
+  }
   if (!silent) {
     renderLiveRoomModal();
   }
@@ -1369,6 +1380,22 @@ function renderLiveRoomModal() {
     }
   }
 
+  const roomChatPanel = document.getElementById('room-live-chat-panel');
+  const roomChatCode = document.getElementById('room-live-chat-code');
+  const inWaitingRoom = Boolean(
+    room &&
+    currentUser &&
+    room.status === 'waiting' &&
+    Array.isArray(room.playerUids) &&
+    room.playerUids.includes(currentUser.uid)
+  );
+  if (roomChatPanel) {
+    roomChatPanel.style.display = inWaitingRoom ? 'flex' : 'none';
+  }
+  if (roomChatCode) {
+    roomChatCode.textContent = inWaitingRoom ? `ROOM #${room.roomCode}` : 'ROOM #------';
+  }
+
   if (typeof refreshAllCanvasButtons === 'function') refreshAllCanvasButtons();
 }
 
@@ -1466,6 +1493,19 @@ async function hostStartLiveMatch() {
 
 function handleRoomSnapshot(room) {
   renderLiveRoomModal();
+
+  if (
+    room &&
+    room.status === 'waiting' &&
+    currentUser &&
+    Array.isArray(room.playerUids) &&
+    room.playerUids.includes(currentUser.uid)
+  ) {
+    const myWaitingSeat = Array.isArray(room.seats)
+      ? Math.max(0, room.seats.findIndex((s) => s && s.uid === currentUser.uid))
+      : 0;
+    ensureRoomChatSubscribed(room.roomCode, myWaitingSeat);
+  }
 
   if (room.status === 'playing' && !state.inMatch) {
     stopMatchmakingTimers();
@@ -1888,12 +1928,20 @@ function updateFriendsNavBadge() {
 }
 window.updateFriendsNavBadge = updateFriendsNavBadge;
 
+function parseMsgIdMs(msgId) {
+  const m = String(msgId || '').match(/^(?:rm|m)_(\d+)_/);
+  return m ? Number(m[1]) || 0 : 0;
+}
+
 let friendReqUnsub = null;
 let roomInviteUnsub = null;
 let friendChatsInboxUnsub = null;
 let incomingGiftsUnsub = null;
 let sentGiftsUnsub = null;
+let activeDmThreadUnsub = null;
 let activeDmMessagesUnsub = null;
+let activeDmMessagesChatId = null;
+let markingChatReadId = null;
 let pendingDirectInvite = null;
 let pendingFriendRequestBanner = null;
 let lastNotifiedInviteId = null;
@@ -1915,7 +1963,10 @@ function teardownSocialCloudListeners() {
   if (friendChatsInboxUnsub) { friendChatsInboxUnsub(); friendChatsInboxUnsub = null; }
   if (incomingGiftsUnsub) { incomingGiftsUnsub(); incomingGiftsUnsub = null; }
   if (sentGiftsUnsub) { sentGiftsUnsub(); sentGiftsUnsub = null; }
+  if (activeDmThreadUnsub) { activeDmThreadUnsub(); activeDmThreadUnsub = null; }
   if (activeDmMessagesUnsub) { activeDmMessagesUnsub(); activeDmMessagesUnsub = null; }
+  activeDmMessagesChatId = null;
+  markingChatReadId = null;
   window.cloudFriendRequests = { incoming: [], outgoing: [] };
   window.cloudMutualFriends = [];
   window.cloudFriendsPresence = {};
@@ -2083,12 +2134,6 @@ function subscribeSocialInboxListeners(uid) {
           document.getElementById('modal-friend-chat')?.classList.contains('open');
         const unread = isRead || isViewing ? 0 : 1;
         nextUnread[otherUid] = unread;
-        if (isViewing && !isRead) {
-          updateDoc(doc(db, 'friendChats', d.id), {
-            readBy: Array.from(new Set([...(Array.isArray(data.readBy) ? data.readBy : []), uid])).slice(0, 2),
-            updatedAt: serverTimestamp()
-          }).catch(() => {});
-        }
         const namesMap = data.participantNames || {};
         const avatarsMap = data.participantAvatars || {};
         const updatedAtMs = getDocMillis(data.updatedAt, getDocMillis(data.createdAt, now));
@@ -2545,7 +2590,9 @@ function renderDmChatMessages(docs) {
   }
 
   container.innerHTML = '';
-  const ordered = [...docs].reverse();
+  const ordered = [...docs].sort(
+    (a, b) => getDocMillis(a.createdAt, parseMsgIdMs(a.msgId)) - getDocMillis(b.createdAt, parseMsgIdMs(b.msgId))
+  );
   ordered.forEach((m) => {
     const isMe = m.senderUid === currentUser?.uid;
     const row = document.createElement('div');
@@ -2574,11 +2621,11 @@ function renderDmChatMessages(docs) {
     } else {
       const bubble = document.createElement('div');
       bubble.className = 'dm-bubble';
-      bubble.innerHTML = `${escapeHtml(m.text)}`;
+      bubble.textContent = String(m.text || '');
       row.appendChild(bubble);
     }
 
-    const msgMs = getDocMillis(m.createdAt, 0);
+    const msgMs = getDocMillis(m.createdAt, parseMsgIdMs(m.msgId));
     if (msgMs > 0) {
       const tEl = document.createElement('span');
       tEl.className = 'dm-time';
@@ -2594,15 +2641,58 @@ function renderDmChatMessages(docs) {
 }
 
 window.closeFriendDmChat = function () {
+  if (activeDmThreadUnsub) {
+    activeDmThreadUnsub();
+    activeDmThreadUnsub = null;
+  }
   if (activeDmMessagesUnsub) {
     activeDmMessagesUnsub();
     activeDmMessagesUnsub = null;
   }
+  activeDmMessagesChatId = null;
+  markingChatReadId = null;
   window.activeDmFriend = null;
 };
 
+function attachDmMessagesWatcher(chatId, friendUid) {
+  if (!db || !currentUser || !chatId) return;
+  if (activeDmMessagesUnsub && activeDmMessagesChatId === chatId) return;
+  if (activeDmMessagesUnsub) {
+    activeDmMessagesUnsub();
+    activeDmMessagesUnsub = null;
+  }
+  activeDmMessagesChatId = chatId;
+
+  const msgsQuery = query(collection(db, 'friendChats', chatId, 'messages'), orderBy('createdAt', 'desc'), limit(40));
+  let initialLoad = true;
+  let lastSeenMsgId = null;
+  activeDmMessagesUnsub = onSnapshot(
+    msgsQuery,
+    (snap) => {
+      const list = snap.docs.map((d) => d.data({ serverTimestamps: 'estimate' }));
+      renderDmChatMessages(list);
+      const sorted = [...list].sort(
+        (a, b) => getDocMillis(a.createdAt, parseMsgIdMs(a.msgId)) - getDocMillis(b.createdAt, parseMsgIdMs(b.msgId))
+      );
+      const newest = sorted[sorted.length - 1];
+      if (!initialLoad && newest && newest.msgId !== lastSeenMsgId && newest.senderUid !== currentUser.uid) {
+        if (typeof sfx !== 'undefined' && sfx.playMessageChime) sfx.playMessageChime();
+      }
+      if (newest?.msgId) lastSeenMsgId = newest.msgId;
+      initialLoad = false;
+      if (friendUid) {
+        window.cloudChatUnreadMap[friendUid] = 0;
+        updateFriendsNavBadge();
+      }
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, `friendChats/${chatId}/messages`);
+    }
+  );
+}
+
 window.openFriendDmChat = async function (friendObj) {
-  if (!db || !currentUser || !friendObj?.uid) {
+  if (!db || !currentUser || !friendObj?.uid || friendObj.uid === currentUser.uid) {
     showRoyalToast('Sign in with Email to chat with friends!', SVG_ICONS.chat);
     return;
   }
@@ -2622,53 +2712,65 @@ window.openFriendDmChat = async function (friendObj) {
   if (nameEl) nameEl.textContent = pInfo.name || friendObj.name || 'Friend';
   if (stEl) stEl.innerHTML = `<span class="friend-status-dot ${status}"></span><span>${statusLbl}</span>`;
 
+  renderDmChatMessages([]);
   document.getElementById('modal-friend-chat')?.classList.add('open');
   if (typeof refreshAllCanvasButtons === 'function') refreshAllCanvasButtons();
 
   const chatId = getChatIdForUids(currentUser.uid, friendObj.uid);
   const chatRef = doc(db, 'friendChats', chatId);
-  try {
-    const threadSnap = await getDoc(chatRef);
-    if (threadSnap.exists()) {
-      const prevRead = Array.isArray(threadSnap.data().readBy) ? threadSnap.data().readBy : [];
-      if (!prevRead.includes(currentUser.uid)) {
-        await updateDoc(chatRef, {
+
+  activeDmThreadUnsub = onSnapshot(
+    chatRef,
+    (threadSnap) => {
+      if (!window.activeDmFriend || window.activeDmFriend.uid !== friendObj.uid) return;
+      if (!threadSnap.exists()) {
+        if (activeDmMessagesUnsub) {
+          activeDmMessagesUnsub();
+          activeDmMessagesUnsub = null;
+          activeDmMessagesChatId = null;
+        }
+        renderDmChatMessages([]);
+        return;
+      }
+
+      const data = threadSnap.data() || {};
+      const prevRead = Array.isArray(data.readBy) ? data.readBy : [];
+      const isViewing = document.getElementById('modal-friend-chat')?.classList.contains('open');
+      if (isViewing && !prevRead.includes(currentUser.uid) && markingChatReadId !== chatId) {
+        markingChatReadId = chatId;
+        updateDoc(chatRef, {
           readBy: Array.from(new Set([...prevRead, currentUser.uid])).slice(0, 2),
           updatedAt: serverTimestamp()
-        });
+        })
+          .catch(() => {})
+          .finally(() => {
+            if (markingChatReadId === chatId) markingChatReadId = null;
+          });
       }
       window.cloudChatUnreadMap[friendObj.uid] = 0;
       updateFriendsNavBadge();
-    }
-  } catch (_e) {}
 
-  const msgsQuery = query(collection(db, 'friendChats', chatId, 'messages'), orderBy('createdAt', 'desc'), limit(40));
-  let initialLoad = true;
-  activeDmMessagesUnsub = onSnapshot(
-    msgsQuery,
-    (snap) => {
-      const list = snap.docs.map((d) => d.data());
-      renderDmChatMessages(list);
-      if (!initialLoad && list[0] && list[0].senderUid !== currentUser.uid && typeof sfx !== 'undefined' && sfx.playMessageChime) {
-        sfx.playMessageChime();
-      }
-      initialLoad = false;
+      attachDmMessagesWatcher(chatId, friendObj.uid);
     },
     (error) => {
-      handleFirestoreError(error, OperationType.LIST, `friendChats/${chatId}/messages`);
+      handleFirestoreError(error, OperationType.GET, `friendChats/${chatId}`);
     }
   );
 };
 
 window.sendFriendDmMessage = async function (text, inviteMeta = null) {
-  if (!db || !currentUser || !window.activeDmFriend?.uid) return;
+  if (!db || !currentUser) {
+    showRoyalToast('Sign in with Email to send friend messages!', SVG_ICONS.chat);
+    return false;
+  }
+  if (!window.activeDmFriend?.uid || window.activeDmFriend.uid === currentUser.uid) return false;
   const cleanText = String(text || '').trim().slice(0, 280);
-  if (!cleanText) return;
+  if (!cleanText) return false;
 
   const friendObj = window.activeDmFriend;
   if (getBlockedSet().has(friendObj.uid)) {
     showRoyalToast('You blocked this player.', SVG_ICONS.shield);
-    return;
+    return false;
   }
 
   const prof = getActiveProfile();
@@ -2729,8 +2831,12 @@ window.sendFriendDmMessage = async function (text, inviteMeta = null) {
       msgPayload.stake = Math.max(0, Math.min(100000, Math.floor(Number(inviteMeta.stake || 0))));
     }
     await setDoc(doc(db, 'friendChats', chatId, 'messages', msgId), msgPayload);
+    attachDmMessagesWatcher(chatId, friendObj.uid);
+    return true;
   } catch (error) {
+    showRoyalToast('Could not send message. Check connection & try again.', SVG_ICONS.chat);
     handleFirestoreError(error, OperationType.WRITE, `friendChats/${chatId}`);
+    return false;
   }
 };
 
@@ -2868,12 +2974,29 @@ window.liveVoicePeersMap = {};
 let socialRoomCode = null;
 let socialMySeat = 0;
 let roomChatUnsub = null;
+let subscribedChatRoomCode = null;
+let matchUnreadChatCount = 0;
 let voicePeersUnsub = null;
 let voiceSignalsUnsub = null;
 let voiceMeterTimer = null;
 const seenVoiceSignalIds = new Set();
 const voiceConnections = new Map();
 let remoteAnalyserAudioCtx = null;
+
+function updateMatchChatUnreadBadges() {
+  const txt = matchUnreadChatCount > 9 ? '9+' : String(matchUnreadChatCount);
+  ['match-chat-badge', 'match-drawer-chat-badge'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = matchUnreadChatCount > 0 ? txt : '';
+    el.classList.toggle('show', matchUnreadChatCount > 0);
+  });
+}
+
+window.clearMatchChatUnread = function () {
+  matchUnreadChatCount = 0;
+  updateMatchChatUnreadBadges();
+};
 
 function ensureRemoteAnalyserCtx() {
   if (typeof sfx !== 'undefined' && sfx.ctx) return sfx.ctx;
@@ -2884,20 +3007,16 @@ function ensureRemoteAnalyserCtx() {
   return remoteAnalyserAudioCtx;
 }
 
-function renderLiveRoomChatFeed(msgs) {
-  const feed = document.getElementById('match-live-chat-feed');
+function renderSingleRoomChatFeed(feed, orderedMsgs, emptyText) {
   if (!feed) return;
-  const blocked = getBlockedSet();
-  const visible = (msgs || []).filter((m) => !blocked.has(m.senderUid) && !window.liveMutedPeerUids.has(m.senderUid));
-  if (visible.length === 0) {
-    feed.innerHTML = `<div style="color:#94a3b8;text-align:center;padding:8px 0;">Say hello to your live opponents!</div>`;
+  if (!orderedMsgs || orderedMsgs.length === 0) {
+    feed.innerHTML = `<div style="color:#94a3b8;text-align:center;padding:8px 0;">${escapeHtml(emptyText)}</div>`;
     return;
   }
 
-  const ordered = [...visible].reverse();
   const seatColors = ['#fca5a5', '#6ee7b7', '#fde68a', '#93c5fd'];
   feed.innerHTML = '';
-  ordered.forEach((m) => {
+  orderedMsgs.forEach((m) => {
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;align-items:flex-start;justify-content:space-between;gap:6px;';
     const col = seatColors[Number(m.seat || 0)] || '#f8fafc';
@@ -2913,7 +3032,7 @@ function renderLiveRoomChatFeed(msgs) {
     if (repBtn) {
       repBtn.addEventListener('click', () => {
         document.getElementById('chat-drawer')?.classList.remove('open');
-        window.openReportModal(m.senderUid, m.senderName, 'chat', socialRoomCode || '');
+        window.openReportModal(m.senderUid, m.senderName, 'chat', socialRoomCode || activeRoomCode || '');
       });
     }
     feed.appendChild(row);
@@ -2921,26 +3040,109 @@ function renderLiveRoomChatFeed(msgs) {
   feed.scrollTop = feed.scrollHeight;
 }
 
+function renderLiveRoomChatFeed(msgs) {
+  const blocked = getBlockedSet();
+  const visible = (msgs || []).filter((m) => !blocked.has(m.senderUid) && !window.liveMutedPeerUids.has(m.senderUid));
+  const ordered = [...visible].sort(
+    (a, b) => getDocMillis(a.createdAt, parseMsgIdMs(a.msgId)) - getDocMillis(b.createdAt, parseMsgIdMs(b.msgId))
+  );
+  renderSingleRoomChatFeed(document.getElementById('match-live-chat-feed'), ordered, 'Say hello to your live opponents!');
+  renderSingleRoomChatFeed(document.getElementById('room-live-chat-feed'), ordered, 'Say hello to players in this room!');
+  return ordered;
+}
+
+function ensureRoomChatSubscribed(roomCode, seatIdx = 0) {
+  if (!db || !currentUser || !roomCode) return;
+  socialRoomCode = roomCode;
+  socialMySeat = Math.max(0, Math.min(3, Math.floor(Number(seatIdx || 0))));
+  if (roomChatUnsub && subscribedChatRoomCode === roomCode) return;
+
+  if (roomChatUnsub) {
+    roomChatUnsub();
+    roomChatUnsub = null;
+  }
+  subscribedChatRoomCode = roomCode;
+  renderLiveRoomChatFeed([]);
+
+  let initialChatSnapshot = true;
+  let lastSeenRoomMsgId = null;
+  const chatQ = query(collection(db, 'rooms', roomCode, 'messages'), orderBy('createdAt', 'desc'), limit(30));
+  roomChatUnsub = onSnapshot(
+    chatQ,
+    (snap) => {
+      const msgs = snap.docs.map((d) => d.data({ serverTimestamps: 'estimate' }));
+      const ordered = renderLiveRoomChatFeed(msgs);
+      const newest = ordered[ordered.length - 1];
+      if (
+        !initialChatSnapshot &&
+        newest &&
+        newest.msgId !== lastSeenRoomMsgId &&
+        newest.senderUid !== currentUser.uid &&
+        !getBlockedSet().has(newest.senderUid) &&
+        !window.liveMutedPeerUids.has(newest.senderUid)
+      ) {
+        if (typeof state !== 'undefined' && state.inMatch) {
+          if (typeof showPlayerSpeech === 'function') {
+            showPlayerSpeech(newest.seat, { icon: '', label: String(newest.text || '').slice(0, 34) });
+          }
+          const drawerOpen = document.getElementById('chat-drawer')?.classList.contains('open');
+          const livePanelOpen = document.getElementById('match-live-chat-panel')?.style.display === 'flex';
+          if (!drawerOpen || !livePanelOpen) {
+            matchUnreadChatCount += 1;
+            updateMatchChatUnreadBadges();
+          }
+        }
+        if (typeof sfx !== 'undefined' && sfx.playMessageChime) sfx.playMessageChime();
+      }
+      if (newest?.msgId) lastSeenRoomMsgId = newest.msgId;
+      initialChatSnapshot = false;
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, `rooms/${roomCode}/messages`);
+    }
+  );
+}
+
 window.sendLiveRoomChatMessage = async function (text) {
-  if (!db || !currentUser || !socialRoomCode) return;
+  if (!db || !currentUser) {
+    showRoyalToast('Sign in with Email to chat in Live Rooms!', SVG_ICONS.chat);
+    return false;
+  }
+  const targetRoomCode = socialRoomCode || (typeof state !== 'undefined' ? state.liveRoomCode : null) || activeRoomCode;
+  if (!targetRoomCode) {
+    showRoyalToast('Join or open a Live Room first!', SVG_ICONS.antenna);
+    return false;
+  }
   const cleanText = String(text || '').trim().slice(0, 140);
-  if (!cleanText) return;
+  if (!cleanText) return false;
+
+  let mySeat = socialMySeat;
+  if (typeof state !== 'undefined' && state.liveRoomActive && state.inMatch) {
+    mySeat = state.liveMySeat;
+  } else if (activeRoomDoc && Array.isArray(activeRoomDoc.seats)) {
+    const idx = activeRoomDoc.seats.findIndex((s) => s && s.uid === currentUser.uid);
+    if (idx >= 0) mySeat = idx;
+  }
 
   const prof = getActiveProfile();
   const senderName = String(prof.name || currentUser.displayName || 'Sultan').trim().slice(0, 32) || 'Sultan';
   const msgId = `rm_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  const path = `rooms/${socialRoomCode}/messages/${msgId}`;
+  const path = `rooms/${targetRoomCode}/messages/${msgId}`;
   try {
-    await setDoc(doc(db, 'rooms', socialRoomCode, 'messages', msgId), {
+    await setDoc(doc(db, 'rooms', targetRoomCode, 'messages', msgId), {
       msgId,
       senderUid: currentUser.uid,
       senderName,
-      seat: Math.max(0, Math.min(3, Math.floor(Number(socialMySeat || 0)))),
+      seat: Math.max(0, Math.min(3, Math.floor(Number(mySeat || 0)))),
       text: cleanText,
       createdAt: serverTimestamp()
     });
+    ensureRoomChatSubscribed(targetRoomCode, mySeat);
+    return true;
   } catch (error) {
+    showRoyalToast('Could not send room message. Please try again.', SVG_ICONS.chat);
     handleFirestoreError(error, OperationType.CREATE, path);
+    return false;
   }
 };
 
@@ -3202,31 +3404,12 @@ window.liveRoomInitSocial = async function (roomCode, mySeat, _seats) {
 
   socialRoomCode = roomCode;
   socialMySeat = Math.max(0, Math.min(3, Math.floor(Number(mySeat || 0))));
+  matchUnreadChatCount = 0;
+  updateMatchChatUnreadBadges();
   setCloudOnlineStatus('in_match');
 
   // 1. Live Room Chat Listener
-  let initialChatSnapshot = true;
-  const chatQ = query(collection(db, 'rooms', roomCode, 'messages'), orderBy('createdAt', 'desc'), limit(30));
-  roomChatUnsub = onSnapshot(
-    chatQ,
-    (snap) => {
-      const msgs = snap.docs.map((d) => d.data());
-      renderLiveRoomChatFeed(msgs);
-      const newest = msgs[0];
-      if (!initialChatSnapshot && newest && newest.senderUid !== currentUser.uid) {
-        if (!getBlockedSet().has(newest.senderUid) && !window.liveMutedPeerUids.has(newest.senderUid)) {
-          if (typeof showPlayerSpeech === 'function') {
-            showPlayerSpeech(newest.seat, { icon: '', label: String(newest.text || '').slice(0, 34) });
-          }
-          if (typeof sfx !== 'undefined' && sfx.playMessageChime) sfx.playMessageChime();
-        }
-      }
-      initialChatSnapshot = false;
-    },
-    (error) => {
-      handleFirestoreError(error, OperationType.LIST, `rooms/${roomCode}/messages`);
-    }
-  );
+  ensureRoomChatSubscribed(roomCode, socialMySeat);
 
   // 2. Register Self as Voice Peer
   const myPeerRef = doc(db, 'rooms', roomCode, 'voicePeers', currentUser.uid);
@@ -3327,6 +3510,9 @@ window.liveRoomInitSocial = async function (roomCode, mySeat, _seats) {
 window.liveRoomTeardownSocial = function (keepOnlineMatchStatus = false) {
   const prevCode = socialRoomCode;
   if (roomChatUnsub) { roomChatUnsub(); roomChatUnsub = null; }
+  subscribedChatRoomCode = null;
+  matchUnreadChatCount = 0;
+  updateMatchChatUnreadBadges();
   if (voicePeersUnsub) { voicePeersUnsub(); voicePeersUnsub = null; }
   if (voiceSignalsUnsub) { voiceSignalsUnsub(); voiceSignalsUnsub = null; }
   if (voiceMeterTimer) { clearInterval(voiceMeterTimer); voiceMeterTimer = null; }

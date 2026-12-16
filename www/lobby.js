@@ -259,11 +259,23 @@ function populateStaticVectors() {
   document.getElementById('dm-chat-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const inp = document.getElementById('dm-chat-input');
+    const btn = document.getElementById('btn-dm-send');
     const txt = String(inp?.value || '').trim();
     if (!txt) return;
-    if (inp) inp.value = '';
-    if (typeof window.sendFriendDmMessage === 'function') {
-      await window.sendFriendDmMessage(txt);
+    if (btn) btn.disabled = true;
+    let sent = false;
+    try {
+      if (typeof window.sendFriendDmMessage === 'function') {
+        sent = Boolean(await window.sendFriendDmMessage(txt));
+      }
+    } catch (_err) {
+      sent = false;
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+    if (sent && inp) {
+      inp.value = '';
+      inp.focus();
     }
   });
 
@@ -341,16 +353,32 @@ function populateStaticVectors() {
     });
   });
 
-  document.getElementById('match-live-chat-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const inp = document.getElementById('match-live-chat-input');
-    const txt = String(inp?.value || '').trim();
-    if (!txt) return;
-    if (inp) inp.value = '';
-    if (typeof window.sendLiveRoomChatMessage === 'function') {
-      await window.sendLiveRoomChatMessage(txt);
-    }
-  });
+  const bindRoomChatForm = (formId, inputId, btnId) => {
+    document.getElementById(formId)?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const inp = document.getElementById(inputId);
+      const btn = btnId ? document.getElementById(btnId) : null;
+      const txt = String(inp?.value || '').trim();
+      if (!txt) return;
+      if (btn) btn.disabled = true;
+      let sent = false;
+      try {
+        if (typeof window.sendLiveRoomChatMessage === 'function') {
+          sent = Boolean(await window.sendLiveRoomChatMessage(txt));
+        }
+      } catch (_err) {
+        sent = false;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+      if (sent && inp) {
+        inp.value = '';
+        inp.focus();
+      }
+    });
+  };
+  bindRoomChatForm('match-live-chat-form', 'match-live-chat-input', null);
+  bindRoomChatForm('room-live-chat-form', 'room-live-chat-input', 'btn-room-chat-send');
 
   document.getElementById('btn-open-privacy')?.addEventListener('click', () => {
     document.getElementById('modal-privacy').classList.add('open');
@@ -1083,6 +1111,9 @@ function setActiveMatchDrawerTab(tab) {
   const voicePanel = document.getElementById('match-live-voice-panel');
   if (stickerGrid) stickerGrid.style.display = activeMatchDrawerTab === 'stickers' ? 'grid' : 'none';
   if (chatPanel) chatPanel.style.display = activeMatchDrawerTab === 'text' ? 'flex' : 'none';
+  if (activeMatchDrawerTab === 'text' && typeof window.clearMatchChatUnread === 'function') {
+    window.clearMatchChatUnread();
+  }
   if (voicePanel) {
     voicePanel.style.display = activeMatchDrawerTab === 'voice' ? 'flex' : 'none';
     if (activeMatchDrawerTab === 'voice') renderMatchVoicePeersList();
@@ -1117,7 +1148,7 @@ function renderMatchVoicePeersList() {
       <div style="display:flex;align-items:center;gap:7px;min-width:0;">
         <span style="display:inline-flex;border-radius:50%;overflow:hidden;border:1px solid rgba(245,185,50,0.45);flex-shrink:0;">${getRoyalAvatarSvg(s.avatarId || 'sultan', 22)}</span>
         <div style="min-width:0;">
-          <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f8fafc;">${s.name}</div>
+          <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f8fafc;">${escapeSocialText(s.name)}</div>
           <div style="font-size:9.5px;color:${micOn ? '#34d399' : '#94a3b8'};">${micOn ? 'Voice Mic Live' : 'Mic Off'}</div>
         </div>
       </div>
@@ -1165,7 +1196,7 @@ async function handleFriendSearchAndAdd() {
     const matches = await window.searchCloudPlayers(raw);
     if (!resultsEl) return;
     if (!matches || matches.length === 0) {
-      resultsEl.innerHTML = `<div style="font-size:11px;color:#fca5a5;padding:7px;background:rgba(7,13,30,0.75);border-radius:10px;">No player found matching "${raw}". Ask them to share their 6-character #TAG from the Friends screen.</div>`;
+      resultsEl.innerHTML = `<div style="font-size:11px;color:#fca5a5;padding:7px;background:rgba(7,13,30,0.75);border-radius:10px;">No player found matching "${escapeSocialText(raw)}". Ask them to share their 6-character #TAG from the Friends screen.</div>`;
       return;
     }
     resultsEl.innerHTML = '';
@@ -1404,6 +1435,43 @@ function renderSocialInbox() {
     });
   }
 
+  const mutualFriendsList = (window.cloudMutualFriends || []).filter(f => !blockedSet.has(f.uid));
+  if (mutualFriendsList.length > 0) {
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'font-size:10px;font-weight:800;color:#ffd978;letter-spacing:0.6px;margin-top:4px;';
+    hdr.textContent = 'START NEW MESSAGE';
+    container.appendChild(hdr);
+
+    const strip = document.createElement('div');
+    strip.className = 'inbox-quick-friends';
+    mutualFriendsList.forEach(f => {
+      const pInfo = presenceMap[f.uid] || {};
+      const displayName = pInfo.name || f.name || 'Friend';
+      const displayAvatar = pInfo.avatarId || f.avatarId || 'knight';
+      const status = pInfo.onlineStatus || 'offline';
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'inbox-quick-chip';
+      chip.innerHTML = `
+        <span class="friend-status-dot ${status}"></span>
+        <span style="display:inline-flex;border-radius:50%;overflow:hidden;">${getRoyalAvatarSvg(displayAvatar, 18)}</span>
+        <span>${escapeSocialText(displayName)}</span>
+      `;
+      chip.addEventListener('click', () => {
+        if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+        document.getElementById('modal-friends')?.classList.remove('open');
+        window.openFriendDmChat?.({
+          uid: f.uid,
+          name: displayName,
+          avatarId: displayAvatar,
+          onlineStatus: status
+        });
+      });
+      strip.appendChild(chip);
+    });
+    container.appendChild(strip);
+  }
+
   if (threads.length > 0) {
     const hdr = document.createElement('div');
     hdr.style.cssText = 'font-size:10px;font-weight:800;color:#93c5fd;letter-spacing:0.6px;margin-top:4px;';
@@ -1460,13 +1528,15 @@ function renderSocialInbox() {
   if (incomingGifts.length === 0 && pendingInvites.length === 0 && incomingReqs.length === 0 && threads.length === 0) {
     const emptyBox = document.createElement('div');
     emptyBox.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:18px 12px;color:#94a3b8;font-size:12px;line-height:1.45;background:rgba(7,13,30,0.65);border-radius:12px;border:1px dashed rgba(245,185,50,0.3);';
-    emptyBox.innerHTML = `
+    emptyBox.innerHTML = mutualFriendsList.length > 0
+      ? `<div>Tap any friend above to start a 1-on-1 message or send a Live Room challenge!</div>`
+      : `
       <div>Your Royal Inbox is clear. Friend messages, coin gifts, requests, and room invites appear here automatically.</div>
       <button type="button" class="canvas-btn btn-xs" data-btn-style="gold" id="btn-inbox-find-friends">
         <span class="btn-content">Find Friends</span>
       </button>
     `;
-    emptyBox.querySelector('#btn-inbox-find-friends').addEventListener('click', () => {
+    emptyBox.querySelector('#btn-inbox-find-friends')?.addEventListener('click', () => {
       if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
       setActiveFriendsModalTab('friends');
     });
@@ -1524,7 +1594,7 @@ function renderFriendsModal() {
         <div style="display:flex;align-items:center;gap:8px;min-width:0;">
           <span style="display:inline-flex;border-radius:50%;overflow:hidden;border:1px solid rgba(52,211,153,0.6);flex-shrink:0;">${getRoyalAvatarSvg(req.fromAvatar || 'sultan', 28)}</span>
           <div style="min-width:0;">
-            <div style="font-size:12.5px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${req.fromName}</div>
+            <div style="font-size:12.5px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeSocialText(req.fromName)}</div>
             <div style="font-size:9.5px;color:#6ee7b7;font-weight:700;">Wants to be your Royal Friend</div>
           </div>
         </div>
