@@ -19,21 +19,21 @@
 }
 
 .dice-pedestal.pod-dice {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
   border-width: 2px;
   margin-left: 2px;
 }
 
 .dice-pedestal.pod-dice .dice-bounce-wrap {
-  transform: scale(0.68);
+  transform: scale(0.62);
 }
 
 .dice-pedestal.pod-dice .dice-floor-shadow {
   bottom: 3px;
-  width: 28px;
-  height: 7px;
+  width: 24px;
+  height: 6px;
 }
 
 .dice-pedestal.pod-dice .flick-hint-tag {
@@ -48,9 +48,9 @@
 }
 
 .dice-pedestal.pod-dice canvas.dice-aura-canvas {
-  inset: -10px;
-  width: 64px;
-  height: 64px;
+  inset: -9px;
+  width: 58px;
+  height: 58px;
 }
 
 .dice-pedestal.can-roll {

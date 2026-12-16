@@ -135,7 +135,19 @@ const ARMORY_CATALOG = {
     { id: 'classic_pawn', name: 'Imperial Classic Pawn', price: 2200 },
     { id: 'astral_pawn', name: 'Astral Zodiac Pawn', price: 2600 },
     { id: 'cyber_pawn', name: 'Cybernetic Mech Pawn', price: 2900 },
-    { id: 'ocean_pawn', name: 'Atlantis Ocean Pawn', price: 3100 }
+    { id: 'ocean_pawn', name: 'Atlantis Ocean Pawn', price: 3100 },
+    { id: 'phoenix_pawn', name: 'Solar Phoenix [ANIM]', price: 4200, diceId: 'solar_phoenix', isLegendary: true },
+    { id: 'zeus_pawn', name: 'Thunder Zeus [ANIM]', price: 4200, diceId: 'thunder_zeus', isLegendary: true },
+    { id: 'samurai_pawn', name: 'Shadow Samurai [ANIM]', price: 4500, diceId: 'shadow_samurai', isLegendary: true },
+    { id: 'diamond_pawn', name: 'Royal Diamond [ANIM]', price: 4800, diceId: 'royal_diamond', isLegendary: true },
+    { id: 'cobra_pawn', name: 'Emerald Cobra [ANIM]', price: 4400, diceId: 'emerald_cobra', isLegendary: true },
+    { id: 'nebula_pawn', name: 'Cosmic Nebula [ANIM]', price: 4600, diceId: 'cosmic_nebula', isLegendary: true },
+    { id: 'scarab_pawn', name: 'Pharaoh Scarab [ANIM]', price: 4600, diceId: 'pharaoh_scarab', isLegendary: true },
+    { id: 'kitsune_pawn', name: 'Sakura Kitsune [ANIM]', price: 5000, diceId: 'sakura_kitsune', isLegendary: true },
+    { id: 'artist_pawn', name: 'Artist Paint [ANIM]', price: 4500, diceId: 'artist_paint', isLegendary: true },
+    { id: 'wolf_pawn', name: 'Glacial Wolf [ANIM]', price: 4800, diceId: 'glacial_wolf', isLegendary: true },
+    { id: 'lion_pawn', name: 'Imperial Lion [ANIM]', price: 5500, diceId: 'imperial_lion', isLegendary: true },
+    { id: 'mecha_pawn', name: 'Cyber Mecha [ANIM]', price: 5200, diceId: 'cyber_mecha', isLegendary: true }
   ],
   board: [
     { id: 'marble', name: 'Ivory Marble', price: 0, c1: '#fcfaf2', c2: '#e7e0cf', starTile: '#fef3c7', line: '#cbd5e1' },
@@ -288,7 +300,8 @@ const lobbyScreen = document.getElementById('lobby-screen');
 const gameScreen = document.getElementById('game-screen');
 const boardContainer = document.getElementById('board-container');
 const canvas = document.getElementById('ludo-board');
-const ctx = canvas.getContext('2d');
+let ctx = canvas.getContext('2d');
+const mainBoardCtx = ctx;
 const dicePedestals = [0, 1, 2, 3].map(i => document.getElementById(`dice-pedestal-${i}`));
 const diceAuraCanvases = [0, 1, 2, 3].map(i => document.getElementById(`dice-aura-canvas-${i}`));
 const dactxs = diceAuraCanvases.map(c => c ? c.getContext('2d') : null);

@@ -450,6 +450,7 @@ function startMatch(liveConfig = null) {
   } catch (_e) {}
 
   resizeBoardCanvas();
+  requestAnimationFrame(() => resizeBoardCanvas());
   refreshAllCanvasButtons();
   const initialTurn = (restore && typeof restore.currentTurn === 'number' && state.seats[restore.currentTurn]?.active)
     ? restore.currentTurn
@@ -598,6 +599,7 @@ window.startSpectateMatch = function (room) {
   }
 
   resizeBoardCanvas();
+  requestAnimationFrame(() => resizeBoardCanvas());
   refreshAllCanvasButtons();
   const initialTurn = (typeof room.currentTurn === 'number' && state.seats[room.currentTurn]?.active)
     ? room.currentTurn
@@ -900,12 +902,21 @@ function finishMoveResolution(playerId, movedToken, bonusRoll) {
       );
 
       if (victims.length > 0) {
-        sfx.captureBlast();
-        triggerScreenShake(10);
+        const attackerPawnStyle = (typeof getSeatEquippedPawn === 'function')
+          ? getSeatEquippedPawn(playerId)
+          : (prof?.equipped?.pawn || 'royal');
+        const pawnKillCfg = (typeof LEGENDARY_PAWN_CONFIG !== 'undefined') ? LEGENDARY_PAWN_CONFIG[attackerPawnStyle] : null;
+        if (typeof sfx.playPawnKillSound === 'function') sfx.playPawnKillSound(attackerPawnStyle);
+        else sfx.captureBlast();
+        triggerScreenShake(11);
         triggerKillCam(gx, gy, 1.35, 70);
-        spawnBoardParticles(gx, gy, PLAYERS_META[victims[0].playerId].primary, 28);
-        spawnShockwave(gx, gy, '#ef3340', 3.6);
-        spawnCallout(gx, gy - 0.55, 'KILL CAM! +1 ROLL', '#fca5a5');
+        spawnBoardParticles(gx, gy, pawnKillCfg ? pawnKillCfg.accent : PLAYERS_META[victims[0].playerId].primary, 32);
+        spawnShockwave(gx, gy, pawnKillCfg ? pawnKillCfg.glow : '#ef3340', 3.8);
+        spawnCallout(gx, gy - 0.55, pawnKillCfg ? pawnKillCfg.callout : 'KILL CAM! +1 ROLL', pawnKillCfg ? pawnKillCfg.glow : '#fca5a5');
+        const fxOverlay = document.getElementById('board-six-fx-canvas');
+        if (typeof playPawnKillFX === 'function' && fxOverlay) {
+          playPawnKillFX(attackerPawnStyle, (gx + 0.5) / 15, (gy + 0.5) / 15, fxOverlay, { scale: 0.24, accent: PLAYERS_META[playerId].primary });
+        }
 
         const [yx0, yy0] = getStepGridPos(victims[0].playerId, victims[0].tokenIdx, -1);
         state.bestCaptureEvent = {
@@ -988,14 +999,28 @@ function checkVictoryCondition(playerId) {
 function endMatch(finalOrder) {
   state.phase = 'GAMEOVER';
   clearTurnTimers();
-  sfx.victoryFanfare();
-  launchConfetti();
-  spawnFireworkBurst(7.5, 7.5);
 
   const prof = getActiveProfile();
   const winnerId = finalOrder[0];
   const activeSeats = [0, 1, 2, 3].filter(i => state.seats[i].active);
   const nextBtnEl = document.getElementById('btn-victory-next');
+  const humanSeatForFx = state.spectating ? winnerId : findLocalHumanSeat();
+  const didHumanWin = state.spectating
+    ? true
+    : (state.mode === '2V2' ? areTeammates(winnerId, humanSeatForFx) : (winnerId === humanSeatForFx));
+
+  if (typeof sfx.victoryFanfare === 'function') sfx.victoryFanfare(didHumanWin);
+  launchConfetti(didHumanWin);
+  spawnFireworkBurst(7.5, 7.5);
+  if (didHumanWin) {
+    setTimeout(() => { spawnFireworkBurst(3.5, 3.5); spawnShockwave(7.5, 7.5, '#fde047', 6.5); }, 320);
+    setTimeout(() => { spawnFireworkBurst(11.5, 3.5); }, 640);
+    setTimeout(() => { spawnFireworkBurst(7.5, 11.5); }, 980);
+  }
+  const trophyStage = document.getElementById('victory-trophy-stage');
+  const crownBadge = document.getElementById('victory-crown-badge');
+  if (trophyStage) trophyStage.classList.toggle('is-loss', !didHumanWin);
+  if (crownBadge) crownBadge.innerHTML = didHumanWin ? '&#9813;' : '&#9814;';
 
   if (state.spectating) {
     document.getElementById('victory-headline').textContent = `${state.seats[winnerId].name.toUpperCase()} WINS!`;
@@ -1231,35 +1256,114 @@ function showPlayerSpeech(pid, sticker) {
 const confettiCanvas = document.getElementById('confetti-canvas');
 const cctx = confettiCanvas.getContext('2d');
 let confettiPieces = [];
+let victoryFireworkSparks = [];
+let confettiCanvasCleared = true;
 
-function launchConfetti() {
+function clearConfettiCanvas() {
+  confettiPieces = [];
+  victoryFireworkSparks = [];
+  if (!confettiCanvasCleared) {
+    cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+    confettiCanvasCleared = true;
+  }
+}
+
+function spawnOverlayFirework(x, y, colors) {
+  const col = colors[Math.floor(Math.random() * colors.length)];
+  confettiCanvasCleared = false;
+  for (let i = 0; i < 32; i++) {
+    const a = (i / 32) * Math.PI * 2 + (Math.random() - 0.5) * 0.2;
+    const spd = 2.2 + Math.random() * 5.2;
+    victoryFireworkSparks.push({
+      x,
+      y,
+      vx: Math.cos(a) * spd,
+      vy: Math.sin(a) * spd - 0.8,
+      r: 2.2 + Math.random() * 3.0,
+      life: 1.0,
+      decay: 0.016 + Math.random() * 0.014,
+      color: i % 3 === 0 ? '#fffbeb' : col
+    });
+  }
+}
+
+function launchConfetti(isWinner = true) {
   confettiCanvas.width = window.innerWidth;
   confettiCanvas.height = window.innerHeight;
-  const colors = ['#f5b932', '#ef3340', '#10b981', '#3b82f6', '#fff3b0'];
-  confettiPieces = Array.from({ length: 110 }, () => ({
+  confettiCanvasCleared = false;
+  const colors = isWinner
+    ? ['#fde047', '#f5b932', '#ef3340', '#10b981', '#38bdf8', '#f472b6']
+    : ['#94a3b8', '#cbd5e1', '#64748b', '#fde68a'];
+  confettiPieces = Array.from({ length: isWinner ? 150 : 45 }, () => ({
     x: Math.random() * confettiCanvas.width,
-    y: -20 - Math.random() * 220,
-    vx: (Math.random() - 0.5) * 3.5,
-    vy: 2.6 + Math.random() * 3.6,
-    size: 5 + Math.random() * 6,
+    y: -20 - Math.random() * 320,
+    vx: (Math.random() - 0.5) * 4.2,
+    vy: 2.8 + Math.random() * 4.2,
+    size: 6 + Math.random() * 7,
     rot: Math.random() * Math.PI * 2,
-    vrot: (Math.random() - 0.5) * 0.16,
+    vrot: (Math.random() - 0.5) * 0.18,
+    shape: isWinner && Math.random() < 0.22 ? 'coin' : 'ribbon',
     color: colors[Math.floor(Math.random() * colors.length)]
   }));
+  victoryFireworkSparks = [];
+  if (isWinner) {
+    [0, 340, 720, 1180, 1650].forEach((ms) => {
+      setTimeout(() => {
+        if (!document.getElementById('modal-victory')?.classList.contains('open')) return;
+        spawnOverlayFirework(
+          confettiCanvas.width * (0.18 + Math.random() * 0.64),
+          confettiCanvas.height * (0.14 + Math.random() * 0.36),
+          colors
+        );
+      }, ms);
+    });
+  }
 }
 
 function updateConfetti() {
-  if (confettiPieces.length === 0) return;
+  if (confettiPieces.length === 0 && victoryFireworkSparks.length === 0) {
+    if (!confettiCanvasCleared) {
+      cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      confettiCanvasCleared = true;
+    }
+    return;
+  }
   cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
   for (let i = confettiPieces.length - 1; i >= 0; i--) {
     const p = confettiPieces[i];
     p.x += p.vx; p.y += p.vy; p.rot += p.vrot;
-    if (p.y > confettiCanvas.height + 20) { confettiPieces.splice(i, 1); continue; }
+    if (p.y > confettiCanvas.height + 24) { confettiPieces.splice(i, 1); continue; }
     cctx.save();
     cctx.translate(p.x, p.y);
     cctx.rotate(p.rot);
-    cctx.fillStyle = p.color;
-    cctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+    if (p.shape === 'coin') {
+      cctx.beginPath();
+      cctx.arc(0, 0, p.size * 0.52, 0, Math.PI * 2);
+      cctx.fillStyle = '#fde047';
+      cctx.fill();
+      cctx.strokeStyle = '#b45309';
+      cctx.lineWidth = 1.4;
+      cctx.stroke();
+    } else {
+      cctx.fillStyle = p.color;
+      cctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+    }
+    cctx.restore();
+  }
+  for (let i = victoryFireworkSparks.length - 1; i >= 0; i--) {
+    const fw = victoryFireworkSparks[i];
+    fw.x += fw.vx;
+    fw.y += fw.vy;
+    fw.vy += 0.09;
+    fw.life -= fw.decay;
+    if (fw.life <= 0) { victoryFireworkSparks.splice(i, 1); continue; }
+    cctx.save();
+    cctx.globalCompositeOperation = 'lighter';
+    cctx.globalAlpha = Math.max(0, fw.life);
+    cctx.fillStyle = fw.color;
+    cctx.beginPath();
+    cctx.arc(fw.x, fw.y, fw.r * fw.life, 0, Math.PI * 2);
+    cctx.fill();
     cctx.restore();
   }
 }
@@ -1542,6 +1646,7 @@ function bindEvents() {
 
   document.getElementById('btn-victory-lobby').addEventListener('click', () => {
     if (replayAnimId) cancelAnimationFrame(replayAnimId);
+    clearConfettiCanvas();
     document.getElementById('modal-victory').classList.remove('open');
     if (state.spectating && typeof window.leaveSpectateMatch === 'function') {
       window.leaveSpectateMatch();
@@ -1571,6 +1676,7 @@ function bindEvents() {
 
   document.getElementById('btn-victory-next').addEventListener('click', () => {
     if (replayAnimId) cancelAnimationFrame(replayAnimId);
+    clearConfettiCanvas();
     document.getElementById('modal-victory').classList.remove('open');
     if (state.liveRoomActive) {
       const prevCode = state.liveRoomCode;
@@ -1608,6 +1714,14 @@ function bindEvents() {
     resizeBackdropCanvas();
     if (gameScreen.classList.contains('active')) resizeBoardCanvas();
     refreshAllCanvasButtons();
+  });
+
+  window.addEventListener('orientationchange', () => {
+    setTimeout(() => {
+      resizeBackdropCanvas();
+      if (gameScreen.classList.contains('active')) resizeBoardCanvas();
+      refreshAllCanvasButtons();
+    }, 120);
   });
 }
 

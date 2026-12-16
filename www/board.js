@@ -7,12 +7,19 @@ let boardPixelSize = 380;
 let cellSize = 380 / 15;
 
 function resizeBoardCanvas() {
-  const rect = boardContainer.getBoundingClientRect();
-  const cssSize = Math.max(220, Math.round(rect.width - 16));
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = cssSize * dpr;
-  canvas.height = cssSize * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const rect = canvas.getBoundingClientRect();
+  let cssSize = rect.width > 40 ? Math.round(rect.width) : 0;
+  if (!cssSize && boardContainer) {
+    const cRect = boardContainer.getBoundingClientRect();
+    const cs = getComputedStyle(boardContainer);
+    const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    cssSize = Math.round(cRect.width - padX);
+  }
+  cssSize = Math.max(220, cssSize);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  canvas.width = Math.round(cssSize * dpr);
+  canvas.height = Math.round(cssSize * dpr);
+  mainBoardCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   boardPixelSize = cssSize;
   cellSize = cssSize / 15;
 }
@@ -61,12 +68,12 @@ function drawPolygonStar(targetCtx, cx, cy, spikes, outerR, innerR, fill, stroke
   targetCtx.restore();
 }
 
-function drawArrow(cx, cy, dir, color) {
+function drawArrow(cx, cy, dir, color, cSize = cellSize) {
   ctx.save();
   ctx.translate(cx, cy);
   const rot = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[dir] || 0;
   ctx.rotate(rot);
-  const s = cellSize * 0.28;
+  const s = cSize * 0.28;
   ctx.beginPath();
   ctx.moveTo(-s, -s * 0.65);
   ctx.lineTo(s * 0.85, 0);
@@ -1643,6 +1650,10 @@ function drawAtlantisOceanYard(yardIdx, x0, y0, c, slots) {
 }
 
 function drawSculpted3DPawn(px, py, baseY, r, meta, pawnStyle, hopHeight, stretchX = 1, stretchY = 1) {
+  if (typeof isLegendaryPawnSkin === 'function' && isLegendaryPawnSkin(pawnStyle) && typeof drawAnimatedPawnBadgeOnCtx === 'function') {
+    drawAnimatedPawnBadgeOnCtx(ctx, px, py, baseY, r, meta, pawnStyle, hopHeight, stretchX, stretchY, state.animPulse || 0);
+    return;
+  }
   ctx.beginPath();
   ctx.ellipse(px, baseY + r * 0.22, r * (1.05 - hopHeight * 0.24), r * (0.68 - hopHeight * 0.16), 0, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
@@ -1796,31 +1807,9 @@ function drawSculpted3DPawn(px, py, baseY, r, meta, pawnStyle, hopHeight, stretc
   ctx.restore();
 }
 
-function renderBoard() {
-  const S = boardPixelSize;
-  const c = cellSize;
-  ctx.clearRect(0, 0, S, S);
-
-  if (state.camHoldFrames > 0) {
-    state.camHoldFrames--;
-  } else {
-    state.camTargetZoom = 1.0;
-    state.camFocusX += (7.5 - state.camFocusX) * 0.08;
-    state.camFocusY += (7.5 - state.camFocusY) * 0.08;
-  }
-  state.camZoom += (state.camTargetZoom - state.camZoom) * 0.12;
-
-  ctx.save();
-  if (state.camZoom > 1.003) {
-    const fx = state.camFocusX * c;
-    const fy = state.camFocusY * c;
-    ctx.translate(fx, fy);
-    ctx.scale(state.camZoom, state.camZoom);
-    ctx.translate(-fx, -fy);
-  }
-
-  const prof = getActiveProfile();
-  const boardTheme = ARMORY_CATALOG.board.find(b => b.id === prof.equipped.board) || ARMORY_CATALOG.board[0];
+function drawFullMatchBoardScene(S, boardThemeId, opts = {}) {
+  const c = S / 15;
+  const boardTheme = ARMORY_CATALOG.board.find(b => b.id === boardThemeId) || ARMORY_CATALOG.board[0];
   const noTexThemes = new Set(['winter_crystal', 'desert_oasis', 'celestial_cosmos', 'cybernetic_mech', 'atlantis_ocean']);
   const surfaceTex = PBR_TEXTURES[boardTheme.id] || (noTexThemes.has(boardTheme.id) ? null : PBR_TEXTURES.marble);
 
@@ -1947,35 +1936,35 @@ function renderBoard() {
   });
 
   if (boardTheme.id === 'winter_crystal') {
-    drawArrow(0.5 * c, 7.5 * c, 'right', '#e64556');
-    drawArrow(7.5 * c, 0.5 * c, 'down', '#38b882');
-    drawArrow(14.5 * c, 7.5 * c, 'left', '#ebad34');
-    drawArrow(7.5 * c, 14.5 * c, 'up', '#3d94e0');
+    drawArrow(0.5 * c, 7.5 * c, 'right', '#e64556', c);
+    drawArrow(7.5 * c, 0.5 * c, 'down', '#38b882', c);
+    drawArrow(14.5 * c, 7.5 * c, 'left', '#ebad34', c);
+    drawArrow(7.5 * c, 14.5 * c, 'up', '#3d94e0', c);
   } else if (boardTheme.id === 'atlantis_ocean') {
-    drawArrow(0.5 * c, 7.5 * c, 'right', '#e85d4f');
-    drawArrow(7.5 * c, 0.5 * c, 'down', '#42bf84');
-    drawArrow(14.5 * c, 7.5 * c, 'left', '#f2ba38');
-    drawArrow(7.5 * c, 14.5 * c, 'up', '#4db8ff');
+    drawArrow(0.5 * c, 7.5 * c, 'right', '#e85d4f', c);
+    drawArrow(7.5 * c, 0.5 * c, 'down', '#42bf84', c);
+    drawArrow(14.5 * c, 7.5 * c, 'left', '#f2ba38', c);
+    drawArrow(7.5 * c, 14.5 * c, 'up', '#4db8ff', c);
   } else if (boardTheme.id === 'cybernetic_mech') {
-    drawArrow(0.5 * c, 7.5 * c, 'right', '#ff5260');
-    drawArrow(7.5 * c, 0.5 * c, 'down', '#47ff94');
-    drawArrow(14.5 * c, 7.5 * c, 'left', '#ffd24d');
-    drawArrow(7.5 * c, 14.5 * c, 'up', '#57c7ff');
+    drawArrow(0.5 * c, 7.5 * c, 'right', '#ff5260', c);
+    drawArrow(7.5 * c, 0.5 * c, 'down', '#47ff94', c);
+    drawArrow(14.5 * c, 7.5 * c, 'left', '#ffd24d', c);
+    drawArrow(7.5 * c, 14.5 * c, 'up', '#57c7ff', c);
   } else if (boardTheme.id === 'celestial_cosmos') {
-    drawArrow(0.5 * c, 7.5 * c, 'right', '#ff6b7a');
-    drawArrow(7.5 * c, 0.5 * c, 'down', '#5ce6a6');
-    drawArrow(14.5 * c, 7.5 * c, 'left', '#ffd666');
-    drawArrow(7.5 * c, 14.5 * c, 'up', '#66b8ff');
+    drawArrow(0.5 * c, 7.5 * c, 'right', '#ff6b7a', c);
+    drawArrow(7.5 * c, 0.5 * c, 'down', '#5ce6a6', c);
+    drawArrow(14.5 * c, 7.5 * c, 'left', '#ffd666', c);
+    drawArrow(7.5 * c, 14.5 * c, 'up', '#66b8ff', c);
   } else if (boardTheme.id === 'desert_oasis') {
-    drawArrow(0.5 * c, 7.5 * c, 'right', '#b86b35');
-    drawArrow(7.5 * c, 0.5 * c, 'down', '#b86b35');
-    drawArrow(14.5 * c, 7.5 * c, 'left', '#d99b26');
-    drawArrow(7.5 * c, 14.5 * c, 'up', '#b86b35');
+    drawArrow(0.5 * c, 7.5 * c, 'right', '#b86b35', c);
+    drawArrow(7.5 * c, 0.5 * c, 'down', '#b86b35', c);
+    drawArrow(14.5 * c, 7.5 * c, 'left', '#d99b26', c);
+    drawArrow(7.5 * c, 14.5 * c, 'up', '#b86b35', c);
   } else {
-    drawArrow(0.5 * c, 7.5 * c, 'right', '#ef3340');
-    drawArrow(7.5 * c, 0.5 * c, 'down', '#10b981');
-    drawArrow(14.5 * c, 7.5 * c, 'left', '#f59e0b');
-    drawArrow(7.5 * c, 14.5 * c, 'up', '#3b82f6');
+    drawArrow(0.5 * c, 7.5 * c, 'right', '#ef3340', c);
+    drawArrow(7.5 * c, 0.5 * c, 'down', '#10b981', c);
+    drawArrow(14.5 * c, 7.5 * c, 'left', '#f59e0b', c);
+    drawArrow(7.5 * c, 14.5 * c, 'up', '#3b82f6', c);
   }
 
   const drawYard = (yardIdx, x0, y0, primary, dark, slots) => {
@@ -2230,6 +2219,102 @@ function renderBoard() {
     ctx.stroke();
     drawVectorCrownOnCtx(ctx, cx, cy, c * 0.48, state.animPulse * 0.055);
   }
+
+  if (opts.showSamplePawns) {
+    const pStyle = opts.pawnStyle || 'royal';
+    const trackOffsets = [4, 17, 30, 43];
+    for (let pid = 0; pid < 4; pid++) {
+      const meta = PLAYERS_META[pid];
+      const slots = YARD_SLOTS[pid];
+      for (let ti = 0; ti < 3; ti++) {
+        const [gx, gy] = slots[ti];
+        drawSculpted3DPawn(gx * c, gy * c, gy * c, c * 0.37, meta, pStyle, 0, 1, 1);
+      }
+      const trIdx = trackOffsets[pid] % 52;
+      const [tgx, tgy] = OUTER_TRACK[trIdx];
+      const bob = pid === 0 ? Math.abs(Math.sin(state.animPulse * 0.1)) * (c * 0.14) : 0;
+      const tx = (tgx + 0.5) * c;
+      const baseY = (tgy + 0.5) * c;
+      drawSculpted3DPawn(tx, baseY - bob, baseY, c * 0.37, meta, pStyle, bob / Math.max(1, c * 0.32), 1, 1);
+    }
+  }
+}
+
+const REAL_BOARD_THUMB_CACHE = {};
+
+function getRealBoardThumbnailCanvas(boardThemeId) {
+  const noTexThemes = new Set(['winter_crystal', 'desert_oasis', 'celestial_cosmos', 'cybernetic_mech', 'atlantis_ocean']);
+  const hasTex = Boolean(noTexThemes.has(boardThemeId) || PBR_TEXTURES[boardThemeId] || PBR_TEXTURES.marble);
+  const cached = REAL_BOARD_THUMB_CACHE[boardThemeId];
+  if (cached && (!hasTex || cached.hasTex)) {
+    return cached.canvas;
+  }
+
+  const S = 360;
+  const off = document.createElement('canvas');
+  off.width = S;
+  off.height = S;
+  const octx = off.getContext('2d');
+  const prevCtx = ctx;
+  try {
+    ctx = octx;
+    drawFullMatchBoardScene(S, boardThemeId, { showSamplePawns: false });
+  } finally {
+    ctx = prevCtx;
+  }
+  REAL_BOARD_THUMB_CACHE[boardThemeId] = { canvas: off, hasTex };
+  return off;
+}
+
+function renderRealBoardToCanvas(targetCanvas, boardThemeId, cssSize, opts = {}) {
+  if (!targetCanvas) return;
+  const dpr = Math.min(window.devicePixelRatio || 2, 2);
+  const targetPx = Math.round(cssSize * dpr);
+  if (targetCanvas.width !== targetPx || targetCanvas.height !== targetPx) {
+    targetCanvas.width = targetPx;
+    targetCanvas.height = targetPx;
+  }
+  const tctx = targetCanvas.getContext('2d');
+  const prevCtx = ctx;
+  try {
+    tctx.save();
+    tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    tctx.clearRect(0, 0, cssSize, cssSize);
+    ctx = tctx;
+    drawFullMatchBoardScene(cssSize, boardThemeId, opts);
+    tctx.restore();
+  } finally {
+    ctx = prevCtx;
+  }
+}
+
+function renderBoard() {
+  ctx = mainBoardCtx;
+  const S = boardPixelSize;
+  const c = cellSize;
+  ctx.clearRect(0, 0, S, S);
+
+  if (state.camHoldFrames > 0) {
+    state.camHoldFrames--;
+  } else {
+    state.camTargetZoom = 1.0;
+    state.camFocusX += (7.5 - state.camFocusX) * 0.08;
+    state.camFocusY += (7.5 - state.camFocusY) * 0.08;
+  }
+  state.camZoom += (state.camTargetZoom - state.camZoom) * 0.12;
+
+  ctx.save();
+  if (state.camZoom > 1.003) {
+    const fx = state.camFocusX * c;
+    const fy = state.camFocusY * c;
+    ctx.translate(fx, fy);
+    ctx.scale(state.camZoom, state.camZoom);
+    ctx.translate(-fx, -fy);
+  }
+
+  const prof = getActiveProfile();
+  const boardTheme = ARMORY_CATALOG.board.find(b => b.id === prof.equipped.board) || ARMORY_CATALOG.board[0];
+  drawFullMatchBoardScene(S, boardTheme.id, { showSamplePawns: false });
 
   if (state.phase === 'SELECT' && (typeof canLocalControlSeat === 'function' ? canLocalControlSeat(state.currentTurn) : !isSeatControlledByAI(state.currentTurn)) && state.hoveredTokenIdx !== null) {
     const previewTok = getToken(state.currentTurn, state.hoveredTokenIdx);

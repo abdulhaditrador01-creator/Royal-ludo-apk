@@ -1748,167 +1748,39 @@ function renderQuestsAndVault() {
 let activeArmoryTab = 'dice';
 
 function drawMiniatureBoardPreview(pctx, item, w, h) {
-  const padX = 12, padY = 4;
-  const size = Math.min(w - padX * 2, h - padY * 2);
+  const size = Math.min(w - 14, h - 4);
   const bx = (w - size) / 2;
   const by = (h - size) / 2;
-  const cell = size / 15;
-
-  const palettes = {
-    marble:          { bg: '#fcfaf2', grid: '#cbd5e1', frame: '#f5b932', q: ['#ef3340', '#10b981', '#f59e0b', '#3b82f6'], home: ['#ef3340', '#10b981', '#f59e0b', '#3b82f6'], star: '#fde68a' },
-    winter_crystal:  { bg: '#262352', grid: '#5a8bb8', frame: '#93e1ff', q: ['#cf3648', '#2fa374', '#e3a62b', '#3888d1'], home: ['#e04f5f', '#3ec48d', '#f5be42', '#4da3f0'], star: '#bde8ff' },
-    atlantis_ocean:  { bg: '#0b2d4a', grid: '#286485', frame: '#ffd369', q: ['#cf634e', '#48a888', '#e8c882', '#1a588f'], home: ['#e87861', '#5cc9a4', '#f7da97', '#2b7bc2'], star: '#4dc4ff' },
-    cybernetic_mech: { bg: '#131820', grid: '#2f3d4d', frame: '#47bdff', q: ['#a32629', '#324f40', '#9c6e1e', '#324966'], home: ['#ef4444', '#10b981', '#f59e0b', '#38bdf8'], star: '#47bdff' },
-    celestial_cosmos:{ bg: '#151936', grid: '#463f6e', frame: '#eab854', q: ['#8c2438', '#1d6654', '#694c1d', '#1e427a'], home: ['#d93856', '#2aa889', '#d49a35', '#3474d9'], star: '#fde047' },
-    desert_oasis:    { bg: '#f6e7c4', grid: '#b89258', frame: '#d97706', q: ['#d47b50', '#6d9c58', '#ecc46d', '#3c7bb5'], home: ['#e0875c', '#7eb366', '#f5cf76', '#4a8ecc'], star: '#fde68a' },
-    cyber:           { bg: '#334155', grid: '#0f172a', frame: '#94a3b8', q: ['#dc2626', '#059669', '#d97706', '#2563eb'], home: ['#ef4444', '#10b981', '#f59e0b', '#3b82f6'], star: '#38bdf8' },
-    forest:          { bg: '#5a6347', grid: '#29301e', frame: '#a3b87c', q: ['#b84339', '#3d7a47', '#c99336', '#3b6c8c'], home: ['#d95348', '#4fa35d', '#e8ad46', '#4a89b3'], star: '#fef08a' },
-    glacier:         { bg: '#e0f2fe', grid: '#7dd3fc', frame: '#0284c7', q: ['#f43f5e', '#14b8a6', '#f59e0b', '#0284c7'], home: ['#fb7185', '#2dd4bf', '#fbbf24', '#38bdf8'], star: '#bae6fd' },
-    oasis:           { bg: '#f3e1b8', grid: '#926c34', frame: '#eab308', q: ['#c2593f', '#2f855a', '#d69e2e', '#2b6cb0'], home: ['#dd6b4f', '#38a169', '#ecc94b', '#3182ce'], star: '#fef08a' },
-    emerald:         { bg: '#064e3b', grid: '#022c22', frame: '#f5b932', q: ['#be123c', '#059669', '#d97706', '#1d4ed8'], home: ['#e11d48', '#10b981', '#f59e0b', '#3b82f6'], star: '#fde047' },
-    desert:          { bg: '#fef3c7', grid: '#d97706', frame: '#b45309', q: ['#dc2626', '#15803d', '#ca8a04', '#1d4ed8'], home: ['#ef4444', '#22c55e', '#eab308', '#3b82f6'], star: '#fde68a' }
-  };
-
-  const pal = palettes[item.id] || {
-    bg: item.c1 || '#fcfaf2',
-    grid: item.line || '#cbd5e1',
-    frame: '#f5b932',
-    q: ['#ef3340', '#10b981', '#f59e0b', '#3b82f6'],
-    home: ['#ef3340', '#10b981', '#f59e0b', '#3b82f6'],
-    star: item.starTile || '#fef3c7'
-  };
 
   pctx.save();
   pctx.fillStyle = 'rgba(0,0,0,0.45)';
-  pctx.fillRect(bx + 2, by + 3, size, size);
-
-  pctx.fillStyle = pal.bg;
-  pctx.fillRect(bx, by, size, size);
-
-  if (item.id === 'celestial_cosmos') {
-    pctx.fillStyle = 'rgba(255,255,255,0.75)';
-    [[7.2, 1.5], [7.8, 3.5], [1.5, 7.2], [13.4, 7.6], [7.3, 12.4], [11.5, 7.2]].forEach(([sx, sy]) => {
-      pctx.beginPath(); pctx.arc(bx + sx * cell, by + sy * cell, 0.8, 0, Math.PI * 2); pctx.fill();
-    });
-  } else if (item.id === 'atlantis_ocean') {
-    const og = pctx.createLinearGradient(bx, by, bx + size, by + size);
-    og.addColorStop(0, 'rgba(56,189,248,0.18)');
-    og.addColorStop(1, 'rgba(6,182,212,0.05)');
-    pctx.fillStyle = og;
-    pctx.fillRect(bx, by, size, size);
-  } else if (item.id === 'winter_crystal') {
-    const wg = pctx.createLinearGradient(bx, by, bx + size, by + size);
-    wg.addColorStop(0, 'rgba(186,230,253,0.22)');
-    wg.addColorStop(1, 'rgba(125,211,252,0.04)');
-    pctx.fillStyle = wg;
-    pctx.fillRect(bx, by, size, size);
-  }
-
-  pctx.fillStyle = pal.home[0];
-  pctx.fillRect(bx + 1 * cell, by + 7 * cell, 5 * cell, cell);
-  pctx.fillRect(bx + 1 * cell, by + 6 * cell, cell, cell);
-
-  pctx.fillStyle = pal.home[1];
-  pctx.fillRect(bx + 7 * cell, by + 1 * cell, cell, 5 * cell);
-  pctx.fillRect(bx + 8 * cell, by + 1 * cell, cell, cell);
-
-  pctx.fillStyle = pal.home[2];
-  pctx.fillRect(bx + 9 * cell, by + 7 * cell, 5 * cell, cell);
-  pctx.fillRect(bx + 13 * cell, by + 8 * cell, cell, cell);
-
-  pctx.fillStyle = pal.home[3];
-  pctx.fillRect(bx + 7 * cell, by + 9 * cell, cell, 5 * cell);
-  pctx.fillRect(bx + 6 * cell, by + 13 * cell, cell, cell);
-
-  pctx.fillStyle = pal.star;
-  [[6, 2], [12, 6], [8, 12], [2, 8]].forEach(([gx, gy]) => {
-    pctx.fillRect(bx + gx * cell, by + gy * cell, cell, cell);
-  });
-
-  pctx.strokeStyle = pal.grid;
-  pctx.lineWidth = 0.65;
-  for (let i = 0; i <= 15; i++) {
-    pctx.beginPath();
-    pctx.moveTo(bx + i * cell, by);
-    pctx.lineTo(bx + i * cell, by + size);
-    pctx.stroke();
-
-    pctx.beginPath();
-    pctx.moveTo(bx, by + i * cell);
-    pctx.lineTo(bx + size, by + i * cell);
-    pctx.stroke();
-  }
-
-  const yards = [
-    { gx: 0, gy: 0, col: pal.q[0] },
-    { gx: 9, gy: 0, col: pal.q[1] },
-    { gx: 9, gy: 9, col: pal.q[2] },
-    { gx: 0, gy: 9, col: pal.q[3] }
-  ];
-
-  yards.forEach(y => {
-    const yx = bx + y.gx * cell;
-    const yy = by + y.gy * cell;
-    const yw = 6 * cell;
-
-    pctx.fillStyle = y.col;
-    pctx.fillRect(yx, yy, yw, yw);
-
-    pctx.strokeStyle = pal.frame;
-    pctx.lineWidth = 1;
-    pctx.strokeRect(yx + 0.5, yy + 0.5, yw - 1, yw - 1);
-
-    const inset = cell * 1.15;
-    pctx.fillStyle = (item.id === 'cybernetic_mech' || item.id === 'celestial_cosmos')
-      ? 'rgba(15, 23, 42, 0.78)'
-      : 'rgba(255, 255, 255, 0.9)';
-    pctx.beginPath();
-    pctx.roundRect(yx + inset, yy + inset, yw - inset * 2, yw - inset * 2, 3);
-    pctx.fill();
-
-    const offsets = [[2.1, 2.1], [3.9, 2.1], [2.1, 3.9], [3.9, 3.9]];
-    offsets.forEach(([ox, oy]) => {
-      pctx.beginPath();
-      pctx.arc(yx + ox * cell, yy + oy * cell, cell * 0.52, 0, Math.PI * 2);
-      pctx.fillStyle = y.col;
-      pctx.fill();
-      pctx.strokeStyle = '#ffffff';
-      pctx.lineWidth = 0.7;
-      pctx.stroke();
-    });
-  });
-
-  const cx = bx + 7.5 * cell;
-  const cy = by + 7.5 * cell;
-  const x0 = bx + 6 * cell, y0 = by + 6 * cell;
-  const x1 = bx + 9 * cell, y1 = by + 9 * cell;
-
-  const tris = [
-    { pts: [[x0, y0], [x0, y1], [cx, cy]], col: pal.home[0] },
-    { pts: [[x0, y0], [x1, y0], [cx, cy]], col: pal.home[1] },
-    { pts: [[x1, y0], [x1, y1], [cx, cy]], col: pal.home[2] },
-    { pts: [[x0, y1], [x1, y1], [cx, cy]], col: pal.home[3] }
-  ];
-
-  tris.forEach(t => {
-    pctx.beginPath();
-    pctx.moveTo(t.pts[0][0], t.pts[0][1]);
-    pctx.lineTo(t.pts[1][0], t.pts[1][1]);
-    pctx.lineTo(t.pts[2][0], t.pts[2][1]);
-    pctx.closePath();
-    pctx.fillStyle = t.col;
-    pctx.fill();
-  });
-
   pctx.beginPath();
-  pctx.arc(cx, cy, cell * 0.42, 0, Math.PI * 2);
-  pctx.fillStyle = pal.frame;
+  pctx.roundRect(bx - 2, by - 1, size + 4, size + 4, 5);
   pctx.fill();
 
-  pctx.strokeStyle = pal.frame;
-  pctx.lineWidth = 2.2;
-  pctx.strokeRect(bx, by, size, size);
+  pctx.fillStyle = '#3b1c08';
+  pctx.beginPath();
+  pctx.roundRect(bx - 2, by - 2, size + 4, size + 4, 5);
+  pctx.fill();
 
+  if (typeof getRealBoardThumbnailCanvas === 'function') {
+    const thumbCanvas = getRealBoardThumbnailCanvas(item.id);
+    pctx.save();
+    pctx.beginPath();
+    pctx.roundRect(bx, by, size, size, 3.5);
+    pctx.clip();
+    pctx.drawImage(thumbCanvas, bx, by, size, size);
+    pctx.restore();
+  } else {
+    pctx.fillStyle = item.c1 || '#fcfaf2';
+    pctx.fillRect(bx, by, size, size);
+  }
+
+  pctx.strokeStyle = '#f5b932';
+  pctx.lineWidth = 1.4;
+  pctx.beginPath();
+  pctx.roundRect(bx - 1, by - 1, size + 2, size + 2, 4);
+  pctx.stroke();
   pctx.restore();
 }
 
@@ -2249,7 +2121,10 @@ function renderArmoryShop() {
         preview.title = 'Tap to Preview at 6';
         preview.addEventListener('click', () => openDicePreviewModal(item.id));
       } else if (activeArmoryTab === 'pawn') {
-        if (item.id === 'classic_pawn' || item.id === 'astral_pawn' || item.id === 'cyber_pawn' || item.id === 'ocean_pawn') {
+        if (typeof isLegendaryPawnSkin === 'function' && isLegendaryPawnSkin(item.id) && typeof drawAnimatedPawnBadgeOnCtx === 'function') {
+          const heroMeta = (typeof PLAYERS_META !== 'undefined' && PLAYERS_META[0]) ? PLAYERS_META[0] : { primary: '#ef3340', light: '#fca5a5', dark: '#7f1d1d' };
+          drawAnimatedPawnBadgeOnCtx(pctx, 36, 33, 45, 15, heroMeta, item.id, 0, 1, 1, 14);
+        } else if (item.id === 'classic_pawn' || item.id === 'astral_pawn' || item.id === 'cyber_pawn' || item.id === 'ocean_pawn') {
           const isAstral = item.id === 'astral_pawn';
           const isCyber = item.id === 'cyber_pawn';
           const isOcean = item.id === 'ocean_pawn';
@@ -2287,8 +2162,14 @@ function renderArmoryShop() {
           pctx.strokeStyle = '#fff3b0'; pctx.lineWidth = 2; pctx.stroke();
           if (item.id === 'knight') drawStarOnCtx(pctx, 36, 27, 9, 4, '#fff7b8');
         }
+        preview.classList.add('armory-preview-trigger');
+        preview.title = 'Tap to Preview Pawn & Kill FX';
+        preview.addEventListener('click', () => openPawnPreviewModal(item.id));
       } else {
         drawMiniatureBoardPreview(pctx, item, 72, 54);
+        preview.classList.add('armory-preview-trigger');
+        preview.title = 'Tap to Preview Full Board';
+        preview.addEventListener('click', () => openBoardPreviewModal(item.id));
       }
       previewEl = preview;
     }
@@ -2338,15 +2219,19 @@ function renderArmoryShop() {
     if (previewEl) card.appendChild(previewEl);
     card.appendChild(title);
 
-    if (activeArmoryTab === 'dice') {
+    if (activeArmoryTab === 'dice' || activeArmoryTab === 'board' || activeArmoryTab === 'pawn') {
       const actionsRow = document.createElement('div');
       actionsRow.className = 'armory-card-actions';
 
       const previewBtn = document.createElement('button');
       previewBtn.className = 'canvas-btn btn-xs';
       previewBtn.setAttribute('data-btn-style', 'navy');
-      previewBtn.innerHTML = '<span class="btn-content">Preview 6</span>';
-      previewBtn.addEventListener('click', () => openDicePreviewModal(item.id));
+      previewBtn.innerHTML = `<span class="btn-content">${activeArmoryTab === 'dice' ? 'Preview 6' : 'Preview'}</span>`;
+      previewBtn.addEventListener('click', () => {
+        if (activeArmoryTab === 'dice') openDicePreviewModal(item.id);
+        else if (activeArmoryTab === 'board') openBoardPreviewModal(item.id);
+        else openPawnPreviewModal(item.id);
+      });
 
       actionsRow.appendChild(previewBtn);
       actionsRow.appendChild(actionBtn);
@@ -2521,6 +2406,264 @@ function openDicePreviewModal(themeId) {
   if (btnSix) btnSix.onclick = () => triggerPreviewDiceRoll(6);
 
   setTimeout(() => triggerPreviewDiceRoll(6), 90);
+}
+
+let previewBoardId = 'marble';
+let previewBoardAnimId = null;
+let previewBoardShowPawns = true;
+
+function refreshBoardPreviewActionBtn() {
+  const actBtn = document.getElementById('btn-board-preview-action');
+  if (!actBtn) return;
+  const prof = getActiveProfile();
+  const item = (ARMORY_CATALOG.board || []).find((b) => b.id === previewBoardId);
+  if (!item) return;
+  const unlockedList = Array.isArray(prof.unlocked?.board) ? prof.unlocked.board : ['marble'];
+  const isUnlocked = unlockedList.includes(item.id);
+  const isEquipped = prof.equipped?.board === item.id;
+
+  if (isEquipped) {
+    actBtn.setAttribute('data-btn-style', 'emerald');
+    actBtn.innerHTML = '<span class="btn-content">EQUIPPED</span>';
+    actBtn.onclick = null;
+  } else if (isUnlocked) {
+    actBtn.setAttribute('data-btn-style', 'navy');
+    actBtn.innerHTML = '<span class="btn-content">EQUIP BOARD</span>';
+    actBtn.onclick = () => {
+      prof.equipped.board = item.id;
+      saveProfileStore();
+      updateLobbyUI();
+      renderArmoryShop();
+      refreshBoardPreviewActionBtn();
+    };
+  } else {
+    actBtn.setAttribute('data-btn-style', 'gold');
+    actBtn.innerHTML = `<span class="btn-content">UNLOCK ${item.price.toLocaleString()}</span>`;
+    actBtn.onclick = () => {
+      if (prof.coins >= item.price) {
+        prof.coins -= item.price;
+        if (!Array.isArray(prof.unlocked.board)) prof.unlocked.board = ['marble'];
+        prof.unlocked.board.push(item.id);
+        prof.equipped.board = item.id;
+        sfx.coinClink(1);
+        saveProfileStore();
+        updateLobbyUI();
+        renderArmoryShop();
+        refreshBoardPreviewActionBtn();
+      } else {
+        const subEl = document.getElementById('board-preview-subtitle');
+        if (subEl) subEl.textContent = 'NEED MORE COINS TO UNLOCK!';
+      }
+    };
+  }
+  if (typeof refreshAllCanvasButtons === 'function') refreshAllCanvasButtons();
+}
+
+function openBoardPreviewModal(boardId) {
+  const modal = document.getElementById('modal-board-preview');
+  const bc = document.getElementById('board-preview-canvas');
+  const titleEl = document.getElementById('board-preview-title');
+  const subEl = document.getElementById('board-preview-subtitle');
+  const pawnsBtn = document.getElementById('btn-board-preview-pawns');
+  const pawnsLbl = document.getElementById('label-board-preview-pawns');
+  if (!modal || !bc) return;
+
+  previewBoardId = boardId || 'marble';
+  const item = (ARMORY_CATALOG.board || []).find((b) => b.id === previewBoardId) || ARMORY_CATALOG.board[0];
+  if (titleEl) titleEl.textContent = item.name;
+  if (subEl) subEl.textContent = 'LIVE IN-MATCH 15×15 BOARD VIEW';
+  if (pawnsLbl) pawnsLbl.textContent = previewBoardShowPawns ? 'Hide Pawns' : 'Show Pawns';
+  if (pawnsBtn) {
+    pawnsBtn.onclick = () => {
+      previewBoardShowPawns = !previewBoardShowPawns;
+      if (pawnsLbl) pawnsLbl.textContent = previewBoardShowPawns ? 'Hide Pawns' : 'Show Pawns';
+      sfx.buttonClick && sfx.buttonClick();
+    };
+  }
+
+  modal.classList.add('open');
+  refreshBoardPreviewActionBtn();
+
+  if (previewBoardAnimId) cancelAnimationFrame(previewBoardAnimId);
+  const renderBoardPreviewLoop = () => {
+    if (!modal.classList.contains('open')) {
+      previewBoardAnimId = null;
+      return;
+    }
+    const prof = getActiveProfile();
+    if (typeof renderRealBoardToCanvas === 'function') {
+      renderRealBoardToCanvas(bc, previewBoardId, 280, {
+        showSamplePawns: previewBoardShowPawns,
+        pawnStyle: prof.equipped?.pawn || 'royal'
+      });
+    } else {
+      const bctx = bc.getContext('2d');
+      bctx.save();
+      bctx.setTransform(1, 0, 0, 1, 0, 0);
+      bctx.clearRect(0, 0, bc.width, bc.height);
+      bctx.scale(2, 2);
+      drawMiniatureBoardPreview(bctx, item, 280, 280);
+      bctx.restore();
+    }
+    previewBoardAnimId = requestAnimationFrame(renderBoardPreviewLoop);
+  };
+  renderBoardPreviewLoop();
+}
+
+let previewPawnId = 'phoenix_pawn';
+let previewPawnSeatIdx = 0;
+let previewPawnAnimId = null;
+
+function refreshPawnPreviewActionBtn() {
+  const actBtn = document.getElementById('btn-pawn-preview-action');
+  if (!actBtn) return;
+  const prof = getActiveProfile();
+  const item = (ARMORY_CATALOG.pawn || []).find((p) => p.id === previewPawnId);
+  if (!item) return;
+  const unlockedList = Array.isArray(prof.unlocked?.pawn) ? prof.unlocked.pawn : ['royal'];
+  const isUnlocked = unlockedList.includes(item.id);
+  const isEquipped = prof.equipped?.pawn === item.id;
+
+  if (isEquipped) {
+    actBtn.setAttribute('data-btn-style', 'emerald');
+    actBtn.innerHTML = '<span class="btn-content">EQUIPPED IN ARMORY</span>';
+    actBtn.onclick = null;
+  } else if (isUnlocked) {
+    actBtn.setAttribute('data-btn-style', 'navy');
+    actBtn.innerHTML = '<span class="btn-content">EQUIP THIS PAWN</span>';
+    actBtn.onclick = () => {
+      prof.equipped.pawn = item.id;
+      saveProfileStore();
+      updateLobbyUI();
+      renderArmoryShop();
+      refreshPawnPreviewActionBtn();
+    };
+  } else {
+    actBtn.setAttribute('data-btn-style', 'gold');
+    actBtn.innerHTML = `<span class="btn-content">UNLOCK FOR ${item.price.toLocaleString()}</span>`;
+    actBtn.onclick = () => {
+      if (prof.coins >= item.price) {
+        prof.coins -= item.price;
+        if (!Array.isArray(prof.unlocked.pawn)) prof.unlocked.pawn = ['royal'];
+        prof.unlocked.pawn.push(item.id);
+        prof.equipped.pawn = item.id;
+        sfx.coinClink(1);
+        saveProfileStore();
+        updateLobbyUI();
+        renderArmoryShop();
+        refreshPawnPreviewActionBtn();
+      } else {
+        const badge = document.getElementById('pawn-preview-result');
+        if (badge) badge.textContent = 'NEED MORE COINS TO UNLOCK!';
+      }
+    };
+  }
+  if (typeof refreshAllCanvasButtons === 'function') refreshAllCanvasButtons();
+}
+
+function triggerPawnPreviewKillDemo() {
+  const fxCanvas = document.getElementById('pawn-preview-fx-canvas');
+  const badge = document.getElementById('pawn-preview-result');
+  const cfg = (typeof LEGENDARY_PAWN_CONFIG !== 'undefined') ? LEGENDARY_PAWN_CONFIG[previewPawnId] : null;
+  const seatMeta = (typeof PLAYERS_META !== 'undefined' && PLAYERS_META[previewPawnSeatIdx]) ? PLAYERS_META[previewPawnSeatIdx] : { primary: '#ef3340' };
+  if (badge) {
+    badge.textContent = cfg ? `${cfg.callout} SIGNATURE KILL FX` : 'CAPTURE BLAST! KILL FX ACTIVE';
+  }
+  if (typeof sfx.playPawnKillSound === 'function') sfx.playPawnKillSound(previewPawnId);
+  else sfx.captureBlast && sfx.captureBlast();
+  if (typeof playPawnKillFX === 'function' && fxCanvas) {
+    playPawnKillFX(previewPawnId, 0.5, 0.46, fxCanvas, { scale: 0.34, accent: seatMeta.primary });
+  }
+}
+
+function openPawnPreviewModal(pawnId) {
+  const modal = document.getElementById('modal-pawn-preview');
+  const pc = document.getElementById('pawn-preview-canvas');
+  const titleEl = document.getElementById('pawn-preview-title');
+  const subEl = document.getElementById('pawn-preview-subtitle');
+  const badge = document.getElementById('pawn-preview-result');
+  if (!modal || !pc) return;
+
+  previewPawnId = pawnId || 'phoenix_pawn';
+  const item = (ARMORY_CATALOG.pawn || []).find((p) => p.id === previewPawnId);
+  if (titleEl) titleEl.textContent = item ? item.name : previewPawnId;
+  if (subEl) {
+    subEl.textContent = (typeof isLegendaryPawnSkin === 'function' && isLegendaryPawnSkin(previewPawnId))
+      ? 'ANIMATED EMBLEM PAWN • CUSTOM KILL STRIKE & SFX'
+      : '3D SCULPTED PAWN SHOWCASE';
+  }
+  if (badge) badge.textContent = 'TAP "PREVIEW KILL FX" TO TEST CAPTURE';
+
+  modal.classList.add('open');
+  refreshPawnPreviewActionBtn();
+
+  const btnCol = document.getElementById('btn-pawn-preview-color');
+  const btnKill = document.getElementById('btn-pawn-preview-kill');
+  if (btnCol) {
+    btnCol.onclick = () => {
+      previewPawnSeatIdx = (previewPawnSeatIdx + 1) % 4;
+      sfx.buttonClick && sfx.buttonClick();
+    };
+  }
+  if (btnKill) btnKill.onclick = () => triggerPawnPreviewKillDemo();
+
+  if (previewPawnAnimId) cancelAnimationFrame(previewPawnAnimId);
+  let frameTick = 0;
+  function renderLoop() {
+    if (!modal.classList.contains('open')) {
+      previewPawnAnimId = null;
+      return;
+    }
+    frameTick++;
+    const pctx = pc.getContext('2d');
+    const w = pc.width, h = pc.height;
+    pctx.clearRect(0, 0, w, h);
+    const meta = (typeof PLAYERS_META !== 'undefined' && PLAYERS_META[previewPawnSeatIdx]) || { id: 0, primary: '#ef3340', light: '#fca5a5', dark: '#7f1d1d' };
+    const baseY = h * 0.64;
+    const hop = Math.abs(Math.sin(frameTick * 0.045)) * 12;
+
+    // Pedestal ring under showcase pawn
+    pctx.save();
+    pctx.beginPath();
+    pctx.ellipse(w / 2, baseY + 18, 76, 22, 0, 0, Math.PI * 2);
+    pctx.fillStyle = 'rgba(245, 185, 50, 0.14)';
+    pctx.fill();
+    pctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
+    pctx.lineWidth = 2;
+    pctx.stroke();
+    pctx.restore();
+
+    if (typeof isLegendaryPawnSkin === 'function' && isLegendaryPawnSkin(previewPawnId) && typeof drawAnimatedPawnBadgeOnCtx === 'function') {
+      drawAnimatedPawnBadgeOnCtx(pctx, w / 2, baseY - hop, baseY + 10, 44, meta, previewPawnId, hop / 35, 1, 1, frameTick);
+    } else {
+      // Classic sculpted hero preview
+      pctx.save();
+      pctx.translate(w / 2, baseY - hop - 14);
+      const grad = pctx.createRadialGradient(-12, -16, 4, 0, 0, 44);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.45, meta.primary);
+      grad.addColorStop(1, meta.dark);
+      pctx.beginPath();
+      pctx.arc(0, 0, 42, 0, Math.PI * 2);
+      pctx.fillStyle = grad;
+      pctx.fill();
+      pctx.lineWidth = 4;
+      pctx.strokeStyle = '#fff3b0';
+      pctx.stroke();
+      if (previewPawnId === 'knight' && typeof drawStarOnCtx === 'function') {
+        drawStarOnCtx(pctx, 0, 0, 22, 10, '#fff7b8');
+      } else if (previewPawnId === 'gem') {
+        pctx.beginPath();
+        pctx.moveTo(0, -22); pctx.lineTo(22, 0); pctx.lineTo(0, 22); pctx.lineTo(-22, 0); pctx.closePath();
+        pctx.fillStyle = 'rgba(255,255,255,0.45)'; pctx.fill();
+      }
+      pctx.restore();
+    }
+
+    previewPawnAnimId = requestAnimationFrame(renderLoop);
+  }
+  renderLoop();
+  setTimeout(() => triggerPawnPreviewKillDemo(), 140);
 }
 
 let wheelAngle = 0;

@@ -1923,6 +1923,65 @@
     </div>
   </div>
 
+  <!-- ==================== BOARD PREVIEW MODAL ==================== -->
+  <div class="modal-overlay" id="modal-board-preview" style="z-index: 75;">
+    <div class="modal-box" style="max-width: 390px;">
+      <div class="modal-header">
+        <div>
+          <span class="modal-title" id="board-preview-title">Ivory Marble</span>
+          <div id="board-preview-subtitle" style="font-size:10px;font-weight:800;color:#94a3b8;letter-spacing:0.5px;margin-top:2px;">FULL 15×15 ROYAL BOARD PREVIEW</div>
+        </div>
+        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-board-preview">
+          <span class="btn-content">Close</span>
+        </button>
+      </div>
+      <div class="board-preview-stage">
+        <div class="board-preview-frame">
+          <canvas id="board-preview-canvas" width="560" height="560" style="width:280px;height:280px;border-radius:12px;display:block;"></canvas>
+        </div>
+      </div>
+      <div class="btn-row-2">
+        <button type="button" class="canvas-btn btn-sm" data-btn-style="navy" id="btn-board-preview-pawns">
+          <span class="btn-content" id="label-board-preview-pawns">Hide Pawns</span>
+        </button>
+        <button type="button" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-board-preview-action">
+          <span class="btn-content">EQUIP BOARD</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PAWN 3D PREVIEW & KILL FX MODAL ==================== -->
+  <div class="modal-overlay" id="modal-pawn-preview" style="z-index: 75;">
+    <div class="modal-box" style="max-width: 390px;">
+      <div class="modal-header">
+        <div>
+          <span class="modal-title" id="pawn-preview-title">Solar Phoenix</span>
+          <div id="pawn-preview-subtitle" style="font-size:10px;font-weight:800;color:#94a3b8;letter-spacing:0.5px;margin-top:2px;">ANIMATED PAWN &amp; KILL STRIKE</div>
+        </div>
+        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-pawn-preview">
+          <span class="btn-content">Close</span>
+        </button>
+      </div>
+      <div class="dice-preview-stage" id="pawn-preview-stage">
+        <canvas id="pawn-preview-canvas" width="520" height="360" style="position:relative;z-index:1;width:100%;height:100%;display:block;"></canvas>
+        <canvas id="pawn-preview-fx-canvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;"></canvas>
+        <div class="dice-preview-badge" id="pawn-preview-result">TAP "PREVIEW KILL FX" TO TEST CAPTURE</div>
+      </div>
+      <div class="btn-row-2">
+        <button type="button" class="canvas-btn btn-sm" data-btn-style="navy" id="btn-pawn-preview-color">
+          <span class="btn-content">Switch Color</span>
+        </button>
+        <button type="button" class="canvas-btn btn-sm" data-btn-style="crimson" id="btn-pawn-preview-kill">
+          <span class="btn-content">Preview Kill FX</span>
+        </button>
+      </div>
+      <button type="button" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-pawn-preview-action" style="width:100%;">
+        <span class="btn-content">EQUIP THIS PAWN</span>
+      </button>
+    </div>
+  </div>
+
   <!-- ==================== DAILY SPIN WHEEL MODAL ==================== -->
   <div class="modal-overlay" id="modal-wheel">
     <div class="modal-box" style="align-items:center;text-align:center;">
@@ -1964,6 +2023,10 @@
   <!-- ==================== VICTORY PODIUM & HIGHLIGHT REPLAY MODAL ==================== -->
   <div class="modal-overlay" id="modal-victory">
     <div class="modal-box" style="text-align:center;">
+      <div class="victory-trophy-stage" id="victory-trophy-stage">
+        <div class="victory-sunburst"></div>
+        <div class="victory-crown-badge" id="victory-crown-badge">&#9813;</div>
+      </div>
       <div class="modal-header" style="justify-content:center;">
         <span class="modal-title" id="victory-headline">ROYAL VICTORY!</span>
       </div>

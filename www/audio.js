@@ -552,21 +552,107 @@ class SoundEngine {
     this.playTone(base * 2.42, 'sine', 0.12, 0.07, idx * 0.055);
   }
 
-  // Grand royal victory fanfare
-  victoryFanfare() {
-    this.haptic(100);
+  // Grand royal victory fanfare (full triumphant brass + chimes when winning, respectful silver cadence otherwise)
+  victoryFanfare(isWinner = true) {
+    this.haptic(isWinner ? 130 : 50);
+    if (!isWinner) {
+      const outro = [
+        { f: 440.0, t: 0.0, d: 0.25 },
+        { f: 392.0, t: 0.2, d: 0.25 },
+        { f: 349.23, t: 0.4, d: 0.35 },
+        { f: 329.63, t: 0.65, d: 0.6 }
+      ];
+      outro.forEach(n => {
+        this.playRoyalBell(n.f, n.d, 0.12, n.t);
+        this.playTone(n.f * 0.5, 'triangle', n.d, 0.07, n.t);
+      });
+      return;
+    }
+
+    // Timpani bass drum intro hits
+    this.playTone(110, 'sine', 0.28, 0.26, 0.00, 58);
+    this.playTone(110, 'sine', 0.28, 0.28, 0.22, 62);
+    this.playTone(130.81, 'sine', 0.55, 0.32, 0.44, 65);
+
+    // Majestic Royal Fanfare Melody (brass + shimmering bells)
     const melody = [
-      { f: 523.25, t: 0.00, d: 0.22 },
-      { f: 659.25, t: 0.11, d: 0.22 },
-      { f: 783.99, t: 0.22, d: 0.22 },
-      { f: 1046.50, t: 0.34, d: 0.34 },
-      { f: 783.99, t: 0.50, d: 0.18 },
-      { f: 1046.50, t: 0.64, d: 0.55 }
+      { f: 523.25, t: 0.00, d: 0.18 },
+      { f: 523.25, t: 0.16, d: 0.18 },
+      { f: 659.25, t: 0.32, d: 0.20 },
+      { f: 783.99, t: 0.48, d: 0.22 },
+      { f: 1046.50, t: 0.68, d: 0.38 },
+      { f: 783.99, t: 0.96, d: 0.20 },
+      { f: 1046.50, t: 1.14, d: 0.72 },
+      { f: 1318.51, t: 1.32, d: 0.65 },
+      { f: 1567.98, t: 1.48, d: 0.65 }
     ];
     melody.forEach(n => {
-      this.playRoyalBell(n.f, n.d, 0.16, n.t);
-      this.playTone(n.f * 0.5, 'triangle', n.d, 0.09, n.t);
+      this.playRoyalBell(n.f, n.d, 0.17, n.t);
+      this.playTone(n.f * 0.5, 'triangle', n.d, 0.11, n.t);
     });
+    // Sparkling gold arpeggio shimmer over victory climax
+    [1046.5, 1318.5, 1567.98, 2093.0, 2637.02].forEach((sf, i) => {
+      this.playTone(sf, 'sine', 0.36, 0.08, 1.18 + i * 0.06);
+    });
+  }
+
+  // Distinct per-pawn-skin capture / kill sound synthesis
+  playPawnKillSound(pawnStyle) {
+    this.haptic(85);
+    if (this.muted) return;
+    this.ensureCtx();
+    if (!this.ctx) {
+      this.captureBlast();
+      return;
+    }
+
+    if (pawnStyle === 'phoenix_pawn') {
+      this.playTone(190, 'sawtooth', 0.38, 0.22, 0, 520);
+      this.playTone(440, 'sine', 0.42, 0.16, 0.05, 880);
+      this.playNoiseBurst(0.32, 1400, 'bandpass', 1.4, 0.22, 0);
+    } else if (pawnStyle === 'zeus_pawn') {
+      this.playTone(95, 'sawtooth', 0.45, 0.26, 0, 42);
+      this.playTone(880, 'square', 0.18, 0.15, 0.02, 220);
+      this.playNoiseBurst(0.34, 2400, 'highpass', 1.2, 0.24, 0);
+    } else if (pawnStyle === 'samurai_pawn') {
+      this.playTone(1240, 'triangle', 0.18, 0.22, 0, 320);
+      this.playTone(1680, 'triangle', 0.18, 0.20, 0.07, 410);
+      this.playNoiseBurst(0.16, 3600, 'bandpass', 2.4, 0.18, 0.02);
+    } else if (pawnStyle === 'diamond_pawn') {
+      [1174, 1568, 2093, 2637].forEach((f, idx) => {
+        this.playRoyalBell(f, 0.28, 0.14, idx * 0.035);
+      });
+      this.playNoiseBurst(0.14, 4200, 'highpass', 3.0, 0.15, 0);
+    } else if (pawnStyle === 'cobra_pawn') {
+      this.playNoiseBurst(0.38, 4800, 'bandpass', 3.5, 0.2, 0);
+      this.playTone(320, 'sawtooth', 0.25, 0.18, 0.04, 110);
+    } else if (pawnStyle === 'nebula_pawn') {
+      this.playTone(480, 'sine', 0.36, 0.22, 0, 58);
+      this.playTone(720, 'sine', 0.32, 0.14, 0.08, 1280);
+    } else if (pawnStyle === 'scarab_pawn') {
+      this.playTone(196, 'triangle', 0.45, 0.24, 0, 146);
+      this.playRoyalBell(587.33, 0.32, 0.15, 0.04);
+    } else if (pawnStyle === 'kitsune_pawn') {
+      [659, 880, 1108, 1318].forEach((f, idx) => {
+        this.playTone(f, 'sine', 0.26, 0.14, idx * 0.04, f * 1.15);
+      });
+      this.playTone(180, 'sine', 0.24, 0.18, 0, 72);
+    } else if (pawnStyle === 'artist_pawn') {
+      [392, 523, 659, 987].forEach((f, idx) => {
+        this.playTone(f, 'sine', 0.16, 0.16, idx * 0.045, f * 1.45);
+      });
+    } else if (pawnStyle === 'wolf_pawn') {
+      this.playTone(260, 'sine', 0.4, 0.22, 0, 130);
+      this.playNoiseBurst(0.24, 3400, 'highpass', 2.0, 0.2, 0.04);
+    } else if (pawnStyle === 'lion_pawn') {
+      this.playTone(92, 'sawtooth', 0.55, 0.26, 0, 48);
+      this.playTone(138, 'triangle', 0.45, 0.22, 0.03, 68);
+    } else if (pawnStyle === 'mecha_pawn') {
+      this.playTone(680, 'sawtooth', 0.28, 0.18, 0, 140);
+      this.playTone(1360, 'square', 0.22, 0.12, 0.05, 340);
+    } else {
+      this.captureBlast();
+    }
   }
 
   // Signature Web Audio 6-roll synth for each Ultra-HD Legendary Dice theme

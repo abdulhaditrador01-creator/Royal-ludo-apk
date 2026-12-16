@@ -1113,3 +1113,522 @@ window.getEmblemSprite = getEmblemSprite;
 window.playDiceSixShowcase = playDiceSixShowcase;
 window.getSeatEquippedDice = getSeatEquippedDice;
 window.getSeatEquippedPawn = getSeatEquippedPawn;
+
+/**
+ * =========================================================================
+ * ULTRA-HD ANIMATED PAWN SKINS & SIGNATURE KILL ANIMATIONS
+ * =========================================================================
+ */
+const LEGENDARY_PAWN_CONFIG = {
+  phoenix_pawn: {
+    id: 'phoenix_pawn',
+    diceId: 'solar_phoenix',
+    name: 'Solar Phoenix',
+    callout: 'INFERNO STRIKE!',
+    accent: '#f97316',
+    glow: '#fde047',
+    secondary: '#991b1b',
+    colors: ['#fef08a', '#f97316', '#ef4444']
+  },
+  zeus_pawn: {
+    id: 'zeus_pawn',
+    diceId: 'thunder_zeus',
+    name: 'Thunder Zeus',
+    callout: 'THUNDER SMITE!',
+    accent: '#fde047',
+    glow: '#38bdf8',
+    secondary: '#1e1b4b',
+    colors: ['#ffffff', '#fde047', '#38bdf8']
+  },
+  samurai_pawn: {
+    id: 'samurai_pawn',
+    diceId: 'shadow_samurai',
+    name: 'Shadow Samurai',
+    callout: 'KATANA SLASH!',
+    accent: '#e11d48',
+    glow: '#fda4af',
+    secondary: '#18181b',
+    colors: ['#ffe4e6', '#fb7185', '#e11d48']
+  },
+  diamond_pawn: {
+    id: 'diamond_pawn',
+    diceId: 'royal_diamond',
+    name: 'Royal Diamond',
+    callout: 'PRISM SHATTER!',
+    accent: '#7dd3fc',
+    glow: '#ffffff',
+    secondary: '#1e3a8a',
+    colors: ['#ffffff', '#bae6fd', '#38bdf8']
+  },
+  cobra_pawn: {
+    id: 'cobra_pawn',
+    diceId: 'emerald_cobra',
+    name: 'Emerald Cobra',
+    callout: 'VENOM FANG!',
+    accent: '#22c55e',
+    glow: '#bef264',
+    secondary: '#052e16',
+    colors: ['#ecfccb', '#86efac', '#16a34a']
+  },
+  nebula_pawn: {
+    id: 'nebula_pawn',
+    diceId: 'cosmic_nebula',
+    name: 'Cosmic Nebula',
+    callout: 'SUPERNOVA!',
+    accent: '#a855f7',
+    glow: '#e879f9',
+    secondary: '#2e1065',
+    colors: ['#fae8ff', '#e879f9', '#38bdf8']
+  },
+  scarab_pawn: {
+    id: 'scarab_pawn',
+    diceId: 'pharaoh_scarab',
+    name: 'Pharaoh Scarab',
+    callout: 'SOLAR CURSE!',
+    accent: '#eab308',
+    glow: '#5eead4',
+    secondary: '#115e59',
+    colors: ['#fef08a', '#facc15', '#2dd4bf']
+  },
+  kitsune_pawn: {
+    id: 'kitsune_pawn',
+    diceId: 'sakura_kitsune',
+    name: 'Sakura Kitsune',
+    callout: 'SAKURA STORM!',
+    accent: '#ec4899',
+    glow: '#fbcfe8',
+    secondary: '#9d174d',
+    colors: ['#ffffff', '#fbcfe8', '#f472b6']
+  },
+  artist_pawn: {
+    id: 'artist_pawn',
+    diceId: 'artist_paint',
+    name: 'Artist Paint',
+    callout: 'NEON SPLATTER!',
+    accent: '#ff2e93',
+    glow: '#00f2fe',
+    secondary: '#4c1d95',
+    colors: ['#ff1e56', '#ff9f1c', '#00bbf9', '#00f5d4', '#f15bb5']
+  },
+  wolf_pawn: {
+    id: 'wolf_pawn',
+    diceId: 'glacial_wolf',
+    name: 'Glacial Wolf',
+    callout: 'FROST BITE!',
+    accent: '#38bdf8',
+    glow: '#bae6fd',
+    secondary: '#0c4a6e',
+    colors: ['#ffffff', '#bae6fd', '#0284c7']
+  },
+  lion_pawn: {
+    id: 'lion_pawn',
+    diceId: 'imperial_lion',
+    name: 'Imperial Lion',
+    callout: 'ROYAL ROAR!',
+    accent: '#f59e0b',
+    glow: '#fef08a',
+    secondary: '#78350f',
+    colors: ['#fef08a', '#f59e0b', '#fb7185']
+  },
+  mecha_pawn: {
+    id: 'mecha_pawn',
+    diceId: 'cyber_mecha',
+    name: 'Cyber Mecha',
+    callout: 'ORBITAL LASER!',
+    accent: '#10b981',
+    glow: '#6ee7b7',
+    secondary: '#064e3b',
+    colors: ['#ecfdf5', '#34d399', '#10b981']
+  }
+};
+
+function isLegendaryPawnSkin(id) {
+  return Boolean(id && LEGENDARY_PAWN_CONFIG[id]);
+}
+
+function drawAnimatedPawnBadgeOnCtx(tCtx, px, py, baseY, r, meta, pawnStyle, hopHeight = 0, stretchX = 1, stretchY = 1, pulse = 0) {
+  const cfg = LEGENDARY_PAWN_CONFIG[pawnStyle];
+  if (!cfg || !tCtx) return;
+  const pCol = meta?.primary || '#ef3340';
+  const lCol = meta?.light || '#fca5a5';
+  const dCol = meta?.dark || '#7f1d1d';
+  const t = pulse * 0.08;
+
+  // Ground shadow
+  tCtx.save();
+  tCtx.beginPath();
+  tCtx.ellipse(px, baseY + r * 0.25, r * (1.08 - hopHeight * 0.24), r * (0.65 - hopHeight * 0.16), 0, 0, Math.PI * 2);
+  tCtx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+  tCtx.fill();
+  tCtx.restore();
+
+  tCtx.save();
+  tCtx.translate(px, py);
+  tCtx.scale(stretchX, stretchY);
+
+  // Orbiting animated energy aura halo under pawn
+  tCtx.save();
+  tCtx.rotate(t * 0.65);
+  tCtx.strokeStyle = cfg.glow;
+  tCtx.globalAlpha = 0.72 + Math.sin(t * 1.4) * 0.22;
+  tCtx.lineWidth = Math.max(1.4, r * 0.12);
+  tCtx.setLineDash([r * 0.45, r * 0.28]);
+  tCtx.beginPath();
+  tCtx.arc(0, r * 0.06, r * 1.18, 0, Math.PI * 2);
+  tCtx.stroke();
+  tCtx.restore();
+
+  // Base pedestal in player's exact color so team/owner is always crystal clear
+  const baseGrad = tCtx.createLinearGradient(-r, 0, r, 0);
+  baseGrad.addColorStop(0, lCol);
+  baseGrad.addColorStop(0.5, pCol);
+  baseGrad.addColorStop(1, dCol);
+  tCtx.beginPath();
+  tCtx.ellipse(0, r * 0.46, r * 0.96, r * 0.48, 0, 0, Math.PI * 2);
+  tCtx.fillStyle = baseGrad;
+  tCtx.fill();
+  tCtx.lineWidth = Math.max(1.2, r * 0.11);
+  tCtx.strokeStyle = cfg.glow;
+  tCtx.stroke();
+
+  // Sculpted armor torso silhouette
+  const bodyGrad = tCtx.createRadialGradient(-r * 0.24, -r * 0.22, r * 0.08, 0, 0, r * 0.96);
+  bodyGrad.addColorStop(0, lCol);
+  bodyGrad.addColorStop(0.55, pCol);
+  bodyGrad.addColorStop(1, dCol);
+  tCtx.beginPath();
+  tCtx.moveTo(-r * 0.74, r * 0.44);
+  tCtx.quadraticCurveTo(-r * 0.56, -r * 0.34, 0, -r * 0.52);
+  tCtx.quadraticCurveTo(r * 0.56, -r * 0.34, r * 0.74, r * 0.44);
+  tCtx.closePath();
+  tCtx.fillStyle = bodyGrad;
+  tCtx.fill();
+  tCtx.strokeStyle = '#ffffff';
+  tCtx.lineWidth = Math.max(1, r * 0.08);
+  tCtx.stroke();
+
+  // Collar metallic rim
+  tCtx.beginPath();
+  tCtx.ellipse(0, -r * 0.32, r * 0.54, r * 0.21, 0, 0, Math.PI * 2);
+  tCtx.fillStyle = cfg.accent;
+  tCtx.fill();
+  tCtx.strokeStyle = '#ffffff';
+  tCtx.lineWidth = Math.max(1, r * 0.07);
+  tCtx.stroke();
+
+  // Head orb / emblem core
+  const headY = -r * 0.78;
+  const headR = r * 0.56;
+  const headGrad = tCtx.createRadialGradient(-headR * 0.28, headY - headR * 0.3, headR * 0.1, 0, headY, headR);
+  headGrad.addColorStop(0, '#ffffff');
+  headGrad.addColorStop(0.32, cfg.glow);
+  headGrad.addColorStop(0.75, pCol);
+  headGrad.addColorStop(1, dCol);
+  tCtx.beginPath();
+  tCtx.arc(0, headY, headR, 0, Math.PI * 2);
+  tCtx.fillStyle = headGrad;
+  tCtx.fill();
+  tCtx.lineWidth = Math.max(1.1, r * 0.09);
+  tCtx.strokeStyle = cfg.glow;
+  tCtx.stroke();
+
+  // Signature animated crest per pawn skin!
+  const emblem = getEmblemSprite(cfg.diceId);
+  const pulseScale = 1 + Math.sin(t * 2) * 0.09;
+
+  if (pawnStyle === 'phoenix_pawn') {
+    // Flickering flame wings on shoulders
+    [-1, 1].forEach((side) => {
+      tCtx.save();
+      tCtx.scale(side, 1);
+      tCtx.fillStyle = Math.sin(t * 3 + side) > 0 ? '#fde047' : '#f97316';
+      tCtx.beginPath();
+      tCtx.moveTo(r * 0.45, -r * 0.25);
+      tCtx.quadraticCurveTo(r * 1.15, -r * 0.9 - Math.sin(t * 3) * r * 0.16, r * 0.78, -r * 0.05);
+      tCtx.closePath();
+      tCtx.fill();
+      tCtx.restore();
+    });
+  } else if (pawnStyle === 'zeus_pawn') {
+    // Orbiting mini thunderbolts
+    for (let i = 0; i < 2; i++) {
+      const a = t * 1.6 + i * Math.PI;
+      const bx = Math.cos(a) * r * 0.92;
+      const by = headY + Math.sin(a) * r * 0.42;
+      tCtx.fillStyle = '#fef08a';
+      tCtx.beginPath();
+      tCtx.arc(bx, by, r * 0.15, 0, Math.PI * 2);
+      tCtx.fill();
+    }
+  } else if (pawnStyle === 'samurai_pawn') {
+    // Gold Kabuto horns
+    tCtx.fillStyle = '#facc15';
+    tCtx.beginPath();
+    tCtx.moveTo(0, headY - headR * 0.7);
+    tCtx.lineTo(-r * 0.65, headY - r * 0.92);
+    tCtx.lineTo(-r * 0.2, headY - r * 0.42);
+    tCtx.lineTo(r * 0.2, headY - r * 0.42);
+    tCtx.lineTo(r * 0.65, headY - r * 0.92);
+    tCtx.closePath();
+    tCtx.fill();
+  } else if (pawnStyle === 'diamond_pawn') {
+    // Orbiting crystal diamond sparkles
+    for (let i = 0; i < 3; i++) {
+      const a = t * 1.1 + (i * Math.PI * 2) / 3;
+      tCtx.fillStyle = '#ffffff';
+      tCtx.beginPath();
+      tCtx.arc(Math.cos(a) * r * 0.85, headY + Math.sin(a) * r * 0.5, r * 0.12 * pulseScale, 0, Math.PI * 2);
+      tCtx.fill();
+    }
+  } else if (pawnStyle === 'nebula_pawn') {
+    // Tilted planetary ring around head
+    tCtx.save();
+    tCtx.translate(0, headY);
+    tCtx.rotate(-0.32 + Math.sin(t) * 0.12);
+    tCtx.strokeStyle = '#e879f9';
+    tCtx.lineWidth = Math.max(1.4, r * 0.12);
+    tCtx.beginPath();
+    tCtx.ellipse(0, 0, r * 0.92, r * 0.26, 0, 0, Math.PI * 2);
+    tCtx.stroke();
+    tCtx.restore();
+  } else if (pawnStyle === 'kitsune_pawn') {
+    // Twin sakura petals orbiting
+    for (let i = 0; i < 3; i++) {
+      const a = t * 0.95 + (i * Math.PI * 2) / 3;
+      tCtx.fillStyle = '#fbcfe8';
+      tCtx.beginPath();
+      tCtx.ellipse(Math.cos(a) * r * 0.86, headY + Math.sin(a) * r * 0.48, r * 0.16, r * 0.09, a, 0, Math.PI * 2);
+      tCtx.fill();
+    }
+  } else if (pawnStyle === 'artist_pawn') {
+    // Cycling neon rainbow orb dots
+    cfg.colors.slice(0, 4).forEach((col, i) => {
+      const a = t * 1.2 + (i * Math.PI) / 2;
+      tCtx.fillStyle = col;
+      tCtx.beginPath();
+      tCtx.arc(Math.cos(a) * r * 0.84, headY + Math.sin(a) * r * 0.44, r * 0.14, 0, Math.PI * 2);
+      tCtx.fill();
+    });
+  } else if (pawnStyle === 'mecha_pawn') {
+    // Scanning emerald cyber visor + V-fin
+    tCtx.fillStyle = '#34d399';
+    tCtx.beginPath();
+    tCtx.moveTo(0, headY - headR * 0.65);
+    tCtx.lineTo(-r * 0.68, headY - r * 0.9);
+    tCtx.lineTo(0, headY - r * 0.5);
+    tCtx.lineTo(r * 0.68, headY - r * 0.9);
+    tCtx.closePath();
+    tCtx.fill();
+  }
+
+  // Stamp miniature pre-rendered high-res Emblem crest on chest/head
+  if (emblem) {
+    const embSize = r * 0.98 * pulseScale;
+    tCtx.drawImage(emblem, -embSize / 2, headY - embSize / 2, embSize, embSize);
+  }
+
+  tCtx.restore();
+}
+
+function playPawnKillFX(pawnStyle, normX = 0.5, normY = 0.5, canvasEl, opts = {}) {
+  if (!canvasEl) return;
+  const cfg = LEGENDARY_PAWN_CONFIG[pawnStyle] || {
+    id: pawnStyle || 'royal',
+    diceId: null,
+    accent: opts.accent || '#ef3340',
+    glow: '#fff3b0',
+    secondary: '#7f1d1d',
+    colors: ['#fff3b0', opts.accent || '#ef3340', '#ffffff']
+  };
+  const prevRaf = _SHOWCASE_ANIMATIONS.get(canvasEl);
+  if (prevRaf) cancelAnimationFrame(prevRaf);
+
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const rect = canvasEl.getBoundingClientRect();
+  const w = Math.max(200, Math.round((rect.width || canvasEl.width || 320) * dpr));
+  const h = Math.max(200, Math.round((rect.height || canvasEl.height || 320) * dpr));
+  if (canvasEl.width !== w || canvasEl.height !== h) {
+    canvasEl.width = w;
+    canvasEl.height = h;
+  }
+
+  const cx = w * normX;
+  const cy = h * normY;
+  const baseRad = Math.min(w, h) * (opts.scale || 0.28);
+  const sprite = cfg.diceId ? getEmblemSprite(cfg.diceId) : null;
+  const pCols = cfg.colors;
+
+  const shards = [];
+  for (let i = 0; i < 42; i++) {
+    const ang = (i / 42) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+    const spd = (1.8 + Math.random() * 4.4) * dpr;
+    shards.push({
+      x: cx,
+      y: cy,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      r: (2.4 + Math.random() * 4.2) * dpr,
+      rot: ang,
+      color: pCols[i % pCols.length]
+    });
+  }
+
+  const start = performance.now();
+  const duration = opts.duration || 1150;
+
+  function step(now) {
+    const t = Math.min(1, (now - start) / duration);
+    const ctx = canvasEl.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+
+    if (t >= 1) {
+      _SHOWCASE_ANIMATIONS.delete(canvasEl);
+      return;
+    }
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const alpha = t < 0.2 ? t / 0.2 : Math.max(0, 1 - (t - 0.2) / 0.8);
+
+    // Core shockwave & radial energy blast
+    const swRad = baseRad * (0.3 + t * 1.45);
+    const radial = ctx.createRadialGradient(cx, cy, 2 * dpr, cx, cy, swRad);
+    radial.addColorStop(0, cfg.glow);
+    radial.addColorStop(0.5, cfg.accent);
+    radial.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = alpha * 0.65;
+    ctx.fillStyle = radial;
+    ctx.beginPath();
+    ctx.arc(cx, cy, swRad, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Signature per-pawn geometric kill strike!
+    if (pawnStyle === 'samurai_pawn' || pawnStyle === 'knight') {
+      // Crossed crimson katana slashes
+      [-0.72, 0.72].forEach((ang, idx) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(ang);
+        const len = baseRad * 2.1 * Math.min(1, t * 2.6);
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = idx === 0 ? '#ffffff' : cfg.accent;
+        ctx.lineWidth = (6 - t * 4) * dpr;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-len * 0.5, 0);
+        ctx.lineTo(len * 0.5, 0);
+        ctx.stroke();
+        ctx.restore();
+      });
+    } else if (pawnStyle === 'zeus_pawn') {
+      // Jagged sky lightning strike + electric arcs
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 4.5 * dpr;
+      ctx.beginPath();
+      let lx = cx + (Math.random() - 0.5) * 18 * dpr;
+      let ly = Math.max(0, cy - baseRad * 2.2);
+      ctx.moveTo(lx, ly);
+      for (let s = 1; s <= 5; s++) {
+        lx = cx + (s === 5 ? 0 : (Math.random() - 0.5) * 34 * dpr);
+        ly = cy - baseRad * 2.2 + ((baseRad * 2.2) * s) / 5;
+        ctx.lineTo(lx, ly);
+      }
+      ctx.stroke();
+    } else if (pawnStyle === 'mecha_pawn' || pawnStyle === 'cyber_pawn') {
+      // Orbital plasma beam + HUD target reticle
+      ctx.globalAlpha = alpha * 0.9;
+      const beamW = baseRad * 0.55 * (1 - t * 0.6);
+      ctx.fillStyle = cfg.glow;
+      ctx.fillRect(cx - beamW / 2, 0, beamW, cy + baseRad * 0.4);
+      ctx.strokeStyle = cfg.accent;
+      ctx.lineWidth = 2.5 * dpr;
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseRad * (1.05 - t * 0.35), 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (pawnStyle === 'cobra_pawn') {
+      // Twin curved venomous fangs
+      [-1, 1].forEach((side) => {
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = '#bef264';
+        ctx.lineWidth = 5 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(cx + side * baseRad * 0.45, cy - baseRad * 0.85);
+        ctx.quadraticCurveTo(cx + side * baseRad * 0.15, cy, cx + side * baseRad * 0.08, cy + baseRad * 0.65);
+        ctx.stroke();
+      });
+    } else if (pawnStyle === 'wolf_pawn') {
+      // 8 freezing ice crystal spikes bursting radially
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(a);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#7dd3fc';
+        ctx.beginPath();
+        ctx.moveTo(0, -baseRad * 0.25);
+        ctx.lineTo(baseRad * 0.12, -baseRad * (0.4 + t * 0.95));
+        ctx.lineTo(-baseRad * 0.12, -baseRad * 0.25);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (pawnStyle === 'kitsune_pawn' || pawnStyle === 'phoenix_pawn') {
+      // Swirling vortex rings
+      for (let ring = 0; ring < 3; ring++) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(t * 6 + ring * 2.1);
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = pCols[ring % pCols.length];
+        ctx.lineWidth = 4 * dpr;
+        ctx.beginPath();
+        ctx.arc(0, 0, baseRad * (0.35 + t * 0.85), 0, Math.PI * 1.15);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else {
+      // Shockwave ring punch for Diamond / Nebula / Scarab / Artist / Lion / Classics
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = cfg.glow;
+      ctx.lineWidth = Math.max(2, (1 - t) * 7 * dpr);
+      ctx.beginPath();
+      ctx.arc(cx, cy, swRad * 0.95, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Center Emblem Reveal Punch
+    if (sprite) {
+      const embSize = baseRad * (0.65 + (t < 0.25 ? (t / 0.25) * 0.75 : 0.75));
+      ctx.globalAlpha = alpha * 0.9;
+      ctx.drawImage(sprite, cx - embSize / 2, cy - embSize / 2, embSize, embSize);
+    }
+
+    // Shards / particles
+    for (let i = 0; i < shards.length; i++) {
+      const s = shards[i];
+      s.x += s.vx;
+      s.y += s.vy;
+      s.vx *= 0.95;
+      s.vy *= 0.95;
+      ctx.globalAlpha = Math.max(0, (1 - t) * 0.95);
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r * (1 - t * 0.45), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    const raf = requestAnimationFrame(step);
+    _SHOWCASE_ANIMATIONS.set(canvasEl, raf);
+  }
+
+  const raf = requestAnimationFrame(step);
+  _SHOWCASE_ANIMATIONS.set(canvasEl, raf);
+}
+
+window.LEGENDARY_PAWN_CONFIG = LEGENDARY_PAWN_CONFIG;
+window.isLegendaryPawnSkin = isLegendaryPawnSkin;
+window.drawAnimatedPawnBadgeOnCtx = drawAnimatedPawnBadgeOnCtx;
+window.playPawnKillFX = playPawnKillFX;
