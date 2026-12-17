@@ -79,16 +79,65 @@ function getRoyalTitleDef(titleId = 'none') {
   return { id: 'none', name: 'No Title', label: '', color: '#94a3b8' };
 }
 
+function _getFlameSvg(cls = 'cosmetic-flame-svg') {
+  return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2C12 2 17.5 6.8 17.5 12.2C17.5 15.8 15 18.8 12 19.6C9 18.8 6.5 15.8 6.5 12.2C6.5 9.2 8 6.6 9.4 5.2C9.4 7.4 10.7 8.4 11.4 7.3C12.2 6.1 12 2 12 2Z" fill="#ff7b00"/><path d="M12 8.2C12 8.2 14.8 10.8 14.8 13.7C14.8 15.7 13.5 17.4 12 18C10.5 17.4 9.2 15.7 9.2 13.7C9.2 11.9 10.4 9.8 12 8.2Z" fill="#fde047"/></svg>`;
+}
+
+function _getFlameCrownRingMarkup() {
+  return `<span class="frame-flame-crown" aria-hidden="true">${_getFlameSvg('flame-tongue ft-top')}${_getFlameSvg('flame-tongue ft-left')}${_getFlameSvg('flame-tongue ft-right')}</span>`;
+}
+
+function applyAvatarFrameClass(el, frameId = 'none') {
+  if (!el) return;
+  Array.from(el.classList).forEach(cls => {
+    if (cls.startsWith('avatar-cosmetic-')) el.classList.remove(cls);
+  });
+  const oldFx = el.querySelector(':scope > .frame-flame-crown');
+  if (oldFx) oldFx.remove();
+
+  const safeId = String(frameId || 'none').replace(/[^a-z0-9_]/gi, '');
+  if (!safeId || safeId === 'none') return;
+  el.classList.add(`avatar-cosmetic-${safeId}`);
+  const fDef = getAvatarFrameDef(safeId);
+  if (fDef && fDef.flame) {
+    el.insertAdjacentHTML('beforeend', _getFlameCrownRingMarkup());
+  }
+}
+
+function getRoyalTitleBadgeHtml(titleId = 'none', compact = false) {
+  const tDef = getRoyalTitleDef(titleId);
+  if (!tDef || !tDef.label) return '';
+  const safeId = String(tDef.id || 'none').replace(/[^a-z0-9_]/gi, '');
+  const flameBadge = tDef.flame ? _getFlameSvg('title-flame-icon') : '';
+  const safeLbl = String(tDef.label).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return `<span class="royal-title-badge title-cosmetic-${safeId}${compact ? ' compact' : ''}">${flameBadge}<span class="royal-title-text">${safeLbl}</span>${tDef.flame ? _getFlameSvg('title-flame-icon right') : ''}</span>`;
+}
+
+function applyRoyalTitleEl(el, titleId = 'none', compact = false) {
+  if (!el) return;
+  const tDef = getRoyalTitleDef(titleId);
+  if (tDef && tDef.label) {
+    el.innerHTML = getRoyalTitleBadgeHtml(tDef.id, compact);
+    el.style.display = 'inline-flex';
+  } else {
+    el.innerHTML = '';
+    el.style.display = 'none';
+  }
+}
+
 function getPlayerAvatarHtml(avatarId = 'sultan', photoURL = '', size = 32, frameId = 'none') {
   const safeSvg = getRoyalAvatarSvg(avatarId, size);
-  const frameClass = frameId && frameId !== 'none' ? `avatar-cosmetic-${String(frameId).replace(/[^a-z0-9_]/gi, '')}` : '';
+  const safeFrameId = String(frameId || 'none').replace(/[^a-z0-9_]/gi, '');
+  const frameClass = safeFrameId && safeFrameId !== 'none' ? `avatar-cosmetic-${safeFrameId}` : '';
+  const fDef = safeFrameId && safeFrameId !== 'none' ? getAvatarFrameDef(safeFrameId) : null;
   let inner = safeSvg;
   if (isSafeAvatarPhotoUrl(photoURL)) {
     const safeSrc = photoURL.replace(/"/g, '&quot;');
     inner = `<img src="${safeSrc}" alt="Player avatar" referrerpolicy="no-referrer" style="width:${size}px;height:${size}px;object-fit:cover;border-radius:50%;display:block;" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex';"><span style="display:none;align-items:center;justify-content:center;">${safeSvg}</span>`;
   }
   if (!frameClass) return inner;
-  return `<span class="royal-framed-avatar ${frameClass}" style="width:${size}px;height:${size}px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden;">${inner}</span>`;
+  const flameMarkup = fDef && fDef.flame ? _getFlameCrownRingMarkup() : '';
+  return `<span class="royal-framed-avatar ${frameClass}" style="width:${size}px;height:${size}px;"><span class="royal-framed-avatar-inner" style="width:${size}px;height:${size}px;">${inner}</span>${flameMarkup}</span>`;
 }
 
 const STICKER_PACK = [
@@ -111,17 +160,24 @@ const BTN_PALETTES = {
 
 function renderCanvasButton(btn, sheenProgress = -1) {
   try {
-    const rect = btn.getBoundingClientRect();
-    const w = Math.max(24, Math.round(rect.width || btn.offsetWidth || 72));
-    const h = Math.max(24, Math.round(rect.height || btn.offsetHeight || 32));
+    let w = btn._cachedBtnW || 0;
+    let h = btn._cachedBtnH || 0;
+    if (sheenProgress < 0 || !w || !h) {
+      const rect = btn.getBoundingClientRect();
+      w = Math.max(24, Math.round(rect.width || btn.offsetWidth || 72));
+      h = Math.max(24, Math.round(rect.height || btn.offsetHeight || 32));
+      btn._cachedBtnW = w;
+      btn._cachedBtnH = h;
+    }
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    let c = btn.querySelector('canvas.btn-bg-canvas');
+    let c = btn._bgCanvas || btn.querySelector('canvas.btn-bg-canvas');
     if (!c) {
       c = document.createElement('canvas');
       c.className = 'btn-bg-canvas';
       btn.insertBefore(c, btn.firstChild);
     }
+    btn._bgCanvas = c;
 
     if (c.width !== w * dpr || c.height !== h * dpr) {
       c.width = w * dpr;
@@ -318,8 +374,8 @@ function generateProceduralTexturesAsync() {
   requestAnimationFrame(runStep);
 }
 
-// Ambient Backdrop Renderer
-const ambientEmbers = Array.from({ length: 32 }, () => ({
+// Ambient Backdrop Renderer (GPU-friendly cached gradient + offscreen ray & bokeh sprites)
+const ambientEmbers = Array.from({ length: 24 }, () => ({
   x: Math.random(),
   y: Math.random(),
   vx: (Math.random() - 0.5) * 0.00045,
@@ -330,6 +386,69 @@ const ambientEmbers = Array.from({ length: 32 }, () => ({
   isBokeh: Math.random() < 0.24
 }));
 
+let _AMBIENT_BG_CACHE = { key: '', canvas: null };
+let _AMBIENT_RAYS_CACHE = { key: '', canvas: null, size: 0 };
+let _AMBIENT_BOKEH_SPRITE = null;
+
+function _ensureAmbientCaches(w, h) {
+  const bgKey = `${w}x${h}`;
+  if (_AMBIENT_BG_CACHE.key !== bgKey || !_AMBIENT_BG_CACHE.canvas) {
+    const bgCanvas = _AMBIENT_BG_CACHE.canvas || document.createElement('canvas');
+    bgCanvas.width = Math.max(1, w);
+    bgCanvas.height = Math.max(1, h);
+    const bctx = bgCanvas.getContext('2d');
+    const bgGrad = bctx.createRadialGradient(w * 0.5, h * 0.22, 20, w * 0.5, h * 0.55, Math.max(w, h) * 0.85);
+    bgGrad.addColorStop(0, '#1c336b');
+    bgGrad.addColorStop(0.55, '#0b142c');
+    bgGrad.addColorStop(1, '#040812');
+    bctx.fillStyle = bgGrad;
+    bctx.fillRect(0, 0, w, h);
+    _AMBIENT_BG_CACHE = { key: bgKey, canvas: bgCanvas };
+  }
+
+  const rayLen = Math.round(Math.max(w, h) * 0.9);
+  const rayKey = `${rayLen}`;
+  if (_AMBIENT_RAYS_CACHE.key !== rayKey || !_AMBIENT_RAYS_CACHE.canvas) {
+    const box = Math.max(128, rayLen * 2);
+    const rayCanvas = _AMBIENT_RAYS_CACHE.canvas || document.createElement('canvas');
+    rayCanvas.width = box;
+    rayCanvas.height = box;
+    const rctx = rayCanvas.getContext('2d');
+    rctx.clearRect(0, 0, box, box);
+    rctx.translate(box / 2, box / 2);
+    for (let i = 0; i < 6; i++) {
+      rctx.save();
+      rctx.rotate((Math.PI * 2 * i) / 6);
+      const rayGrad = rctx.createLinearGradient(0, 0, 0, rayLen);
+      rayGrad.addColorStop(0, 'rgba(245, 185, 50, 0.10)');
+      rayGrad.addColorStop(1, 'rgba(245, 185, 50, 0)');
+      rctx.fillStyle = rayGrad;
+      rctx.beginPath();
+      rctx.moveTo(-14, 0);
+      rctx.lineTo(14, 0);
+      rctx.lineTo(95, rayLen);
+      rctx.lineTo(-95, rayLen);
+      rctx.closePath();
+      rctx.fill();
+      rctx.restore();
+    }
+    _AMBIENT_RAYS_CACHE = { key: rayKey, canvas: rayCanvas, size: box };
+  }
+
+  if (!_AMBIENT_BOKEH_SPRITE) {
+    const sp = document.createElement('canvas');
+    sp.width = 64;
+    sp.height = 64;
+    const sctx = sp.getContext('2d');
+    const bGrad = sctx.createRadialGradient(32, 32, 2, 32, 32, 32);
+    bGrad.addColorStop(0, 'rgba(255, 243, 176, 0.55)');
+    bGrad.addColorStop(1, 'rgba(245, 185, 50, 0)');
+    sctx.fillStyle = bGrad;
+    sctx.fillRect(0, 0, 64, 64);
+    _AMBIENT_BOKEH_SPRITE = sp;
+  }
+}
+
 function resizeBackdropCanvas() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const w = window.innerWidth;
@@ -337,63 +456,47 @@ function resizeBackdropCanvas() {
   backdropCanvas.width = w * dpr;
   backdropCanvas.height = h * dpr;
   abctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  _ensureAmbientCaches(w, h);
 }
 
 function renderAmbientBackdrop() {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  abctx.clearRect(0, 0, w, h);
+  _ensureAmbientCaches(w, h);
 
-  const bgGrad = abctx.createRadialGradient(w * 0.5, h * 0.22, 20, w * 0.5, h * 0.55, Math.max(w, h) * 0.85);
-  bgGrad.addColorStop(0, '#1c336b');
-  bgGrad.addColorStop(0.55, '#0b142c');
-  bgGrad.addColorStop(1, '#040812');
-  abctx.fillStyle = bgGrad;
-  abctx.fillRect(0, 0, w, h);
+  if (_AMBIENT_BG_CACHE.canvas) {
+    abctx.drawImage(_AMBIENT_BG_CACHE.canvas, 0, 0, w, h);
+  } else {
+    abctx.fillStyle = '#040812';
+    abctx.fillRect(0, 0, w, h);
+  }
 
-  abctx.save();
-  abctx.translate(w * 0.5, h * 0.16);
-  abctx.rotate(state.animPulse * 0.0022);
-  for (let i = 0; i < 6; i++) {
+  if (_AMBIENT_RAYS_CACHE.canvas) {
+    const box = _AMBIENT_RAYS_CACHE.size;
     abctx.save();
-    abctx.rotate((Math.PI * 2 * i) / 6);
-    const rayGrad = abctx.createLinearGradient(0, 0, 0, Math.max(w, h) * 0.9);
-    rayGrad.addColorStop(0, 'rgba(245, 185, 50, 0.10)');
-    rayGrad.addColorStop(1, 'rgba(245, 185, 50, 0)');
-    abctx.fillStyle = rayGrad;
-    abctx.beginPath();
-    abctx.moveTo(-14, 0);
-    abctx.lineTo(14, 0);
-    abctx.lineTo(95, Math.max(w, h) * 0.9);
-    abctx.lineTo(-95, Math.max(w, h) * 0.9);
-    abctx.closePath();
-    abctx.fill();
+    abctx.translate(w * 0.5, h * 0.16);
+    abctx.rotate(state.animPulse * 0.0022);
+    abctx.drawImage(_AMBIENT_RAYS_CACHE.canvas, -box / 2, -box / 2, box, box);
     abctx.restore();
   }
-  abctx.restore();
 
-  ambientEmbers.forEach(em => {
+  for (let i = 0; i < ambientEmbers.length; i++) {
+    const em = ambientEmbers[i];
     em.x = (em.x + em.vx + 1) % 1;
     em.y += em.vy;
     if (em.y < -0.05) { em.y = 1.05; em.x = Math.random(); }
     const px = em.x * w, py = em.y * h;
     const pulse = 0.55 + Math.sin(state.animPulse * 0.04 + em.phase) * 0.45;
-    abctx.save();
     abctx.globalAlpha = em.alpha * pulse;
-    if (em.isBokeh) {
-      const bGrad = abctx.createRadialGradient(px, py, 1, px, py, em.size * 5.2);
-      bGrad.addColorStop(0, 'rgba(255, 243, 176, 0.55)');
-      bGrad.addColorStop(1, 'rgba(245, 185, 50, 0)');
-      abctx.fillStyle = bGrad;
-      abctx.beginPath();
-      abctx.arc(px, py, em.size * 5.2, 0, Math.PI * 2);
-      abctx.fill();
+    if (em.isBokeh && _AMBIENT_BOKEH_SPRITE) {
+      const r = em.size * 5.2;
+      abctx.drawImage(_AMBIENT_BOKEH_SPRITE, px - r, py - r, r * 2, r * 2);
     } else {
       abctx.fillStyle = '#fff0a6';
       abctx.beginPath();
       abctx.arc(px, py, em.size, 0, Math.PI * 2);
       abctx.fill();
     }
-    abctx.restore();
-  });
+  }
+  abctx.globalAlpha = 1;
 }

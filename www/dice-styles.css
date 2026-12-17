@@ -19,27 +19,27 @@
 }
 
 .dice-pedestal.pod-dice {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
   border-width: 2px;
   margin-left: 2px;
 }
 
 .dice-pedestal.pod-dice .dice-bounce-wrap {
-  transform: scale(0.62);
+  transform: scale(0.94);
 }
 
 .dice-pedestal.pod-dice .dice-floor-shadow {
-  bottom: 3px;
-  width: 24px;
-  height: 6px;
+  bottom: 5px;
+  width: 34px;
+  height: 8px;
 }
 
 .dice-pedestal.pod-dice .flick-hint-tag {
-  font-size: 6px;
-  padding: 0 4px;
-  top: -6px;
+  font-size: 6.8px;
+  padding: 0 5px;
+  top: -7px;
   display: none;
 }
 
@@ -48,9 +48,30 @@
 }
 
 .dice-pedestal.pod-dice canvas.dice-aura-canvas {
-  inset: -9px;
-  width: 58px;
-  height: 58px;
+  inset: -11px;
+  width: 76px;
+  height: 76px;
+}
+
+@media (max-width: 390px) {
+  .dice-pedestal.pod-dice {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+  }
+  .dice-pedestal.pod-dice .dice-bounce-wrap {
+    transform: scale(0.84);
+  }
+  .dice-pedestal.pod-dice .dice-floor-shadow {
+    bottom: 4px;
+    width: 30px;
+    height: 7px;
+  }
+  .dice-pedestal.pod-dice canvas.dice-aura-canvas {
+    inset: -10px;
+    width: 68px;
+    height: 68px;
+  }
 }
 
 .dice-pedestal.can-roll {
@@ -488,27 +509,60 @@ canvas.dice-aura-canvas {
   box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.2);
 }
 
-/* Live Shop 3D Preview Stage Cube (88px) */
+/* Live Shop 3D Preview Stage Cube (78px full-face alignment) */
+@keyframes cyberScanSweepPreview {
+  0% { transform: translateY(-10px); }
+  100% { transform: translateY(82px); }
+}
+@keyframes frostGlintSweepPreview {
+  0% { transform: translateX(-96px) rotate(25deg); }
+  100% { transform: translateX(96px) rotate(25deg); }
+}
+
 .dice-cube.preview-size {
-  width: 88px;
-  height: 88px;
+  width: 78px;
+  height: 78px;
 }
 .dice-cube.preview-size .dice-face {
+  width: 78px;
+  height: 78px;
   border-radius: 14px;
-  padding: 12px;
+  padding: 11px;
   border-width: 2px;
 }
 .dice-cube.preview-size .pip {
-  width: 14px;
-  height: 14px;
+  width: 12.5px;
+  height: 12.5px;
 }
 .dice-cube.preview-size .pip.red {
-  width: 18px;
-  height: 18px;
+  width: 16.5px;
+  height: 16.5px;
 }
-.dice-cube.preview-size .face-1 { transform: rotateY(0deg) translateZ(44px); }
-.dice-cube.preview-size .face-6 { transform: rotateY(180deg) translateZ(44px); }
-.dice-cube.preview-size .face-2 { transform: rotateY(90deg) translateZ(44px); }
-.dice-cube.preview-size .face-5 { transform: rotateY(-90deg) translateZ(44px); }
-.dice-cube.preview-size .face-3 { transform: rotateX(90deg) translateZ(44px); }
-.dice-cube.preview-size .face-4 { transform: rotateX(-90deg) translateZ(44px); }
+.dice-cube.preview-size.skin-desert_cactus .dice-face::before {
+  left: 14px;
+  bottom: 10px;
+  width: 6px;
+  height: 22px;
+  box-shadow: 38px 4px 0 -0.8px #450a0a;
+}
+.dice-cube.preview-size.skin-moroccan_blue .dice-face::before {
+  inset: 14px;
+}
+.dice-cube.preview-size.skin-cobalt_mandala .dice-face::before {
+  inset: 11px;
+}
+.dice-cube.preview-size.skin-neon .dice-face::after {
+  top: 0;
+  height: 7px;
+  animation-name: cyberScanSweepPreview;
+}
+.dice-cube.preview-size.skin-frost .dice-face::after {
+  width: 18px;
+  animation-name: frostGlintSweepPreview;
+}
+.dice-cube.preview-size .face-1 { transform: rotateY(0deg) translateZ(39px); }
+.dice-cube.preview-size .face-6 { transform: rotateY(180deg) translateZ(39px); }
+.dice-cube.preview-size .face-2 { transform: rotateY(90deg) translateZ(39px); }
+.dice-cube.preview-size .face-5 { transform: rotateY(-90deg) translateZ(39px); }
+.dice-cube.preview-size .face-3 { transform: rotateX(90deg) translateZ(39px); }
+.dice-cube.preview-size .face-4 { transform: rotateX(-90deg) translateZ(39px); }

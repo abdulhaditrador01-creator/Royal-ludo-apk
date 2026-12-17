@@ -16,12 +16,14 @@ function resizeBoardCanvas() {
     cssSize = Math.round(cRect.width - padX);
   }
   cssSize = Math.max(220, cssSize);
-  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(cssSize * dpr);
   canvas.height = Math.round(cssSize * dpr);
+  canvas._boardDpr = dpr;
   mainBoardCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   boardPixelSize = cssSize;
   cellSize = cssSize / 15;
+  if (typeof _STATIC_BOARD_CACHE !== 'undefined') _STATIC_BOARD_CACHE.key = '';
 }
 
 function drawStarOnCtx(targetCtx, cx, cy, outerR, innerR, fill) {
@@ -482,13 +484,14 @@ function drawWinterCrystalYard(yardIdx, x0, y0, c, slots) {
 
   slots.forEach(([sx, sy], idx) => {
     const px = sx * c, py = sy * c;
-    const pulse = 0.96 + Math.sin(state.animPulse * 0.06 + idx) * 0.04;
-
-    ctx.beginPath();
-    ctx.arc(px, py, c * 0.61 * pulse, 0, Math.PI * 2);
-    ctx.strokeStyle = cfg.lightTint;
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
+    if (!_BOARD_STATIC_PASS) {
+      const pulse = 0.96 + Math.sin(state.animPulse * 0.06 + idx) * 0.04;
+      ctx.beginPath();
+      ctx.arc(px, py, c * 0.61 * pulse, 0, Math.PI * 2);
+      ctx.strokeStyle = cfg.lightTint;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
 
     const mGrad = ctx.createRadialGradient(px - c * 0.16, py - c * 0.18, c * 0.05, px, py, c * 0.56);
     mGrad.addColorStop(0, cfg.med[0]);
@@ -635,18 +638,20 @@ function drawThemeArtLayer(themeId, S, c) {
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, S, S);
 
-    const waveShift = Math.sin(state.animPulse * 0.025) * 14 * u;
-    ctx.save();
-    const aur1 = ctx.createLinearGradient(180 * u, 0, 780 * u, 0);
-    aur1.addColorStop(0, 'rgba(82, 245, 175, 0)');
-    aur1.addColorStop(0.35, 'rgba(82, 245, 175, 0.42)');
-    aur1.addColorStop(0.7, 'rgba(110, 232, 255, 0.35)');
-    aur1.addColorStop(1, 'rgba(195, 92, 235, 0)');
-    ctx.fillStyle = aur1;
-    ctx.beginPath();
-    ctx.ellipse(480 * u + waveShift, 22 * u, 310 * u, 28 * u, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    if (!_BOARD_STATIC_PASS) {
+      const waveShift = Math.sin(state.animPulse * 0.025) * 14 * u;
+      ctx.save();
+      const aur1 = ctx.createLinearGradient(180 * u, 0, 780 * u, 0);
+      aur1.addColorStop(0, 'rgba(82, 245, 175, 0)');
+      aur1.addColorStop(0.35, 'rgba(82, 245, 175, 0.42)');
+      aur1.addColorStop(0.7, 'rgba(110, 232, 255, 0.35)');
+      aur1.addColorStop(1, 'rgba(195, 92, 235, 0)');
+      ctx.fillStyle = aur1;
+      ctx.beginPath();
+      ctx.ellipse(480 * u + waveShift, 22 * u, 310 * u, 28 * u, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     for (let gx = 0; gx < 15; gx++) {
       for (let gy = 0; gy < 15; gy++) {
@@ -1348,12 +1353,14 @@ function drawThemeCenterpieceOverlay(themeId, cx, cy, c) {
 
 function drawOceanBaseMedallion(px, py, c, mainCol, darkStroke, rimLight, idx) {
   ctx.save();
-  const pulse = 0.88 + Math.sin(state.animPulse * 0.06 + idx) * 0.12;
-  ctx.beginPath();
-  ctx.arc(px, py, c * 0.6 * pulse, 0, Math.PI * 2);
-  ctx.strokeStyle = rimLight;
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
+  if (!_BOARD_STATIC_PASS) {
+    const pulse = 0.88 + Math.sin(state.animPulse * 0.06 + idx) * 0.12;
+    ctx.beginPath();
+    ctx.arc(px, py, c * 0.6 * pulse, 0, Math.PI * 2);
+    ctx.strokeStyle = rimLight;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+  }
 
   const orbGrad = ctx.createRadialGradient(px - c * 0.18, py - c * 0.2, c * 0.05, px, py, c * 0.56);
   orbGrad.addColorStop(0, '#ffffff');
@@ -1475,22 +1482,24 @@ function drawAtlantisOceanYard(yardIdx, x0, y0, c, slots) {
     ctx.lineWidth = 2.4;
     ctx.strokeRect(bx + 1.5, by + 1.5, bw - 3, bw - 3);
 
-    // Swaying Tall Emerald Kelp Fronds
-    [[bx + 0.55 * c, by + 3.1 * c, 2.2 * c], [bx + 5.45 * c, by + 4.7 * c, 2.1 * c]].forEach(([kx, ky, kh]) => {
-      const sway = Math.sin(state.animPulse * 0.04 + kx) * (c * 0.12);
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(kx, ky);
-      ctx.quadraticCurveTo(kx - 0.2 * c + sway, ky - kh * 0.5, kx + 0.1 * c + sway, ky - kh);
-      ctx.strokeStyle = '#288c56';
-      ctx.lineWidth = 4.2;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-      ctx.strokeStyle = '#69e39e';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.restore();
-    });
+    // Swaying Tall Emerald Kelp Fronds (drawn in dynamic pass so they animate smoothly over cached yard)
+    if (!_BOARD_STATIC_PASS) {
+      [[bx + 0.55 * c, by + 3.1 * c, 2.2 * c], [bx + 5.45 * c, by + 4.7 * c, 2.1 * c]].forEach(([kx, ky, kh]) => {
+        const sway = Math.sin(state.animPulse * 0.04 + kx) * (c * 0.12);
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(kx, ky);
+        ctx.quadraticCurveTo(kx - 0.2 * c + sway, ky - kh * 0.5, kx + 0.1 * c + sway, ky - kh);
+        ctx.strokeStyle = '#288c56';
+        ctx.lineWidth = 4.2;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.strokeStyle = '#69e39e';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
 
     // Tubular Sea Sponges (Bottom-Left)
     [[bx + 0.7 * c, by + 5.3 * c, 0.2 * c, 0.6 * c],
@@ -1540,10 +1549,12 @@ function drawAtlantisOceanYard(yardIdx, x0, y0, c, slots) {
     ctx.lineWidth = 2.4;
     ctx.strokeRect(bx + 1.5, by + 1.5, bw - 3, bw - 3);
 
-    // Floating Bioluminescent Jellyfish
-    const jFloat = Math.sin(state.animPulse * 0.06) * (c * 0.08);
-    drawJellyfishOnCtx(ctx, bx + 0.85 * c, by + 1.15 * c + jFloat, (c / 60) * 0.95, 'rgba(135, 215, 255, 0.72)', '#a6e6ff');
-    drawJellyfishOnCtx(ctx, bx + 5.1 * c, by + 1.2 * c - jFloat, (c / 60) * 0.8, 'rgba(165, 200, 255, 0.72)', '#b8d9ff');
+    // Floating Bioluminescent Jellyfish (drawn in dynamic pass)
+    if (!_BOARD_STATIC_PASS) {
+      const jFloat = Math.sin(state.animPulse * 0.06) * (c * 0.08);
+      drawJellyfishOnCtx(ctx, bx + 0.85 * c, by + 1.15 * c + jFloat, (c / 60) * 0.95, 'rgba(135, 215, 255, 0.72)', '#a6e6ff');
+      drawJellyfishOnCtx(ctx, bx + 5.1 * c, by + 1.2 * c - jFloat, (c / 60) * 0.8, 'rgba(165, 200, 255, 0.72)', '#b8d9ff');
+    }
 
     // Purple & Blue Tubular Corals (Bottom-Right)
     [[bx + 4.2 * c, by + 5.45 * c, 0.22 * c, 0.75 * c, '#4888e8'],
@@ -1908,16 +1919,18 @@ function drawFullMatchBoardScene(S, boardThemeId, opts = {}) {
   SAFE_INDICES.forEach(idx => {
     const [sx, sy] = OUTER_TRACK[idx];
     const scx = (sx + 0.5) * c, scy = (sy + 0.5) * c;
-    const shieldPulse = 0.5 + Math.sin(state.animPulse * 0.08 + idx) * 0.5;
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(scx, scy, c * (0.4 + shieldPulse * 0.05), 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(167, 243, 208, ${0.14 + shieldPulse * 0.12})`;
-    ctx.fill();
-    ctx.strokeStyle = `rgba(255, 243, 176, ${0.35 + shieldPulse * 0.35})`;
-    ctx.lineWidth = 1.3;
-    ctx.stroke();
-    ctx.restore();
+    if (!_BOARD_STATIC_PASS) {
+      const shieldPulse = 0.5 + Math.sin(state.animPulse * 0.08 + idx) * 0.5;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(scx, scy, c * (0.4 + shieldPulse * 0.05), 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(167, 243, 208, ${0.14 + shieldPulse * 0.12})`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(255, 243, 176, ${0.35 + shieldPulse * 0.35})`;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.restore();
+    }
     const isColoredStart = !STAR_ONLY_INDICES.has(idx);
     if (boardTheme.id === 'winter_crystal' && !isColoredStart) {
       drawSnowflakeOnCtx(ctx, scx, scy, c * 0.32, '#2d6fa8', '#ffffff', 1.6);
@@ -2198,26 +2211,28 @@ function drawFullMatchBoardScene(S, boardThemeId, opts = {}) {
     drawTriangle([left, bottom], [right, bottom], '#3b82f6');
   }
 
-  drawThemeCenterpieceOverlay(boardTheme.id, cx, cy, c);
+  if (!_BOARD_STATIC_PASS) {
+    drawThemeCenterpieceOverlay(boardTheme.id, cx, cy, c);
 
-  if (boardTheme.id !== 'atlantis_ocean' && boardTheme.id !== 'winter_crystal') {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, c * 0.56, 0, Math.PI * 2);
-    ctx.clip();
-    if (PBR_TEXTURES.goldLeaf) {
-      ctx.drawImage(PBR_TEXTURES.goldLeaf, cx - c * 0.62, cy - c * 0.62, c * 1.24, c * 1.24);
-    } else {
-      ctx.fillStyle = '#f5b932';
-      ctx.fill();
+    if (boardTheme.id !== 'atlantis_ocean' && boardTheme.id !== 'winter_crystal') {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, c * 0.56, 0, Math.PI * 2);
+      ctx.clip();
+      if (PBR_TEXTURES.goldLeaf) {
+        ctx.drawImage(PBR_TEXTURES.goldLeaf, cx - c * 0.62, cy - c * 0.62, c * 1.24, c * 1.24);
+      } else {
+        ctx.fillStyle = '#f5b932';
+        ctx.fill();
+      }
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(cx, cy, c * 0.56, 0, Math.PI * 2);
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = '#fff7b8';
+      ctx.stroke();
+      drawVectorCrownOnCtx(ctx, cx, cy, c * 0.48, state.animPulse * 0.055);
     }
-    ctx.restore();
-    ctx.beginPath();
-    ctx.arc(cx, cy, c * 0.56, 0, Math.PI * 2);
-    ctx.lineWidth = 2.2;
-    ctx.strokeStyle = '#fff7b8';
-    ctx.stroke();
-    drawVectorCrownOnCtx(ctx, cx, cy, c * 0.48, state.animPulse * 0.055);
   }
 
   if (opts.showSamplePawns) {
@@ -2238,6 +2253,235 @@ function drawFullMatchBoardScene(S, boardThemeId, opts = {}) {
       drawSculpted3DPawn(tx, baseY - bob, baseY, c * 0.37, meta, pStyle, bob / Math.max(1, c * 0.32), 1, 1);
     }
   }
+}
+
+let _BOARD_STATIC_PASS = false;
+const _STATIC_BOARD_CACHE = { key: '', canvas: null, dpr: 1, cssSize: 0 };
+
+function drawBoardDynamicAccents(S, boardThemeId) {
+  const c = S / 15;
+  const cx = 7.5 * c, cy = 7.5 * c;
+  const pulseTick = state.animPulse || 0;
+
+  // 1. Theme background/yard dynamic accents (lightweight delta over static cache)
+  if (boardThemeId === 'winter_crystal') {
+    const u = c / 60;
+    const waveShift = Math.sin(pulseTick * 0.025) * 14 * u;
+    ctx.save();
+    const aur1 = ctx.createLinearGradient(180 * u, 0, 780 * u, 0);
+    aur1.addColorStop(0, 'rgba(82, 245, 175, 0)');
+    aur1.addColorStop(0.35, 'rgba(82, 245, 175, 0.42)');
+    aur1.addColorStop(0.7, 'rgba(110, 232, 255, 0.35)');
+    aur1.addColorStop(1, 'rgba(195, 92, 235, 0)');
+    ctx.fillStyle = aur1;
+    ctx.beginPath();
+    ctx.ellipse(480 * u + waveShift, 22 * u, 310 * u, 28 * u, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const wcTints = ['#9cd8fc', '#7ce6ba', '#ffde7d', '#8ec7ff'];
+    for (let pid = 0; pid < 4; pid++) {
+      const slots = YARD_SLOTS[pid];
+      ctx.strokeStyle = wcTints[pid];
+      ctx.lineWidth = 1.8;
+      slots.forEach(([sx, sy], idx) => {
+        const pulse = 0.96 + Math.sin(pulseTick * 0.06 + idx) * 0.04;
+        ctx.beginPath();
+        ctx.arc(sx * c, sy * c, c * 0.61 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+    }
+  } else if (boardThemeId === 'atlantis_ocean') {
+    const ocTints = ['#ffaba3', '#9effc8', '#fff099', '#9ee0ff'];
+    for (let pid = 0; pid < 4; pid++) {
+      const slots = YARD_SLOTS[pid];
+      ctx.strokeStyle = ocTints[pid];
+      ctx.lineWidth = 1.6;
+      slots.forEach(([sx, sy], idx) => {
+        const pulse = 0.88 + Math.sin(pulseTick * 0.06 + idx) * 0.12;
+        ctx.beginPath();
+        ctx.arc(sx * c, sy * c, c * 0.6 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+    }
+    // Yard 1 swaying kelp
+    const bx1 = 9 * c, by1 = 0;
+    [[bx1 + 0.55 * c, by1 + 3.1 * c, 2.2 * c], [bx1 + 5.45 * c, by1 + 4.7 * c, 2.1 * c]].forEach(([kx, ky, kh]) => {
+      const sway = Math.sin(pulseTick * 0.04 + kx) * (c * 0.12);
+      ctx.beginPath();
+      ctx.moveTo(kx, ky);
+      ctx.quadraticCurveTo(kx - 0.2 * c + sway, ky - kh * 0.5, kx + 0.1 * c + sway, ky - kh);
+      ctx.strokeStyle = '#288c56';
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.strokeStyle = '#69e39e';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    });
+    // Yard 3 floating jellyfish
+    const bx3 = 0, by3 = 9 * c;
+    const jFloat = Math.sin(pulseTick * 0.06) * (c * 0.08);
+    drawJellyfishOnCtx(ctx, bx3 + 0.85 * c, by3 + 1.15 * c + jFloat, (c / 60) * 0.95, 'rgba(135, 215, 255, 0.72)', '#a6e6ff');
+    drawJellyfishOnCtx(ctx, bx3 + 5.1 * c, by3 + 1.2 * c - jFloat, (c / 60) * 0.8, 'rgba(165, 200, 255, 0.72)', '#b8d9ff');
+  } else if (boardThemeId === 'cybernetic_mech') {
+    const mechCols = ['#ff4d5a', '#42ff8e', '#ffd04d', '#47bdff'];
+    for (let pid = 0; pid < 4; pid++) {
+      const col = mechCols[pid];
+      YARD_SLOTS[pid].forEach(([sx, sy], idx) => {
+        const px = sx * c, py = sy * c;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate((idx % 2 === 0 ? 1 : -1) * pulseTick * 0.03);
+        ctx.setLineDash([c * 0.24, c * 0.14]);
+        ctx.beginPath();
+        ctx.arc(0, 0, c * 0.44, 0, Math.PI * 2);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.restore();
+
+        const pulse = 0.88 + Math.sin(pulseTick * 0.08 + idx) * 0.12;
+        ctx.beginPath();
+        ctx.arc(px, py, c * 0.22 * pulse, 0, Math.PI * 2);
+        ctx.fillStyle = col;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(px, py, c * 0.11 * pulse, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+      });
+    }
+    const bx2 = 9 * c, by2 = 9 * c;
+    [[bx2 + 0.6 * c, by2 + 0.6 * c, 1], [bx2 + 5.4 * c, by2 + 0.6 * c, -1],
+     [bx2 + 0.6 * c, by2 + 5.4 * c, -1], [bx2 + 5.4 * c, by2 + 5.4 * c, 1]].forEach(([gx, gy, dir]) => {
+      ctx.save();
+      ctx.translate(gx, gy);
+      ctx.rotate(dir * pulseTick * 0.02);
+      for (let t = 0; t < 8; t++) {
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = '#e0ab38';
+        ctx.fillRect(-c * 0.055, -c * 0.38, c * 0.11, c * 0.12);
+      }
+      ctx.beginPath(); ctx.arc(0, 0, c * 0.3, 0, Math.PI * 2);
+      ctx.fillStyle = '#b88221'; ctx.fill();
+      ctx.strokeStyle = '#472d06'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, c * 0.18, 0, Math.PI * 2);
+      ctx.fillStyle = '#2e1f08'; ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, c * 0.07, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffd966'; ctx.fill();
+      ctx.restore();
+    });
+  } else if (boardThemeId === 'celestial_cosmos') {
+    const gx = 5.15 * c, gy = 5.15 * c;
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.rotate(pulseTick * 0.02);
+    ctx.strokeStyle = '#ffae38';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(0, 0, c * 0.34, 0, Math.PI * 1.4); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, c * 0.2, Math.PI, Math.PI * 2.4); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, c * 0.09, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff5b8'; ctx.fill();
+    ctx.restore();
+
+    const acx = 12 * c, acy = 12 * c;
+    ctx.save();
+    ctx.translate(acx, acy);
+    ctx.rotate(pulseTick * 0.01);
+    ctx.beginPath(); ctx.arc(0, 0, c * 2.25, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(230, 180, 76, 0.65)'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, c * 1.55, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(245, 199, 93, 0.75)'; ctx.lineWidth = 1.4; ctx.stroke();
+    for (let k = 0; k < 8; k++) {
+      ctx.rotate(Math.PI / 4);
+      ctx.beginPath(); ctx.moveTo(0, -c * 2.25); ctx.lineTo(0, c * 2.25);
+      ctx.strokeStyle = 'rgba(230, 180, 76, 0.35)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    drawPolygonStar(ctx, 0, 0, 8, c * 0.55, c * 0.14, '#eab854');
+    ctx.restore();
+  } else if (boardThemeId === 'desert_oasis') {
+    const rip = 0.65 + Math.sin(pulseTick * 0.06) * 0.2;
+    ctx.beginPath();
+    ctx.ellipse(1.25 * c, (9 + 4.95) * c, 0.62 * c * rip, 0.36 * c * rip, 0.35, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+  }
+
+  // 2. Pulsing SAFE tile halos
+  SAFE_INDICES.forEach(idx => {
+    const [sx, sy] = OUTER_TRACK[idx];
+    const scx = (sx + 0.5) * c, scy = (sy + 0.5) * c;
+    const shieldPulse = 0.5 + Math.sin(pulseTick * 0.08 + idx) * 0.5;
+    ctx.beginPath();
+    ctx.arc(scx, scy, c * (0.4 + shieldPulse * 0.05), 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(167, 243, 208, ${0.14 + shieldPulse * 0.12})`;
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255, 243, 176, ${0.35 + shieldPulse * 0.35})`;
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+  });
+
+  // 3. Animated Theme Centerpiece Overlay & Spinning Golden Crown
+  drawThemeCenterpieceOverlay(boardThemeId, cx, cy, c);
+  if (boardThemeId !== 'atlantis_ocean' && boardThemeId !== 'winter_crystal') {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, c * 0.56, 0, Math.PI * 2);
+    ctx.clip();
+    if (PBR_TEXTURES.goldLeaf) {
+      ctx.drawImage(PBR_TEXTURES.goldLeaf, cx - c * 0.62, cy - c * 0.62, c * 1.24, c * 1.24);
+    } else {
+      ctx.fillStyle = '#f5b932';
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(cx, cy, c * 0.56, 0, Math.PI * 2);
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = '#fff7b8';
+    ctx.stroke();
+    drawVectorCrownOnCtx(ctx, cx, cy, c * 0.48, pulseTick * 0.055);
+  }
+}
+
+function getStaticBoardCacheCanvas(S, boardThemeId, dpr) {
+  const noTexThemes = new Set(['winter_crystal', 'desert_oasis', 'celestial_cosmos', 'cybernetic_mech', 'atlantis_ocean']);
+  const hasTex = Boolean(noTexThemes.has(boardThemeId) || PBR_TEXTURES[boardThemeId] || (PBR_TEXTURES.marble && PBR_TEXTURES.goldLeaf));
+  const key = `${boardThemeId}_${S}_${dpr}_${hasTex ? 1 : 0}`;
+  if (_STATIC_BOARD_CACHE.key === key && _STATIC_BOARD_CACHE.canvas) {
+    return _STATIC_BOARD_CACHE.canvas;
+  }
+
+  let off = _STATIC_BOARD_CACHE.canvas;
+  if (!off) off = document.createElement('canvas');
+  const px = Math.round(S * dpr);
+  if (off.width !== px || off.height !== px) {
+    off.width = px;
+    off.height = px;
+  }
+  const octx = off.getContext('2d');
+  const prevCtx = ctx;
+  const prevStatic = _BOARD_STATIC_PASS;
+  try {
+    octx.save();
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    octx.clearRect(0, 0, S, S);
+    ctx = octx;
+    _BOARD_STATIC_PASS = true;
+    drawFullMatchBoardScene(S, boardThemeId, { showSamplePawns: false });
+    octx.restore();
+  } finally {
+    _BOARD_STATIC_PASS = prevStatic;
+    ctx = prevCtx;
+  }
+
+  _STATIC_BOARD_CACHE.key = key;
+  _STATIC_BOARD_CACHE.canvas = off;
+  _STATIC_BOARD_CACHE.dpr = dpr;
+  _STATIC_BOARD_CACHE.cssSize = S;
+  return off;
 }
 
 const REAL_BOARD_THUMB_CACHE = {};
@@ -2292,6 +2536,7 @@ function renderBoard() {
   ctx = mainBoardCtx;
   const S = boardPixelSize;
   const c = cellSize;
+  const dpr = canvas._boardDpr || Math.min(window.devicePixelRatio || 1, 2);
   ctx.clearRect(0, 0, S, S);
 
   if (state.camHoldFrames > 0) {
@@ -2314,7 +2559,9 @@ function renderBoard() {
 
   const prof = getActiveProfile();
   const boardTheme = ARMORY_CATALOG.board.find(b => b.id === prof.equipped.board) || ARMORY_CATALOG.board[0];
-  drawFullMatchBoardScene(S, boardTheme.id, { showSamplePawns: false });
+  const staticBoard = getStaticBoardCacheCanvas(S, boardTheme.id, dpr);
+  ctx.drawImage(staticBoard, 0, 0, S, S);
+  drawBoardDynamicAccents(S, boardTheme.id);
 
   if (state.phase === 'SELECT' && (typeof canLocalControlSeat === 'function' ? canLocalControlSeat(state.currentTurn) : !isSeatControlledByAI(state.currentTurn)) && state.hoveredTokenIdx !== null) {
     const previewTok = getToken(state.currentTurn, state.hoveredTokenIdx);
@@ -2339,14 +2586,13 @@ function renderBoard() {
     const tr = state.cometTrails[i];
     tr.life -= 0.06;
     if (tr.life <= 0) { state.cometTrails.splice(i, 1); continue; }
-    ctx.save();
     ctx.globalAlpha = tr.life * 0.52;
     ctx.beginPath();
     ctx.arc(tr.x * c, tr.y * c, c * 0.3 * tr.life, 0, Math.PI * 2);
     ctx.fillStyle = tr.color;
     ctx.fill();
-    ctx.restore();
   }
+  ctx.globalAlpha = 1;
 
   if (state.inMatch || state.tokens.length > 0) {
     const cellGroups = {};
@@ -2521,14 +2767,13 @@ function renderBoard() {
     const fw = state.fireworks[i];
     fw.x += fw.vx; fw.y += fw.vy; fw.vy += 0.0022; fw.life -= fw.decay;
     if (fw.life <= 0) { state.fireworks.splice(i, 1); continue; }
-    ctx.save();
     ctx.globalAlpha = Math.max(0, fw.life);
     ctx.beginPath();
     ctx.arc(fw.x * c, fw.y * c, fw.size, 0, Math.PI * 2);
     ctx.fillStyle = fw.color;
     ctx.fill();
-    ctx.restore();
   }
+  ctx.globalAlpha = 1;
 
   for (let i = state.flyingCoins.length - 1; i >= 0; i--) {
     const fc = state.flyingCoins[i];
@@ -2544,7 +2789,6 @@ function renderBoard() {
     const ease = 1 - Math.pow(1 - fc.progress, 3);
     const curX = fc.x + (fc.tx - fc.x) * ease;
     const curY = fc.y + (fc.ty - fc.y) * ease - Math.sin(fc.progress * Math.PI) * 1.3;
-    ctx.save();
     ctx.beginPath();
     ctx.arc(curX * c, curY * c, c * 0.24, 0, Math.PI * 2);
     ctx.fillStyle = '#f5b932';
@@ -2552,34 +2796,31 @@ function renderBoard() {
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = '#fff7b8';
     ctx.stroke();
-    ctx.restore();
   }
 
   for (let i = state.boardParticles.length - 1; i >= 0; i--) {
     const p = state.boardParticles[i];
     p.x += p.vx; p.y += p.vy; p.life -= p.decay;
     if (p.life <= 0) { state.boardParticles.splice(i, 1); continue; }
-    ctx.save();
     ctx.globalAlpha = Math.max(0, p.life);
     ctx.beginPath();
     ctx.arc(p.x * c, p.y * c, p.size, 0, Math.PI * 2);
     ctx.fillStyle = p.color;
     ctx.fill();
-    ctx.restore();
   }
 
-  state.dustMotes.forEach(dm => {
+  const moteCol = (boardTheme.id === 'atlantis_ocean' || boardTheme.id === 'winter_crystal') ? '#e6f7ff' : '#fff3b0';
+  ctx.fillStyle = moteCol;
+  for (let i = 0; i < state.dustMotes.length; i++) {
+    const dm = state.dustMotes[i];
     dm.x = (dm.x + dm.vx + 15) % 15;
     dm.y = (dm.y + dm.vy + 15) % 15;
-    const twinkle = 0.24 + (Math.sin(state.animPulse * 0.05 + dm.phase) * 0.5 + 0.5) * 0.42;
-    ctx.save();
-    ctx.globalAlpha = twinkle;
+    ctx.globalAlpha = 0.24 + (Math.sin(state.animPulse * 0.05 + dm.phase) * 0.5 + 0.5) * 0.42;
     ctx.beginPath();
     ctx.arc(dm.x * c, dm.y * c, dm.r, 0, Math.PI * 2);
-    ctx.fillStyle = (boardTheme.id === 'atlantis_ocean' || boardTheme.id === 'winter_crystal') ? '#e6f7ff' : '#fff3b0';
     ctx.fill();
-    ctx.restore();
-  });
+  }
+  ctx.globalAlpha = 1;
 
   for (let i = state.floatingCallouts.length - 1; i >= 0; i--) {
     const fc = state.floatingCallouts[i];
@@ -2611,16 +2852,18 @@ function drawCyberReactorSlot(px, py, c, primaryCol, darkStroke, idx) {
   ctx.strokeStyle = '#69768a';
   ctx.stroke();
 
-  ctx.save();
-  ctx.translate(px, py);
-  ctx.rotate((idx % 2 === 0 ? 1 : -1) * state.animPulse * 0.03);
-  ctx.setLineDash([c * 0.24, c * 0.14]);
-  ctx.beginPath();
-  ctx.arc(0, 0, c * 0.44, 0, Math.PI * 2);
-  ctx.strokeStyle = primaryCol;
-  ctx.lineWidth = 2.4;
-  ctx.stroke();
-  ctx.restore();
+  if (!_BOARD_STATIC_PASS) {
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate((idx % 2 === 0 ? 1 : -1) * state.animPulse * 0.03);
+    ctx.setLineDash([c * 0.24, c * 0.14]);
+    ctx.beginPath();
+    ctx.arc(0, 0, c * 0.44, 0, Math.PI * 2);
+    ctx.strokeStyle = primaryCol;
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+    ctx.restore();
+  }
 
   ctx.beginPath();
   ctx.arc(px, py, c * 0.34, 0, Math.PI * 2);
@@ -2630,16 +2873,18 @@ function drawCyberReactorSlot(px, py, c, primaryCol, darkStroke, idx) {
   ctx.strokeStyle = darkStroke;
   ctx.stroke();
 
-  const pulse = 0.88 + Math.sin(state.animPulse * 0.08 + idx) * 0.12;
-  ctx.beginPath();
-  ctx.arc(px, py, c * 0.22 * pulse, 0, Math.PI * 2);
-  ctx.fillStyle = primaryCol;
-  ctx.fill();
+  if (!_BOARD_STATIC_PASS) {
+    const pulse = 0.88 + Math.sin(state.animPulse * 0.08 + idx) * 0.12;
+    ctx.beginPath();
+    ctx.arc(px, py, c * 0.22 * pulse, 0, Math.PI * 2);
+    ctx.fillStyle = primaryCol;
+    ctx.fill();
 
-  ctx.beginPath();
-  ctx.arc(px, py, c * 0.11 * pulse, 0, Math.PI * 2);
-  ctx.fillStyle = '#ffffff';
-  ctx.fill();
+    ctx.beginPath();
+    ctx.arc(px, py, c * 0.11 * pulse, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -2899,25 +3144,27 @@ function drawCyberneticMechYard(yardIdx, x0, y0, c, slots) {
       ctx.fillRect(tx + 2, ty + 2, tw - 4, th - 4);
     });
 
-    [[bx + 0.6 * c, by + 0.6 * c, 1], [bx + 5.4 * c, by + 0.6 * c, -1],
-     [bx + 0.6 * c, by + 5.4 * c, -1], [bx + 5.4 * c, by + 5.4 * c, 1]].forEach(([gx, gy, dir]) => {
-      ctx.save();
-      ctx.translate(gx, gy);
-      ctx.rotate(dir * state.animPulse * 0.02);
-      for (let t = 0; t < 8; t++) {
-        ctx.rotate(Math.PI / 4);
-        ctx.fillStyle = '#e0ab38';
-        ctx.fillRect(-c * 0.055, -c * 0.38, c * 0.11, c * 0.12);
-      }
-      ctx.beginPath(); ctx.arc(0, 0, c * 0.3, 0, Math.PI * 2);
-      ctx.fillStyle = '#b88221'; ctx.fill();
-      ctx.strokeStyle = '#472d06'; ctx.lineWidth = 1.4; ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, 0, c * 0.18, 0, Math.PI * 2);
-      ctx.fillStyle = '#2e1f08'; ctx.fill();
-      ctx.beginPath(); ctx.arc(0, 0, c * 0.07, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffd966'; ctx.fill();
-      ctx.restore();
-    });
+    if (!_BOARD_STATIC_PASS) {
+      [[bx + 0.6 * c, by + 0.6 * c, 1], [bx + 5.4 * c, by + 0.6 * c, -1],
+       [bx + 0.6 * c, by + 5.4 * c, -1], [bx + 5.4 * c, by + 5.4 * c, 1]].forEach(([gx, gy, dir]) => {
+        ctx.save();
+        ctx.translate(gx, gy);
+        ctx.rotate(dir * state.animPulse * 0.02);
+        for (let t = 0; t < 8; t++) {
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = '#e0ab38';
+          ctx.fillRect(-c * 0.055, -c * 0.38, c * 0.11, c * 0.12);
+        }
+        ctx.beginPath(); ctx.arc(0, 0, c * 0.3, 0, Math.PI * 2);
+        ctx.fillStyle = '#b88221'; ctx.fill();
+        ctx.strokeStyle = '#472d06'; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, c * 0.18, 0, Math.PI * 2);
+        ctx.fillStyle = '#2e1f08'; ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 0, c * 0.07, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffd966'; ctx.fill();
+        ctx.restore();
+      });
+    }
 
     drawCyberConduitLoop(c, slots, '#ffd04d');
     slots.forEach(([sx, sy], i) => drawCyberReactorSlot(sx * c, sy * c, c, '#ffd04d', '#5c3b06', i));
@@ -2955,17 +3202,19 @@ function drawCelestialCosmosYard(yardIdx, x0, y0, c, slots) {
     ctx.beginPath(); ctx.arc(sunX, sunY, c * 0.13, 0, Math.PI * 2);
     ctx.fillStyle = '#fff2a6'; ctx.fill();
 
-    const gx = bx + 5.15 * c, gy = by + 5.15 * c;
-    ctx.save();
-    ctx.translate(gx, gy);
-    ctx.rotate(state.animPulse * 0.02);
-    ctx.strokeStyle = '#ffae38';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(0, 0, c * 0.34, 0, Math.PI * 1.4); ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, 0, c * 0.2, Math.PI, Math.PI * 2.4); ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, 0, c * 0.09, 0, Math.PI * 2);
-    ctx.fillStyle = '#fff5b8'; ctx.fill();
-    ctx.restore();
+    if (!_BOARD_STATIC_PASS) {
+      const gx = bx + 5.15 * c, gy = by + 5.15 * c;
+      ctx.save();
+      ctx.translate(gx, gy);
+      ctx.rotate(state.animPulse * 0.02);
+      ctx.strokeStyle = '#ffae38';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(0, 0, c * 0.34, 0, Math.PI * 1.4); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, c * 0.2, Math.PI, Math.PI * 2.4); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, c * 0.09, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff5b8'; ctx.fill();
+      ctx.restore();
+    }
 
     slots.forEach(([sx, sy]) => {
       const px = sx * c, py = sy * c;
@@ -3106,21 +3355,23 @@ function drawCelestialCosmosYard(yardIdx, x0, y0, c, slots) {
     ctx.lineWidth = 2.2;
     ctx.strokeRect(bx + 1.5, by + 1.5, bw - 3, bw - 3);
 
-    const acx = bx + 3 * c, acy = by + 3 * c;
-    ctx.save();
-    ctx.translate(acx, acy);
-    ctx.rotate(state.animPulse * 0.01);
-    ctx.beginPath(); ctx.arc(0, 0, c * 2.25, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(230, 180, 76, 0.65)'; ctx.lineWidth = 1.4; ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, 0, c * 1.55, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(245, 199, 93, 0.75)'; ctx.lineWidth = 1.4; ctx.stroke();
-    for (let k = 0; k < 8; k++) {
-      ctx.rotate(Math.PI / 4);
-      ctx.beginPath(); ctx.moveTo(0, -c * 2.25); ctx.lineTo(0, c * 2.25);
-      ctx.strokeStyle = 'rgba(230, 180, 76, 0.35)'; ctx.lineWidth = 1; ctx.stroke();
+    if (!_BOARD_STATIC_PASS) {
+      const acx = bx + 3 * c, acy = by + 3 * c;
+      ctx.save();
+      ctx.translate(acx, acy);
+      ctx.rotate(state.animPulse * 0.01);
+      ctx.beginPath(); ctx.arc(0, 0, c * 2.25, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(230, 180, 76, 0.65)'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, c * 1.55, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(245, 199, 93, 0.75)'; ctx.lineWidth = 1.4; ctx.stroke();
+      for (let k = 0; k < 8; k++) {
+        ctx.rotate(Math.PI / 4);
+        ctx.beginPath(); ctx.moveTo(0, -c * 2.25); ctx.lineTo(0, c * 2.25);
+        ctx.strokeStyle = 'rgba(230, 180, 76, 0.35)'; ctx.lineWidth = 1; ctx.stroke();
+      }
+      drawPolygonStar(ctx, 0, 0, 8, c * 0.55, c * 0.14, '#eab854');
+      ctx.restore();
     }
-    drawPolygonStar(ctx, 0, 0, 8, c * 0.55, c * 0.14, '#eab854');
-    ctx.restore();
 
     [[bx + 0.8 * c, by + 0.8 * c], [bx + 0.8 * c, by + 5.2 * c]].forEach(([sx, sy]) => {
       ctx.save();
@@ -3311,12 +3562,14 @@ function drawDesertOasisYard(yardIdx, x0, y0, c, slots) {
     ctx.lineWidth = 2.4;
     ctx.stroke();
 
-    const rip = 0.65 + Math.sin(state.animPulse * 0.06) * 0.2;
-    ctx.beginPath();
-    ctx.ellipse(bx + 1.25 * c, by + 4.95 * c, 0.62 * c * rip, 0.36 * c * rip, 0.35, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-    ctx.lineWidth = 1.3;
-    ctx.stroke();
+    if (!_BOARD_STATIC_PASS) {
+      const rip = 0.65 + Math.sin(state.animPulse * 0.06) * 0.2;
+      ctx.beginPath();
+      ctx.ellipse(bx + 1.25 * c, by + 4.95 * c, 0.62 * c * rip, 0.36 * c * rip, 0.35, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    }
 
     drawPalmTreeOnCtx(ctx, bx + 1.15 * c, by + 1.05 * c, c * 0.88, false);
 

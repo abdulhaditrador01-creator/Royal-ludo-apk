@@ -59,6 +59,14 @@ let activeRoomUnsub = null;
 let activeRoomCode = null;
 let activeRoomDoc = null;
 let lastProcessedSeq = 0;
+let pendingRemoteEvents = [];
+let isDrainingRemoteEvents = false;
+const seenStickerKeys = new Set();
+
+window.clearPendingRemoteEvents = function () {
+  pendingRemoteEvents = [];
+  isDrainingRemoteEvents = false;
+};
 
 let selectedMatchMode = '2P';
 let selectedMatchVariant = 'CLASSIC';
@@ -1110,6 +1118,9 @@ async function leaveLiveRoom(silent = false) {
   activeRoomCode = null;
   activeRoomDoc = null;
   lastProcessedSeq = 0;
+  pendingRemoteEvents = [];
+  isDrainingRemoteEvents = false;
+  seenStickerKeys.clear();
 
   if (db && currentUser && code && room && room.status === 'waiting') {
     try {
@@ -1148,9 +1159,6 @@ async function leaveLiveRoom(silent = false) {
   if (typeof window.liveRoomTeardownSocial === 'function' && !(typeof state !== 'undefined' && state.inMatch)) {
     window.liveRoomTeardownSocial(true);
   }
-  if (typeof window.liveRoomTeardownSocial === 'function' && !(typeof state !== 'undefined' && state.inMatch)) {
-    window.liveRoomTeardownSocial(true);
-  }
   if (!silent) {
     renderLiveRoomModal();
   }
@@ -1181,6 +1189,9 @@ function subscribeToLiveRoom(code) {
   if (activeRoomUnsub) activeRoomUnsub();
   activeRoomCode = code;
   lastProcessedSeq = 0;
+  pendingRemoteEvents = [];
+  isDrainingRemoteEvents = false;
+  seenStickerKeys.clear();
 
   const path = `rooms/${code}`;
   activeRoomUnsub = onSnapshot(
@@ -1334,7 +1345,9 @@ function renderLiveRoomModal() {
         const seatPhoto = isYou ? (prof.photoURL || s.photoURL || '') : (s.photoURL || '');
         const seatFrame = isYou ? (prof.equipped?.frame || s.equippedFrame || 'none') : (s.equippedFrame || 'none');
         const seatTitle = isYou ? (prof.equipped?.title || s.equippedTitle || 'none') : (s.equippedTitle || 'none');
-        const titleDef = typeof getRoyalTitleDef === 'function' ? getRoyalTitleDef(seatTitle) : { label: '' };
+        const titleBadgeHtml = typeof getRoyalTitleBadgeHtml === 'function'
+          ? getRoyalTitleBadgeHtml(seatTitle, true)
+          : '';
         const avMarkup = s.uid && typeof getPlayerAvatarHtml === 'function'
           ? getPlayerAvatarHtml(s.avatarId || 'sultan', seatPhoto, 24, seatFrame)
           : (s.uid && typeof getRoyalAvatarSvg === 'function' ? getRoyalAvatarSvg(s.avatarId || 'sultan', 22) : '');
@@ -1345,9 +1358,9 @@ function renderLiveRoomModal() {
           <div class="room-seat-pill ${s.uid ? 'occupied' : ''}">
             <span style="display:flex;align-items:center;gap:7px;min-width:0;">
               ${avHtml}
-              <span style="min-width:0;display:flex;flex-direction:column;">
+              <span style="min-width:0;display:flex;flex-direction:column;gap:1px;">
                 <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;">${s.uid ? escapeHtml(s.name) : `${labels[idx]} Open`}</span>
-                ${s.uid && titleDef && titleDef.label ? `<span style="font-size:8px;font-weight:900;color:${titleDef.color || '#fde047'};letter-spacing:0.4px;line-height:1.1;">${escapeHtml(titleDef.label)}</span>` : ''}
+                ${s.uid && titleBadgeHtml ? titleBadgeHtml : ''}
               </span>
             </span>
             <span style="font-size:9.5px;font-weight:900;letter-spacing:0.4px;color:${isYou ? '#ffd978' : s.uid ? '#34d399' : '#94a3b8'};">${badge}</span>
@@ -1528,7 +1541,10 @@ function handleRoomSnapshot(room) {
 
     const cleanSeats = room.seats.map((s) => ({ ...s, isAI: false }));
     document.getElementById('modal-room').classList.remove('open');
-    lastProcessedSeq = room.lastEvent?.seq || 1;
+    lastProcessedSeq = room.lastEvent?.seq || 0;
+    pendingRemoteEvents = [];
+    isDrainingRemoteEvents = false;
+    seenStickerKeys.clear();
     const hasSavedBoard = Array.isArray(room.tokens) && room.tokens.length > 0;
     startMatch({
       roomCode: room.roomCode,
@@ -1603,47 +1619,162 @@ function handleRoomSnapshot(room) {
   }
 
   const ev = room.lastEvent;
-  if (!ev || typeof ev.seq !== 'number' || ev.seq <= lastProcessedSeq) return;
-  lastProcessedSeq = ev.seq;
+  if (ev && typeof ev.seq === 'number' && ev.seq > lastProcessedSeq) {
+    lastProcessedSeq = ev.seq;
+    const actorSeat = typeof ev.actorSeat === 'number' ? ev.actorSeat : 0;
+    const iAmController = isLocalControllerForSeat(actorSeat);
 
+    if (!iAmController) {
+      window.liveLastRemoteActivityAt = Date.now();
+      document.getElementById(`pod-presence-${actorSeat}`)?.classList.remove('away');
+      document.getElementById('live-afk-forfeit-bar')?.classList.remove('show');
+    }
+
+    if (ev.type === 'STICKER') {
+      const sKey = `${room.roomCode}_${ev.seq}`;
+      if (ev.stickerSeat !== state.liveMySeat && !seenStickerKeys.has(sKey)) {
+        seenStickerKeys.add(sKey);
+        const st = STICKER_PACK[ev.stickerId] || STICKER_PACK[0];
+        if (typeof showPlayerSpeech === 'function') showPlayerSpeech(ev.stickerSeat, st);
+      }
+      return;
+    }
+
+    if (!iAmController && (ev.type === 'ROLL' || ev.type === 'MOVE' || ev.type === 'CARD' || ev.type === 'TURN')) {
+      enqueueRemoteEvent(ev);
+      window.drainPendingRemoteEvents();
+    }
+  }
+
+  // Self-healing state reconciliation if snapshot shows a turn mismatch after quiet period
+  if (
+    room.status === 'playing' &&
+    pendingRemoteEvents.length === 0 &&
+    state.phase === 'ROLL' &&
+    room.phase === 'ROLL' &&
+    typeof room.currentTurn === 'number' &&
+    room.currentTurn !== state.currentTurn &&
+    state.seats[room.currentTurn]?.active &&
+    Date.now() - (state.liveTurnStartedAt || 0) >= 1800
+  ) {
+    reconcileRoomBoardState(room);
+  }
+}
+
+function enqueueRemoteEvent(ev) {
+  if (!ev || typeof ev.seq !== 'number') return;
+  if (pendingRemoteEvents.some((item) => item.seq === ev.seq)) return;
+  pendingRemoteEvents.push(ev);
+  if (pendingRemoteEvents.length > 12) pendingRemoteEvents.shift();
+}
+
+function applySynthesizedRollState(actorSeat, rawRoll, diceValue) {
+  const safeRaw = Math.max(1, Math.min(6, Math.floor(Number(rawRoll || diceValue || 1))));
+  const safeVal = Math.max(1, Math.min(8, Math.floor(Number(diceValue || safeRaw))));
+  state.currentTurn = actorSeat;
+  state.lastRawRoll = safeRaw;
+  state.lastDiceSeat = actorSeat;
+  state.diceValue = safeVal;
+  const lastEl = document.getElementById(`pod-last-${actorSeat}`);
+  if (lastEl) lastEl.textContent = String(safeVal);
+  if (typeof setDiceCubeOrientation === 'function') setDiceCubeOrientation(safeRaw, actorSeat);
+  if (typeof computeValidMoves === 'function') {
+    state.validMoves = computeValidMoves(actorSeat, safeVal);
+  }
+  state.phase = 'SELECT';
+}
+
+function processSingleRemoteEvent(ev) {
+  if (!ev || !state.inMatch || state.phase === 'GAMEOVER') return 'drop';
   const actorSeat = typeof ev.actorSeat === 'number' ? ev.actorSeat : 0;
-  const iAmController = isLocalControllerForSeat(actorSeat);
 
-  if (!iAmController) {
-    window.liveLastRemoteActivityAt = Date.now();
-    document.getElementById(`pod-presence-${actorSeat}`)?.classList.remove('away');
-    document.getElementById('live-afk-forfeit-bar')?.classList.remove('show');
+  if (ev.type === 'CARD') {
+    if (state.phase === 'ROLL' || state.phase === 'SELECT') {
+      if (ev.cardType === 'shield' && typeof activateShieldCard === 'function') activateShieldCard(actorSeat, true);
+      else if (ev.cardType === 'boost' && typeof activateBoostCard === 'function') activateBoostCard(actorSeat, true);
+      else if (ev.cardType === 'swap' && typeof activateSwapCard === 'function') activateSwapCard(actorSeat, true);
+      return 'consumed';
+    }
+    return 'requeue';
   }
-
-  if (ev.type === 'STICKER' && ev.stickerSeat !== state.liveMySeat) {
-    const st = STICKER_PACK[ev.stickerId] || STICKER_PACK[0];
-    if (typeof showPlayerSpeech === 'function') showPlayerSpeech(ev.stickerSeat, st);
-    return;
-  }
-
-  if (iAmController) return;
 
   if (ev.type === 'ROLL') {
+    if (state.phase === 'ROLLING' || state.phase === 'MOVING') return 'requeue';
     if (state.currentTurn !== actorSeat || state.phase !== 'ROLL') {
       state.currentTurn = actorSeat;
       state.phase = 'ROLL';
+      for (let i = 0; i < 4; i++) {
+        document.getElementById(`pod-${i}`)?.classList.toggle('active-turn', i === actorSeat);
+      }
     }
     triggerDiceRoll(Boolean(ev.highVelocity), ev.roll);
-  } else if (ev.type === 'MOVE') {
+    return 'consumed';
+  }
+
+  if (ev.type === 'MOVE') {
+    if (state.phase === 'ROLLING' || state.phase === 'MOVING') return 'requeue';
+    if (state.phase === 'ROLL' || state.currentTurn !== actorSeat) {
+      applySynthesizedRollState(actorSeat, ev.rawRoll, ev.diceValue);
+    }
     if (state.phase === 'SELECT') {
       executeTokenMove(actorSeat, ev.tokenIdx, true);
-    } else {
-      setTimeout(() => {
-        if (state.inMatch && state.phase === 'SELECT') {
-          executeTokenMove(actorSeat, ev.tokenIdx, true);
-        }
-      }, 260);
+      return 'consumed';
     }
-  } else if (ev.type === 'CARD') {
-    if (ev.cardType === 'shield') activateShieldCard(actorSeat, true);
-    else if (ev.cardType === 'boost') activateBoostCard(actorSeat, true);
-    else if (ev.cardType === 'swap') activateSwapCard(actorSeat, true);
+    return 'requeue';
   }
+
+  if (ev.type === 'TURN') {
+    if (state.phase === 'ROLLING' || state.phase === 'MOVING') return 'requeue';
+    if (typeof ev.nextTurn === 'number' && state.seats[ev.nextTurn]?.active && state.currentTurn !== ev.nextTurn && typeof beginTurn === 'function') {
+      beginTurn(ev.nextTurn);
+    }
+    return 'consumed';
+  }
+
+  return 'drop';
+}
+
+window.drainPendingRemoteEvents = function () {
+  if (isDrainingRemoteEvents || typeof state === 'undefined' || !state.inMatch || state.phase === 'GAMEOVER') return;
+  isDrainingRemoteEvents = true;
+  try {
+    while (pendingRemoteEvents.length > 0 && state.inMatch && state.phase !== 'GAMEOVER') {
+      const outcome = processSingleRemoteEvent(pendingRemoteEvents[0]);
+      if (outcome === 'requeue') break;
+      pendingRemoteEvents.shift();
+    }
+  } finally {
+    isDrainingRemoteEvents = false;
+  }
+};
+
+function reconcileRoomBoardState(room) {
+  if (!room || !state.inMatch || state.phase === 'GAMEOVER') return;
+  if (Array.isArray(room.tokens) && room.tokens.length > 0) {
+    room.tokens.forEach((rt) => {
+      const pid = Number(rt.playerId);
+      const tIdx = Number(rt.tokenIdx);
+      const tok = typeof getToken === 'function' ? getToken(pid, tIdx) : null;
+      if (!tok) return;
+      tok.step = Number(rt.step);
+      tok.shieldRounds = Number(rt.shieldRounds || 0);
+      tok.hopHeight = 0;
+      if (typeof getStepGridPos === 'function') {
+        const [gx, gy] = getStepGridPos(pid, tIdx, tok.step);
+        tok.visualX = gx;
+        tok.visualY = gy;
+      }
+    });
+    for (let i = 0; i < 4; i++) {
+      if (typeof updatePlayerHomeCount === 'function') updatePlayerHomeCount(i);
+    }
+  }
+  if (Array.isArray(room.rankings)) state.rankings = [...room.rankings];
+  if (Array.isArray(room.stats)) state.stats = room.stats.map((s) => ({ ...s }));
+  if (Array.isArray(room.powerCards)) state.powerCards = room.powerCards.map((p) => ({ ...p }));
+  state.consecutiveSixes = Number(room.consecutiveSixes || 0);
+  state.boostActive = Boolean(room.boostActive);
+  if (typeof beginTurn === 'function') beginTurn(room.currentTurn);
 }
 
 async function publishRoomEvent(eventObj, extraFields = {}) {
@@ -1664,15 +1795,18 @@ async function publishRoomEvent(eventObj, extraFields = {}) {
   }
 }
 
-window.liveRoomPublishRoll = function (actorSeat, roll, highVelocity) {
+window.liveRoomPublishRoll = function (actorSeat, roll, highVelocity, diceValue = roll) {
   publishRoomEvent(
     { type: 'ROLL', actorSeat, roll, highVelocity: Boolean(highVelocity) },
-    { rawRoll: roll, currentTurn: actorSeat }
+    { rawRoll: roll, diceValue: Number(diceValue || roll), currentTurn: actorSeat }
   );
 };
 
-window.liveRoomPublishMove = function (actorSeat, tokenIdx) {
-  publishRoomEvent({ type: 'MOVE', actorSeat, tokenIdx });
+window.liveRoomPublishMove = function (actorSeat, tokenIdx, rawRoll = null, diceValue = null) {
+  const payload = { type: 'MOVE', actorSeat, tokenIdx };
+  if (typeof rawRoll === 'number' && !Number.isNaN(rawRoll)) payload.rawRoll = rawRoll;
+  if (typeof diceValue === 'number' && !Number.isNaN(diceValue)) payload.diceValue = diceValue;
+  publishRoomEvent(payload);
 };
 
 window.liveRoomPublishCard = function (actorSeat, cardType) {
@@ -1683,7 +1817,7 @@ window.liveRoomPublishSticker = function (seat, stickerId) {
   publishRoomEvent({ type: 'STICKER', actorSeat: seat, stickerSeat: seat, stickerId });
 };
 
-window.liveRoomSyncBoardState = async function (nextTurn) {
+window.liveRoomSyncBoardState = async function (nextTurn, isTurnPassSync = false) {
   if (!db || !currentUser || !activeRoomDoc || !state.liveRoomActive || !state.liveRoomCode) return;
   if (activeRoomDoc.status !== 'playing') return;
   try {
@@ -1693,7 +1827,7 @@ window.liveRoomSyncBoardState = async function (nextTurn) {
       step: t.step,
       shieldRounds: t.shieldRounds || 0
     }));
-    await updateDoc(doc(db, 'rooms', state.liveRoomCode), {
+    const patch = {
       tokens: serializedTokens,
       currentTurn: Number(nextTurn || 0),
       phase: 'ROLL',
@@ -1703,7 +1837,18 @@ window.liveRoomSyncBoardState = async function (nextTurn) {
       stats: state.stats.slice(0, 4),
       powerCards: state.powerCards.slice(0, 4),
       updatedAt: serverTimestamp()
-    });
+    };
+    if (isTurnPassSync) {
+      const nextSeq = Math.max(lastProcessedSeq, activeRoomDoc.lastEvent?.seq || 0) + 1;
+      lastProcessedSeq = nextSeq;
+      patch.lastEvent = {
+        seq: nextSeq,
+        type: 'TURN',
+        actorSeat: Number(state.currentTurn || 0),
+        nextTurn: Number(nextTurn || 0)
+      };
+    }
+    await updateDoc(doc(db, 'rooms', state.liveRoomCode), patch);
   } catch (_err) {
     // Non-fatal state checkpoint
   }
@@ -2581,11 +2726,85 @@ window.respondDirectRoomInvite = async function (accept, targetInv = null) {
   }
 };
 
+let activeDmReply = null;
+
+window.clearDmReplyTarget = function () {
+  activeDmReply = null;
+  const bar = document.getElementById('dm-reply-preview');
+  if (bar) bar.style.display = 'none';
+};
+
+window.setDmReplyTarget = function (meta) {
+  if (!meta || !meta.msgId) return;
+  activeDmReply = {
+    msgId: String(meta.msgId).slice(0, 64),
+    senderName: String(meta.senderName || 'Player').trim().slice(0, 32) || 'Player',
+    preview: String(meta.preview || '').trim().slice(0, 120),
+    type: ['text', 'invite', 'image', 'video'].includes(meta.type) ? meta.type : 'text'
+  };
+  const bar = document.getElementById('dm-reply-preview');
+  const sEl = document.getElementById('dm-reply-sender');
+  const tEl = document.getElementById('dm-reply-text');
+  if (sEl) sEl.textContent = `Replying to ${activeDmReply.senderName}`;
+  if (tEl) tEl.textContent = activeDmReply.preview || 'Message';
+  if (bar) bar.style.display = 'flex';
+  document.getElementById('dm-chat-input')?.focus();
+};
+
+function isSafeDmMediaUrl(url, expectedType) {
+  if (typeof url !== 'string' || url.length < 25 || url.length > 780000) return false;
+  if (expectedType === 'image') {
+    return /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(url);
+  }
+  if (expectedType === 'video') {
+    return /^data:video\/(mp4|webm|quicktime|ogg);base64,[A-Za-z0-9+/=]+$/i.test(url);
+  }
+  return false;
+}
+
+function buildMsgPreviewLabel(m) {
+  if (!m) return '';
+  if (m.text && String(m.text).trim()) return String(m.text).trim().slice(0, 120);
+  if (m.type === 'image') return 'Photo';
+  if (m.type === 'video') return 'Video';
+  if (m.type === 'invite') return 'Room Challenge';
+  return 'Message';
+}
+
+function buildQuotedReplyBlock(replyTo, containerEl) {
+  if (!replyTo || !replyTo.msgId) return null;
+  const quote = document.createElement('div');
+  quote.className = 'chat-reply-quote';
+  const qs = document.createElement('div');
+  qs.className = 'chat-reply-quote-sender';
+  qs.textContent = String(replyTo.senderName || 'Player');
+  const qt = document.createElement('div');
+  qt.className = 'chat-reply-quote-text';
+  qt.textContent = String(replyTo.preview || (replyTo.type === 'image' ? 'Photo' : replyTo.type === 'video' ? 'Video' : 'Message'));
+  quote.appendChild(qs);
+  quote.appendChild(qt);
+  quote.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!containerEl) return;
+    const rows = containerEl.querySelectorAll('[data-msg-id]');
+    for (const r of rows) {
+      if (r.dataset.msgId === replyTo.msgId) {
+        r.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        r.classList.remove('msg-highlight-pulse');
+        void r.offsetWidth;
+        r.classList.add('msg-highlight-pulse');
+        break;
+      }
+    }
+  });
+  return quote;
+}
+
 function renderDmChatMessages(docs) {
   const container = document.getElementById('dm-chat-messages');
   if (!container) return;
   if (!docs || docs.length === 0) {
-    container.innerHTML = `<div style="text-align:center;color:#94a3b8;font-size:11.5px;padding:18px 8px;">No messages yet. Say hello or send a Direct Room Challenge!</div>`;
+    container.innerHTML = `<div style="text-align:center;color:#94a3b8;font-size:11.5px;padding:18px 8px;">No messages yet. Say hello, swipe to reply, or send a photo/video!</div>`;
     return;
   }
 
@@ -2597,18 +2816,31 @@ function renderDmChatMessages(docs) {
     const isMe = m.senderUid === currentUser?.uid;
     const row = document.createElement('div');
     row.className = `dm-msg-row ${isMe ? 'mine' : 'theirs'}`;
+    if (m.msgId) row.dataset.msgId = m.msgId;
+
+    const replyTarget = {
+      msgId: m.msgId || '',
+      senderName: m.senderName || (isMe ? 'You' : (window.activeDmFriend?.name || 'Friend')),
+      preview: buildMsgPreviewLabel(m),
+      type: m.type || 'text'
+    };
 
     if (m.type === 'invite' && m.roomCode) {
       const card = document.createElement('div');
       card.className = 'dm-invite-card';
+      const quoteEl = buildQuotedReplyBlock(m.replyTo, container);
+      if (quoteEl) card.appendChild(quoteEl);
       const stakeLabel = Number(m.stake || 0) > 0 ? `${Number(m.stake).toLocaleString()} Stake` : 'Free Match';
-      card.innerHTML = `
+      const bodyDiv = document.createElement('div');
+      bodyDiv.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
+      bodyDiv.innerHTML = `
         <div style="font-size:9.5px;font-weight:800;color:#ffd978;letter-spacing:0.5px;">ROYAL MATCH CHALLENGE</div>
         <div style="font-size:12px;font-weight:800;color:#ffffff;">${escapeHtml(m.senderName)} invited you (${escapeHtml(m.mode || '2P')} • ${stakeLabel})</div>
         <button type="button" class="canvas-btn btn-xs btn-join-dm-room" data-btn-style="emerald" ${isMe ? 'disabled' : ''}>
           <span class="btn-content">${isMe ? `Room #${escapeHtml(m.roomCode)} Sent` : `Join Room #${escapeHtml(m.roomCode)}`}</span>
         </button>
       `;
+      card.appendChild(bodyDiv);
       if (!isMe) {
         card.querySelector('.btn-join-dm-room').addEventListener('click', async () => {
           window.closeFriendDmChat();
@@ -2621,17 +2853,69 @@ function renderDmChatMessages(docs) {
     } else {
       const bubble = document.createElement('div');
       bubble.className = 'dm-bubble';
-      bubble.textContent = String(m.text || '');
+      const quoteEl = buildQuotedReplyBlock(m.replyTo, container);
+      if (quoteEl) bubble.appendChild(quoteEl);
+
+      let hasMedia = false;
+      if (m.type === 'image' && isSafeDmMediaUrl(m.mediaUrl, 'image')) {
+        hasMedia = true;
+        const img = document.createElement('img');
+        img.className = 'dm-media-img';
+        img.src = m.mediaUrl;
+        img.alt = 'Shared photo';
+        img.loading = 'lazy';
+        img.addEventListener('click', () => {
+          window.openMediaViewer?.(m.mediaUrl, false, `${replyTarget.senderName} • Photo`);
+        });
+        bubble.appendChild(img);
+      } else if (m.type === 'video' && isSafeDmMediaUrl(m.mediaUrl, 'video')) {
+        hasMedia = true;
+        const vid = document.createElement('video');
+        vid.className = 'dm-media-video';
+        vid.src = m.mediaUrl;
+        vid.controls = true;
+        vid.playsInline = true;
+        vid.preload = 'metadata';
+        bubble.appendChild(vid);
+      }
+
+      const txt = String(m.text || '').trim();
+      if (txt) {
+        const txtDiv = document.createElement('div');
+        if (hasMedia) txtDiv.className = 'dm-media-caption';
+        txtDiv.textContent = txt;
+        bubble.appendChild(txtDiv);
+      } else if (!hasMedia) {
+        const txtDiv = document.createElement('div');
+        txtDiv.textContent = '';
+        bubble.appendChild(txtDiv);
+      }
+
       row.appendChild(bubble);
     }
 
+    const metaRow = document.createElement('div');
+    metaRow.className = 'dm-msg-actions-row';
     const msgMs = getDocMillis(m.createdAt, parseMsgIdMs(m.msgId));
     if (msgMs > 0) {
       const tEl = document.createElement('span');
       tEl.className = 'dm-time';
       tEl.textContent = new Date(msgMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      row.appendChild(tEl);
+      metaRow.appendChild(tEl);
     }
+    if (m.msgId) {
+      const repBtn = document.createElement('button');
+      repBtn.type = 'button';
+      repBtn.className = 'chat-quick-reply-btn';
+      repBtn.title = 'Reply';
+      repBtn.textContent = '↩';
+      repBtn.addEventListener('click', () => window.setDmReplyTarget(replyTarget));
+      metaRow.appendChild(repBtn);
+      if (typeof window.attachSwipeReply === 'function') {
+        window.attachSwipeReply(row, () => window.setDmReplyTarget(replyTarget));
+      }
+    }
+    row.appendChild(metaRow);
 
     container.appendChild(row);
   });
@@ -2652,6 +2936,8 @@ window.closeFriendDmChat = function () {
   activeDmMessagesChatId = null;
   markingChatReadId = null;
   window.activeDmFriend = null;
+  window.clearDmReplyTarget();
+  if (typeof window.clearPendingDmMedia === 'function') window.clearPendingDmMedia();
 };
 
 function attachDmMessagesWatcher(chatId, friendUid) {
@@ -2758,14 +3044,19 @@ window.openFriendDmChat = async function (friendObj) {
   );
 };
 
-window.sendFriendDmMessage = async function (text, inviteMeta = null) {
+window.sendFriendDmMessage = async function (text, inviteMeta = null, mediaMeta = null) {
   if (!db || !currentUser) {
     showRoyalToast('Sign in with Email to send friend messages!', SVG_ICONS.chat);
     return false;
   }
   if (!window.activeDmFriend?.uid || window.activeDmFriend.uid === currentUser.uid) return false;
   const cleanText = String(text || '').trim().slice(0, 280);
-  if (!cleanText) return false;
+  const hasMedia = Boolean(
+    mediaMeta &&
+    (mediaMeta.type === 'image' || mediaMeta.type === 'video') &&
+    isSafeDmMediaUrl(mediaMeta.mediaUrl, mediaMeta.type)
+  );
+  if (!cleanText && !hasMedia && !inviteMeta) return false;
 
   const friendObj = window.activeDmFriend;
   if (getBlockedSet().has(friendObj.uid)) {
@@ -2778,8 +3069,14 @@ window.sendFriendDmMessage = async function (text, inviteMeta = null) {
   const myAvatar = String(prof.avatarId || 'sultan').slice(0, 32) || 'sultan';
   const chatId = getChatIdForUids(currentUser.uid, friendObj.uid);
   const chatRef = doc(db, 'friendChats', chatId);
-  const msgType = inviteMeta ? 'invite' : 'text';
+  const msgType = inviteMeta ? 'invite' : (hasMedia ? mediaMeta.type : 'text');
+  const threadLastText = (
+    cleanText ||
+    (msgType === 'video' ? 'Sent a video' : msgType === 'image' ? 'Sent a photo' : 'Sent a challenge')
+  ).slice(0, 280);
 
+  let currentOp = OperationType.GET;
+  let currentPath = `friendChats/${chatId}`;
   try {
     const existingSnap = await getDoc(chatRef);
     const participantNames = {
@@ -2790,31 +3087,6 @@ window.sendFriendDmMessage = async function (text, inviteMeta = null) {
       [currentUser.uid]: myAvatar,
       [friendObj.uid]: String(friendObj.avatarId || 'knight').slice(0, 32) || 'knight'
     };
-
-    if (!existingSnap.exists()) {
-      await setDoc(chatRef, {
-        chatId,
-        participants: [currentUser.uid, friendObj.uid].sort(),
-        participantNames,
-        participantAvatars,
-        lastMessage: cleanText,
-        lastSenderUid: currentUser.uid,
-        lastType: msgType,
-        readBy: [currentUser.uid],
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
-      });
-    } else {
-      await updateDoc(chatRef, {
-        participantNames,
-        participantAvatars,
-        lastMessage: cleanText,
-        lastSenderUid: currentUser.uid,
-        lastType: msgType,
-        readBy: [currentUser.uid],
-        updatedAt: serverTimestamp()
-      });
-    }
 
     const msgId = `m_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const msgPayload = {
@@ -2830,12 +3102,61 @@ window.sendFriendDmMessage = async function (text, inviteMeta = null) {
       msgPayload.mode = String(inviteMeta.mode || '2P').slice(0, 8);
       msgPayload.stake = Math.max(0, Math.min(100000, Math.floor(Number(inviteMeta.stake || 0))));
     }
-    await setDoc(doc(db, 'friendChats', chatId, 'messages', msgId), msgPayload);
+    if (hasMedia) {
+      msgPayload.mediaUrl = mediaMeta.mediaUrl;
+      msgPayload.mediaMime = String(mediaMeta.mediaMime || (mediaMeta.type === 'video' ? 'video/webm' : 'image/jpeg')).slice(0, 40);
+    }
+    if (activeDmReply && activeDmReply.msgId) {
+      msgPayload.replyTo = {
+        msgId: activeDmReply.msgId,
+        senderName: activeDmReply.senderName,
+        preview: activeDmReply.preview,
+        type: activeDmReply.type
+      };
+    }
+
+    if (!existingSnap.exists()) {
+      currentOp = OperationType.CREATE;
+      currentPath = `friendChats/${chatId}`;
+      await setDoc(chatRef, {
+        chatId,
+        participants: [currentUser.uid, friendObj.uid].sort(),
+        participantNames,
+        participantAvatars,
+        lastMessage: threadLastText,
+        lastSenderUid: currentUser.uid,
+        lastType: msgType,
+        readBy: [currentUser.uid],
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+      currentOp = OperationType.CREATE;
+      currentPath = `friendChats/${chatId}/messages/${msgId}`;
+      await setDoc(doc(db, 'friendChats', chatId, 'messages', msgId), msgPayload);
+    } else {
+      currentOp = OperationType.CREATE;
+      currentPath = `friendChats/${chatId}/messages/${msgId}`;
+      await setDoc(doc(db, 'friendChats', chatId, 'messages', msgId), msgPayload);
+
+      currentOp = OperationType.UPDATE;
+      currentPath = `friendChats/${chatId}`;
+      await updateDoc(chatRef, {
+        participantNames,
+        participantAvatars,
+        lastMessage: threadLastText,
+        lastSenderUid: currentUser.uid,
+        lastType: msgType,
+        readBy: [currentUser.uid],
+        updatedAt: serverTimestamp()
+      });
+    }
+
+    window.clearDmReplyTarget();
     attachDmMessagesWatcher(chatId, friendObj.uid);
     return true;
   } catch (error) {
     showRoyalToast('Could not send message. Check connection & try again.', SVG_ICONS.chat);
-    handleFirestoreError(error, OperationType.WRITE, `friendChats/${chatId}`);
+    handleFirestoreError(error, currentOp, currentPath);
     return false;
   }
 };
@@ -3007,6 +3328,54 @@ function ensureRemoteAnalyserCtx() {
   return remoteAnalyserAudioCtx;
 }
 
+let activeRoomReply = null;
+const seenRoomMsgIds = new Set();
+
+window.clearRoomReplyTarget = function () {
+  activeRoomReply = null;
+  ['match-reply-preview', 'room-reply-preview'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+};
+
+window.setRoomReplyTarget = function (meta) {
+  if (!meta || !meta.msgId) return;
+  activeRoomReply = {
+    msgId: String(meta.msgId).slice(0, 64),
+    senderName: String(meta.senderName || 'Player').trim().slice(0, 32) || 'Player',
+    preview: String(meta.preview || '').trim().slice(0, 120),
+    type: 'text'
+  };
+  const showMatch = Boolean(typeof state !== 'undefined' && state.inMatch);
+  const pairs = showMatch
+    ? [['match-reply-preview', 'match-reply-sender', 'match-reply-text', 'match-live-chat-input']]
+    : [['room-reply-preview', 'room-reply-sender', 'room-reply-text', 'room-live-chat-input']];
+  pairs.forEach(([barId, sId, tId, inpId]) => {
+    const bar = document.getElementById(barId);
+    const sEl = document.getElementById(sId);
+    const tEl = document.getElementById(tId);
+    if (sEl) sEl.textContent = `Replying to ${activeRoomReply.senderName}`;
+    if (tEl) tEl.textContent = activeRoomReply.preview || 'Message';
+    if (bar) bar.style.display = 'flex';
+    document.getElementById(inpId)?.focus();
+  });
+};
+
+function resolveSeatForRoomMessage(m) {
+  if (m && m.senderUid) {
+    if (typeof state !== 'undefined' && state.liveRoomActive && Array.isArray(state.seats)) {
+      const idx = state.seats.findIndex((s) => s && s.active && s.uid === m.senderUid);
+      if (idx >= 0) return idx;
+    }
+    if (activeRoomDoc && Array.isArray(activeRoomDoc.seats)) {
+      const idx2 = activeRoomDoc.seats.findIndex((s) => s && s.active && s.uid === m.senderUid);
+      if (idx2 >= 0) return idx2;
+    }
+  }
+  return Math.max(0, Math.min(3, Math.floor(Number(m?.seat || 0))));
+}
+
 function renderSingleRoomChatFeed(feed, orderedMsgs, emptyText) {
   if (!feed) return;
   if (!orderedMsgs || orderedMsgs.length === 0) {
@@ -3018,23 +3387,67 @@ function renderSingleRoomChatFeed(feed, orderedMsgs, emptyText) {
   feed.innerHTML = '';
   orderedMsgs.forEach((m) => {
     const row = document.createElement('div');
-    row.style.cssText = 'display:flex;align-items:flex-start;justify-content:space-between;gap:6px;';
-    const col = seatColors[Number(m.seat || 0)] || '#f8fafc';
+    row.className = 'room-chat-row';
+    if (m.msgId) row.dataset.msgId = m.msgId;
+
+    const resolvedSeat = resolveSeatForRoomMessage(m);
+    const col = seatColors[resolvedSeat] || '#f8fafc';
     const isMe = m.senderUid === currentUser?.uid;
-    row.innerHTML = `
-      <div style="min-width:0;word-break:break-word;">
-        <span style="font-weight:900;color:${col};">${escapeHtml(m.senderName)}:</span>
-        <span style="color:#e2e8f0;">${escapeHtml(m.text)}</span>
-      </div>
-      ${isMe ? '' : `<button type="button" class="auth-link-btn btn-rep-chat" style="font-size:9.5px;flex-shrink:0;color:#fca5a5;">Report</button>`}
-    `;
-    const repBtn = row.querySelector('.btn-rep-chat');
-    if (repBtn) {
-      repBtn.addEventListener('click', () => {
+
+    const leftCol = document.createElement('div');
+    leftCol.style.cssText = 'min-width:0;flex:1;word-break:break-word;';
+    const quoteEl = buildQuotedReplyBlock(m.replyTo, feed);
+    if (quoteEl) leftCol.appendChild(quoteEl);
+
+    const lineDiv = document.createElement('div');
+    const nameSpan = document.createElement('span');
+    nameSpan.style.cssText = `font-weight:900;color:${col};`;
+    nameSpan.textContent = `${m.senderName || 'Player'}: `;
+    const txtSpan = document.createElement('span');
+    txtSpan.style.color = '#e2e8f0';
+    txtSpan.textContent = String(m.text || '');
+    lineDiv.appendChild(nameSpan);
+    lineDiv.appendChild(txtSpan);
+    leftCol.appendChild(lineDiv);
+    row.appendChild(leftCol);
+
+    const rightControls = document.createElement('div');
+    rightControls.style.cssText = 'display:flex;align-items:center;gap:5px;flex-shrink:0;';
+
+    if (m.msgId) {
+      const replyTarget = {
+        msgId: m.msgId,
+        senderName: m.senderName || 'Player',
+        preview: String(m.text || '').slice(0, 120),
+        type: 'text'
+      };
+      const repBtn = document.createElement('button');
+      repBtn.type = 'button';
+      repBtn.className = 'chat-quick-reply-btn';
+      repBtn.title = 'Reply';
+      repBtn.textContent = '↩';
+      repBtn.addEventListener('click', () => window.setRoomReplyTarget(replyTarget));
+      rightControls.appendChild(repBtn);
+
+      if (typeof window.attachSwipeReply === 'function') {
+        window.attachSwipeReply(row, () => window.setRoomReplyTarget(replyTarget));
+      }
+    }
+
+    if (!isMe) {
+      const repAbuse = document.createElement('button');
+      repAbuse.type = 'button';
+      repAbuse.className = 'auth-link-btn btn-rep-chat';
+      repAbuse.style.cssText = 'font-size:9.5px;color:#fca5a5;';
+      repAbuse.textContent = 'Report';
+      repAbuse.addEventListener('click', () => {
         document.getElementById('chat-drawer')?.classList.remove('open');
         window.openReportModal(m.senderUid, m.senderName, 'chat', socialRoomCode || activeRoomCode || '');
       });
+      rightControls.appendChild(repAbuse);
     }
+
+    row.appendChild(rightControls);
     feed.appendChild(row);
   });
   feed.scrollTop = feed.scrollHeight;
@@ -3061,40 +3474,50 @@ function ensureRoomChatSubscribed(roomCode, seatIdx = 0) {
     roomChatUnsub();
     roomChatUnsub = null;
   }
+  seenRoomMsgIds.clear();
   subscribedChatRoomCode = roomCode;
   renderLiveRoomChatFeed([]);
 
   let initialChatSnapshot = true;
-  let lastSeenRoomMsgId = null;
-  const chatQ = query(collection(db, 'rooms', roomCode, 'messages'), orderBy('createdAt', 'desc'), limit(30));
+  const chatQ = query(collection(db, 'rooms', roomCode, 'messages'), orderBy('createdAt', 'desc'), limit(35));
   roomChatUnsub = onSnapshot(
     chatQ,
     (snap) => {
       const msgs = snap.docs.map((d) => d.data({ serverTimestamps: 'estimate' }));
       const ordered = renderLiveRoomChatFeed(msgs);
-      const newest = ordered[ordered.length - 1];
-      if (
-        !initialChatSnapshot &&
-        newest &&
-        newest.msgId !== lastSeenRoomMsgId &&
-        newest.senderUid !== currentUser.uid &&
-        !getBlockedSet().has(newest.senderUid) &&
-        !window.liveMutedPeerUids.has(newest.senderUid)
-      ) {
+      const blocked = getBlockedSet();
+      const now = Date.now();
+
+      ordered.forEach((m) => {
+        if (!m || !m.msgId || seenRoomMsgIds.has(m.msgId)) return;
+        seenRoomMsgIds.add(m.msgId);
+
+        const isAllowed = !blocked.has(m.senderUid) && !window.liveMutedPeerUids.has(m.senderUid);
+        if (!isAllowed) return;
+
+        const msgAgeMs = now - parseMsgIdMs(m.msgId);
+        const shouldNotifyLive = !initialChatSnapshot || (typeof state !== 'undefined' && state.inMatch && msgAgeMs >= 0 && msgAgeMs < 4500);
+        if (!shouldNotifyLive) return;
+
         if (typeof state !== 'undefined' && state.inMatch) {
+          const senderSeat = resolveSeatForRoomMessage(m);
           if (typeof showPlayerSpeech === 'function') {
-            showPlayerSpeech(newest.seat, { icon: '', label: String(newest.text || '').slice(0, 34) });
+            showPlayerSpeech(senderSeat, { icon: '', label: String(m.text || '').slice(0, 42) });
           }
-          const drawerOpen = document.getElementById('chat-drawer')?.classList.contains('open');
-          const livePanelOpen = document.getElementById('match-live-chat-panel')?.style.display === 'flex';
-          if (!drawerOpen || !livePanelOpen) {
-            matchUnreadChatCount += 1;
-            updateMatchChatUnreadBadges();
+          if (m.senderUid !== currentUser.uid) {
+            const drawerOpen = document.getElementById('chat-drawer')?.classList.contains('open');
+            const livePanelOpen = document.getElementById('match-live-chat-panel')?.style.display === 'flex';
+            if (!drawerOpen || !livePanelOpen) {
+              matchUnreadChatCount += 1;
+              updateMatchChatUnreadBadges();
+            }
           }
         }
-        if (typeof sfx !== 'undefined' && sfx.playMessageChime) sfx.playMessageChime();
-      }
-      if (newest?.msgId) lastSeenRoomMsgId = newest.msgId;
+        if (!initialChatSnapshot && m.senderUid !== currentUser.uid && typeof sfx !== 'undefined' && sfx.playMessageChime) {
+          sfx.playMessageChime();
+        }
+      });
+
       initialChatSnapshot = false;
     },
     (error) => {
@@ -3108,7 +3531,10 @@ window.sendLiveRoomChatMessage = async function (text) {
     showRoyalToast('Sign in with Email to chat in Live Rooms!', SVG_ICONS.chat);
     return false;
   }
-  const targetRoomCode = socialRoomCode || (typeof state !== 'undefined' ? state.liveRoomCode : null) || activeRoomCode;
+  const targetRoomCode =
+    (typeof state !== 'undefined' && state.liveRoomActive && state.liveRoomCode)
+      ? state.liveRoomCode
+      : (activeRoomCode || socialRoomCode);
   if (!targetRoomCode) {
     showRoyalToast('Join or open a Live Room first!', SVG_ICONS.antenna);
     return false;
@@ -3128,15 +3554,25 @@ window.sendLiveRoomChatMessage = async function (text) {
   const senderName = String(prof.name || currentUser.displayName || 'Sultan').trim().slice(0, 32) || 'Sultan';
   const msgId = `rm_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const path = `rooms/${targetRoomCode}/messages/${msgId}`;
+  const payload = {
+    msgId,
+    senderUid: currentUser.uid,
+    senderName,
+    seat: Math.max(0, Math.min(3, Math.floor(Number(mySeat || 0)))),
+    text: cleanText,
+    createdAt: serverTimestamp()
+  };
+  if (activeRoomReply && activeRoomReply.msgId) {
+    payload.replyTo = {
+      msgId: activeRoomReply.msgId,
+      senderName: activeRoomReply.senderName,
+      preview: activeRoomReply.preview,
+      type: 'text'
+    };
+  }
   try {
-    await setDoc(doc(db, 'rooms', targetRoomCode, 'messages', msgId), {
-      msgId,
-      senderUid: currentUser.uid,
-      senderName,
-      seat: Math.max(0, Math.min(3, Math.floor(Number(mySeat || 0)))),
-      text: cleanText,
-      createdAt: serverTimestamp()
-    });
+    await setDoc(doc(db, 'rooms', targetRoomCode, 'messages', msgId), payload);
+    window.clearRoomReplyTarget();
     ensureRoomChatSubscribed(targetRoomCode, mySeat);
     return true;
   } catch (error) {
@@ -3399,7 +3835,7 @@ window.toggleMuteVoicePeer = function (peerUid) {
 };
 
 window.liveRoomInitSocial = async function (roomCode, mySeat, _seats) {
-  window.liveRoomTeardownSocial(true);
+  window.liveRoomTeardownSocial(true, roomCode);
   if (!db || !currentUser || !roomCode) return;
 
   socialRoomCode = roomCode;
@@ -3408,7 +3844,7 @@ window.liveRoomInitSocial = async function (roomCode, mySeat, _seats) {
   updateMatchChatUnreadBadges();
   setCloudOnlineStatus('in_match');
 
-  // 1. Live Room Chat Listener
+  // 1. Live Room Chat Listener (reuses active listener if already subscribed for same room)
   ensureRoomChatSubscribed(roomCode, socialMySeat);
 
   // 2. Register Self as Voice Peer
@@ -3507,10 +3943,15 @@ window.liveRoomInitSocial = async function (roomCode, mySeat, _seats) {
   }, 90);
 };
 
-window.liveRoomTeardownSocial = function (keepOnlineMatchStatus = false) {
+window.liveRoomTeardownSocial = function (keepOnlineMatchStatus = false, preserveChatForRoomCode = null) {
   const prevCode = socialRoomCode;
-  if (roomChatUnsub) { roomChatUnsub(); roomChatUnsub = null; }
-  subscribedChatRoomCode = null;
+  const keepChat = Boolean(preserveChatForRoomCode && subscribedChatRoomCode === preserveChatForRoomCode && roomChatUnsub);
+  if (!keepChat) {
+    if (roomChatUnsub) { roomChatUnsub(); roomChatUnsub = null; }
+    subscribedChatRoomCode = null;
+    seenRoomMsgIds.clear();
+  }
+  window.clearRoomReplyTarget();
   matchUnreadChatCount = 0;
   updateMatchChatUnreadBadges();
   if (voicePeersUnsub) { voicePeersUnsub(); voicePeersUnsub = null; }
@@ -3528,8 +3969,8 @@ window.liveRoomTeardownSocial = function (keepOnlineMatchStatus = false) {
     if (typeof sfx.setVoiceDucking === 'function') sfx.setVoiceDucking(false);
   }
 
-  socialRoomCode = null;
-  if (db && currentUser && prevCode) {
+  socialRoomCode = keepChat ? preserveChatForRoomCode : null;
+  if (db && currentUser && prevCode && prevCode !== preserveChatForRoomCode) {
     deleteDoc(doc(db, 'rooms', prevCode, 'voicePeers', currentUser.uid)).catch(() => {});
   }
   if (!keepOnlineMatchStatus && currentUser) {
@@ -3551,36 +3992,31 @@ function handleSpectateRoomSnapshot(room) {
   }
 
   const ev = room.lastEvent;
-  if (!ev || typeof ev.seq !== 'number' || ev.seq <= spectateLastSeq) return;
-  spectateLastSeq = ev.seq;
-
-  const actorSeat = typeof ev.actorSeat === 'number' ? ev.actorSeat : 0;
-  if (ev.type === 'STICKER') {
-    const st = STICKER_PACK[ev.stickerId] || STICKER_PACK[0];
-    if (typeof showPlayerSpeech === 'function') showPlayerSpeech(ev.stickerSeat ?? actorSeat, st);
-    return;
+  if (ev && typeof ev.seq === 'number' && ev.seq > spectateLastSeq) {
+    spectateLastSeq = ev.seq;
+    const actorSeat = typeof ev.actorSeat === 'number' ? ev.actorSeat : 0;
+    if (ev.type === 'STICKER') {
+      const st = STICKER_PACK[ev.stickerId] || STICKER_PACK[0];
+      if (typeof showPlayerSpeech === 'function') showPlayerSpeech(ev.stickerSeat ?? actorSeat, st);
+      return;
+    }
+    if (ev.type === 'ROLL' || ev.type === 'MOVE' || ev.type === 'CARD' || ev.type === 'TURN') {
+      enqueueRemoteEvent(ev);
+      window.drainPendingRemoteEvents();
+    }
   }
 
-  if (ev.type === 'ROLL') {
-    if (state.currentTurn !== actorSeat || state.phase !== 'ROLL') {
-      state.currentTurn = actorSeat;
-      state.phase = 'ROLL';
-    }
-    triggerDiceRoll(Boolean(ev.highVelocity), ev.roll);
-  } else if (ev.type === 'MOVE') {
-    if (state.phase === 'SELECT') {
-      executeTokenMove(actorSeat, ev.tokenIdx, true);
-    } else {
-      setTimeout(() => {
-        if (state.inMatch && state.spectating && state.phase === 'SELECT') {
-          executeTokenMove(actorSeat, ev.tokenIdx, true);
-        }
-      }, 260);
-    }
-  } else if (ev.type === 'CARD') {
-    if (ev.cardType === 'shield') activateShieldCard(actorSeat, true);
-    else if (ev.cardType === 'boost') activateBoostCard(actorSeat, true);
-    else if (ev.cardType === 'swap') activateSwapCard(actorSeat, true);
+  if (
+    room.status === 'playing' &&
+    pendingRemoteEvents.length === 0 &&
+    state.phase === 'ROLL' &&
+    room.phase === 'ROLL' &&
+    typeof room.currentTurn === 'number' &&
+    room.currentTurn !== state.currentTurn &&
+    state.seats[room.currentTurn]?.active &&
+    Date.now() - (state.liveTurnStartedAt || 0) >= 1800
+  ) {
+    reconcileRoomBoardState(room);
   }
 }
 
@@ -3590,6 +4026,8 @@ window.leaveSpectateMatch = function (silent = false) {
     spectateRoomUnsub = null;
   }
   spectateLastSeq = 0;
+  pendingRemoteEvents = [];
+  isDrainingRemoteEvents = false;
   if (typeof state !== 'undefined') {
     state.spectating = false;
     state.spectatingCode = null;
@@ -3634,6 +4072,8 @@ window.spectateLiveRoom = async function (roomCode) {
 
     document.querySelectorAll('.modal-overlay').forEach((m) => m.classList.remove('open'));
     spectateLastSeq = firstRoom.lastEvent?.seq || 0;
+    pendingRemoteEvents = [];
+    isDrainingRemoteEvents = false;
     if (typeof window.startSpectateMatch === 'function') {
       window.startSpectateMatch(firstRoom);
     }

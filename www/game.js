@@ -248,6 +248,10 @@ function startMatch(liveConfig = null) {
     if (el) el.style.display = '';
   });
 
+  state.liveTurnAuthorityOverride = -1;
+  state.liveTurnStartedAt = Date.now();
+  if (typeof window.clearPendingRemoteEvents === 'function') window.clearPendingRemoteEvents();
+
   if (!isLiveConfig) {
     state.liveRoomActive = false;
     state.liveRoomCode = null;
@@ -378,23 +382,28 @@ function startMatch(liveConfig = null) {
     const podWrap = document.getElementById(`pod-avatar-${i}`);
     const avIcon = document.getElementById(`pod-avatar-icon-${i}`);
     let seatFrame = 'none';
+    let seatTitle = 'none';
     if (avIcon) {
       if (state.liveRoomActive && state.seats[i].active && typeof getPlayerAvatarHtml === 'function') {
         const avId = state.seats[i].avatarId || (i === localSeat ? prof.avatarId : 'sultan');
         const pUrl = i === localSeat ? (prof.photoURL || state.seats[i].photoURL || '') : (state.seats[i].photoURL || '');
         seatFrame = i === localSeat ? (prof.equipped?.frame || state.seats[i].equippedFrame || 'none') : (state.seats[i].equippedFrame || 'none');
+        seatTitle = i === localSeat ? (prof.equipped?.title || state.seats[i].equippedTitle || 'none') : (state.seats[i].equippedTitle || 'none');
         avIcon.innerHTML = getPlayerAvatarHtml(avId, pUrl, 26, 'none');
       } else if (!state.liveRoomActive && i === localSeat && typeof getPlayerAvatarHtml === 'function') {
         seatFrame = prof.equipped?.frame || 'none';
+        seatTitle = prof.equipped?.title || 'none';
         avIcon.innerHTML = getPlayerAvatarHtml(prof.avatarId || 'sultan', prof.photoURL || '', 26, 'none');
       } else {
         avIcon.innerHTML = SVG_ICONS[`avatar${i}`];
       }
     }
-    if (podWrap) {
-      ['gold_laurel', 'emerald_jade', 'crimson_ruby', 'celestial_halo'].forEach(fid => {
-        podWrap.classList.toggle(`avatar-cosmetic-${fid}`, seatFrame === fid);
-      });
+    if (podWrap && typeof applyAvatarFrameClass === 'function') {
+      applyAvatarFrameClass(podWrap, seatFrame);
+    }
+    const podTitleEl = document.getElementById(`pod-title-${i}`);
+    if (podTitleEl && typeof applyRoyalTitleEl === 'function') {
+      applyRoyalTitleEl(podTitleEl, seatTitle, true);
     }
 
     const pDot = document.getElementById(`pod-presence-${i}`);
@@ -466,6 +475,9 @@ window.startSpectateMatch = function (room) {
   state.liveRoomCode = room.roomCode;
   state.liveMySeat = -1;
   state.liveIsHost = false;
+  state.liveTurnAuthorityOverride = -1;
+  state.liveTurnStartedAt = Date.now();
+  if (typeof window.clearPendingRemoteEvents === 'function') window.clearPendingRemoteEvents();
   state.mode = room.mode || '2P';
   state.variant = room.variant || 'CLASSIC';
   state.stake = Number(room.stake || 0);
@@ -573,18 +585,22 @@ window.startSpectateMatch = function (room) {
     const podWrap = document.getElementById(`pod-avatar-${i}`);
     const avIcon = document.getElementById(`pod-avatar-icon-${i}`);
     let seatFrame = 'none';
+    let seatTitle = 'none';
     if (avIcon) {
       if (state.seats[i].active && typeof getPlayerAvatarHtml === 'function') {
         seatFrame = state.seats[i].equippedFrame || 'none';
+        seatTitle = state.seats[i].equippedTitle || 'none';
         avIcon.innerHTML = getPlayerAvatarHtml(state.seats[i].avatarId || 'sultan', state.seats[i].photoURL || '', 26, 'none');
       } else {
         avIcon.innerHTML = SVG_ICONS[`avatar${i}`];
       }
     }
-    if (podWrap) {
-      ['gold_laurel', 'emerald_jade', 'crimson_ruby', 'celestial_halo'].forEach(fid => {
-        podWrap.classList.toggle(`avatar-cosmetic-${fid}`, seatFrame === fid);
-      });
+    if (podWrap && typeof applyAvatarFrameClass === 'function') {
+      applyAvatarFrameClass(podWrap, seatFrame);
+    }
+    const podTitleEl = document.getElementById(`pod-title-${i}`);
+    if (podTitleEl && typeof applyRoyalTitleEl === 'function') {
+      applyRoyalTitleEl(podTitleEl, seatTitle, true);
     }
     const pDot = document.getElementById(`pod-presence-${i}`);
     if (pDot) {
@@ -625,9 +641,16 @@ function renderAvatarTimerRings() {
   for (let i = 0; i < 4; i++) {
     const rc = document.getElementById(`ring-${i}`);
     if (!rc) continue;
+    if (!state.seats[i].active) {
+      if (!rc._ringEmpty) {
+        rc.getContext('2d').clearRect(0, 0, 84, 84);
+        rc._ringEmpty = true;
+      }
+      continue;
+    }
+    rc._ringEmpty = false;
     const rctx = rc.getContext('2d');
     rctx.clearRect(0, 0, 84, 84);
-    if (!state.seats[i].active) continue;
 
     const cx = 42, cy = 42, rad = 36;
     rctx.beginPath();
@@ -639,13 +662,11 @@ function renderAvatarTimerRings() {
     const peerLvl = Array.isArray(sfx.peerLevels) ? (sfx.peerLevels[i] || 0) : 0;
     const activeLvl = (i === localSeat && sfx.micActive) ? micLvl : peerLvl;
     if (activeLvl > 0.05) {
-      rctx.save();
       rctx.beginPath();
       rctx.arc(cx, cy, rad + 2 + activeLvl * 4, 0, Math.PI * 2);
       rctx.strokeStyle = `rgba(16, 185, 129, ${0.45 + activeLvl * 0.5})`;
       rctx.lineWidth = 2.5 + activeLvl * 2;
       rctx.stroke();
-      rctx.restore();
     }
 
     if (state.currentTurn === i && state.inMatch && state.phase !== 'GAMEOVER') {
@@ -676,6 +697,8 @@ function beginTurn(pid) {
   state.validMoves = [];
   state.hoveredTokenIdx = null;
   state.turnTimeLeft = 100;
+  state.liveTurnAuthorityOverride = -1;
+  state.liveTurnStartedAt = Date.now();
 
   for (let i = 0; i < 4; i++) {
     document.getElementById(`pod-${i}`).classList.toggle('active-turn', i === pid);
@@ -738,7 +761,7 @@ function beginTurn(pid) {
       if (seatDot) seatDot.classList.toggle('away', idleMs >= 20000);
       const afkBar = document.getElementById('live-afk-forfeit-bar');
       const afkTxt = document.getElementById('live-afk-forfeit-text');
-      if (afkBar) {
+      if (afkBar && !state.spectating) {
         if (idleMs >= 45000) {
           if (afkTxt) afkTxt.textContent = `${state.seats[pid].name} unresponsive`;
           afkBar.classList.add('show');
@@ -750,20 +773,37 @@ function beginTurn(pid) {
     }
 
     if (state.turnTimeLeft <= 0) {
-      clearTurnTimers();
-      if (!isController) return;
-      if (!isAI) {
-        state.missedTurns[pid]++;
-        if (state.missedTurns[pid] >= 2 && pid === findLocalHumanSeat()) {
-          state.afkAuto = true;
-          afkBanner.classList.add('show');
-          document.getElementById('label-afk-btn').textContent = 'Auto: ON';
-          refreshAllCanvasButtons();
+      if (isController) {
+        clearTurnTimers();
+        if (!isAI) {
+          state.missedTurns[pid]++;
+          if (state.missedTurns[pid] >= 2 && pid === findLocalHumanSeat()) {
+            state.afkAuto = true;
+            afkBanner.classList.add('show');
+            document.getElementById('label-afk-btn').textContent = 'Auto: ON';
+            refreshAllCanvasButtons();
+          }
         }
-      }
-      if (state.phase === 'ROLL') triggerDiceRoll(false);
-      else if (state.phase === 'SELECT' && state.validMoves.length > 0) {
-        executeTokenMove(pid, chooseBestAIMove(pid, state.validMoves));
+        if (state.phase === 'ROLL') triggerDiceRoll(false);
+        else if (state.phase === 'SELECT' && state.validMoves.length > 0) {
+          executeTokenMove(pid, chooseBestAIMove(pid, state.validMoves));
+        }
+      } else if (state.liveRoomActive && !state.spectating && (state.phase === 'ROLL' || state.phase === 'SELECT')) {
+        const otherHumanSeats = [0, 1, 2, 3].filter(
+          (i) => i !== pid && state.seats[i] && state.seats[i].active && !state.seats[i].isAI
+        );
+        const isFirstFallback = otherHumanSeats.length > 0 && state.liveMySeat === otherHumanSeats[0];
+        const graceMs = state.liveIsHost ? 3000 : (isFirstFallback ? 6500 : 999999);
+        if (elapsed >= turnDurationMs + graceMs) {
+          clearTurnTimers();
+          state.liveTurnAuthorityOverride = pid;
+          if (state.phase === 'ROLL') triggerDiceRoll(false);
+          else if (state.phase === 'SELECT' && state.validMoves.length > 0) {
+            executeTokenMove(pid, chooseBestAIMove(pid, state.validMoves));
+          }
+        }
+      } else {
+        clearTurnTimers();
       }
     }
   }, stepMs);
@@ -781,6 +821,10 @@ function beginTurn(pid) {
       }
       triggerDiceRoll(false);
     }, 520);
+  }
+
+  if (typeof window.drainPendingRemoteEvents === 'function') {
+    window.drainPendingRemoteEvents();
   }
 }
 
@@ -823,8 +867,9 @@ function chooseBestAIMove(pid, validIndices) {
 
 function executeTokenMove(playerId, tokenIdx, isRemoteReplay = false) {
   if (state.phase !== 'SELECT') return;
-  if (!isRemoteReplay && state.liveRoomActive && isLocalControllerForSeat(playerId) && typeof window.liveRoomPublishMove === 'function') {
-    window.liveRoomPublishMove(playerId, tokenIdx);
+  const hasLiveAuthority = isLocalControllerForSeat(playerId) || (state.liveRoomActive && state.liveTurnAuthorityOverride === playerId);
+  if (!isRemoteReplay && state.liveRoomActive && hasLiveAuthority && typeof window.liveRoomPublishMove === 'function') {
+    window.liveRoomPublishMove(playerId, tokenIdx, state.lastRawRoll || state.diceValue, state.diceValue);
   }
   state.phase = 'MOVING';
   state.validMoves = [];
@@ -964,7 +1009,8 @@ function finishMoveResolution(playerId, movedToken, bonusRoll) {
       state.consecutiveSixes = 0;
       nextPid = getNextActivePlayer(playerId);
     }
-    if (state.liveRoomActive && isLocalControllerForSeat(playerId) && typeof window.liveRoomSyncBoardState === 'function') {
+    const hasLiveAuthority = isLocalControllerForSeat(playerId) || (state.liveRoomActive && state.liveTurnAuthorityOverride === playerId);
+    if (state.liveRoomActive && hasLiveAuthority && typeof window.liveRoomSyncBoardState === 'function') {
       window.liveRoomSyncBoardState(nextPid);
     }
     beginTurn(nextPid);
@@ -998,6 +1044,8 @@ function checkVictoryCondition(playerId) {
 
 function endMatch(finalOrder) {
   state.phase = 'GAMEOVER';
+  state.liveTurnAuthorityOverride = -1;
+  if (typeof window.clearPendingRemoteEvents === 'function') window.clearPendingRemoteEvents();
   clearTurnTimers();
 
   const prof = getActiveProfile();
@@ -1244,16 +1292,25 @@ function playBestCaptureReplay() {
 function showPlayerSpeech(pid, sticker) {
   const bubble = document.getElementById(`bubble-${pid}`);
   if (!bubble) return;
-  bubble.innerHTML = sticker && sticker.icon ? String(sticker.icon) : '';
+  bubble.classList.remove('pod-right', 'pod-bottom', 'show');
+  if (pid === 1 || pid === 2) bubble.classList.add('pod-right');
+  bubble.textContent = '';
+  if (sticker && sticker.icon) {
+    const iconSpan = document.createElement('span');
+    iconSpan.className = 'speech-bubble-icon';
+    iconSpan.innerHTML = String(sticker.icon);
+    bubble.appendChild(iconSpan);
+  }
   const lblSpan = document.createElement('span');
+  lblSpan.className = 'speech-bubble-text';
   lblSpan.textContent = String((sticker && sticker.label) || '');
   bubble.appendChild(lblSpan);
-  bubble.classList.remove('show');
   void bubble.offsetWidth;
   bubble.classList.add('show');
   clearTimeout(bubble._hideT);
-  bubble._hideT = setTimeout(() => bubble.classList.remove('show'), 2500);
+  bubble._hideT = setTimeout(() => bubble.classList.remove('show'), 2800);
 }
+window.showPlayerSpeech = showPlayerSpeech;
 
 // Victory Confetti System
 const confettiCanvas = document.getElementById('confetti-canvas');
@@ -1509,6 +1566,8 @@ function bindEvents() {
     document.getElementById('live-afk-forfeit-bar')?.classList.remove('show');
     document.querySelectorAll('.presence-dot').forEach(d => d.classList.remove('visible', 'away'));
     state.inMatch = false;
+    state.liveTurnAuthorityOverride = -1;
+    if (typeof window.clearPendingRemoteEvents === 'function') window.clearPendingRemoteEvents();
     clearTurnTimers();
     sfx.stopMic();
     document.getElementById('btn-ptt-mic')?.setAttribute('data-btn-style', 'slate');
@@ -1728,10 +1787,14 @@ function bindEvents() {
   });
 }
 
+let _cachedSheenBtns = null;
 // Main 60 FPS Loop
 function mainLoop() {
   state.animPulse += 1;
-  renderAmbientBackdrop();
+  const inMatchView = gameScreen.classList.contains('active');
+  if (!inMatchView || (state.animPulse & 1) === 0) {
+    renderAmbientBackdrop();
+  }
 
   if (state.screenShake > 0.15) {
     const sx = (Math.random() - 0.5) * state.screenShake;
@@ -1743,18 +1806,22 @@ function mainLoop() {
     boardContainer.style.transform = '';
   }
 
-  if (state.animPulse % 180 < 36) {
-    const sheenPhase = (state.animPulse % 180) / 36;
-    document.querySelectorAll('.canvas-btn[data-btn-sheen="true"]').forEach(btn => {
-      if (btn.offsetParent !== null) renderCanvasButton(btn, sheenPhase);
-    });
-  } else if (state.animPulse % 180 === 36) {
-    document.querySelectorAll('.canvas-btn[data-btn-sheen="true"]').forEach(btn => {
-      if (btn.offsetParent !== null) renderCanvasButton(btn, -1);
-    });
+  const sheenMod = state.animPulse % 180;
+  if (sheenMod <= 36) {
+    if (!_cachedSheenBtns) {
+      _cachedSheenBtns = Array.from(document.querySelectorAll('.canvas-btn[data-btn-sheen="true"]'));
+    }
+    const sheenPhase = sheenMod < 36 ? sheenMod / 36 : -1;
+    for (let i = 0; i < _cachedSheenBtns.length; i++) {
+      const btn = _cachedSheenBtns[i];
+      const hostModal = btn.closest('.modal-overlay');
+      if (!hostModal || hostModal.classList.contains('open')) {
+        renderCanvasButton(btn, sheenPhase);
+      }
+    }
   }
 
-  if (gameScreen.classList.contains('active')) {
+  if (inMatchView) {
     renderBoard();
     renderAvatarTimerRings();
     renderDiceRunicAura();

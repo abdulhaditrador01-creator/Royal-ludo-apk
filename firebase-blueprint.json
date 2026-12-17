@@ -121,7 +121,7 @@
         "participantAvatars": { "type": "object" },
         "lastMessage": { "type": "string", "maxLength": 300 },
         "lastSenderUid": { "type": "string", "maxLength": 128 },
-        "lastType": { "type": "string", "enum": ["text", "invite"] },
+        "lastType": { "type": "string", "enum": ["text", "invite", "image", "video"] },
         "readBy": { "type": "array" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -136,8 +136,11 @@
         "msgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "senderName": { "type": "string", "minLength": 1, "maxLength": 32 },
-        "type": { "type": "string", "enum": ["text", "invite"] },
-        "text": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "type": { "type": "string", "enum": ["text", "invite", "image", "video"] },
+        "text": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "mediaUrl": { "type": "string", "maxLength": 780000 },
+        "mediaMime": { "type": "string", "maxLength": 40 },
+        "replyTo": { "type": "object" },
         "roomCode": { "type": "string", "maxLength": 6 },
         "mode": { "type": "string", "maxLength": 8 },
         "stake": { "type": "integer" },
@@ -202,6 +205,7 @@
         "senderName": { "type": "string", "minLength": 1, "maxLength": 32 },
         "seat": { "type": "integer" },
         "text": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "replyTo": { "type": "object" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["msgId", "senderUid", "senderName", "seat", "text", "createdAt"]

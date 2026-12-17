@@ -33,12 +33,26 @@ function spawnDicePedestalSparks(count, color) {
   }
 }
 
+const _diceAuraEmpty = [false, false, false, false];
 function renderDiceRunicAura() {
-  dactxs.forEach(c => { if (c) c.clearRect(0, 0, 192, 192); });
-  if (!gameScreen.classList.contains('active')) return;
+  const isMatchActive = gameScreen.classList.contains('active');
+  const activePid = isMatchActive ? state.currentTurn : -1;
+  for (let idx = 0; idx < dactxs.length; idx++) {
+    const c = dactxs[idx];
+    if (!c) continue;
+    if (idx !== activePid) {
+      if (!_diceAuraEmpty[idx]) {
+        c.clearRect(0, 0, 192, 192);
+        _diceAuraEmpty[idx] = true;
+      }
+    }
+  }
+  if (!isMatchActive) return;
   const pid = state.currentTurn;
   const activeDactx = dactxs[pid] || dactx;
   if (!activeDactx) return;
+  _diceAuraEmpty[pid] = false;
+  activeDactx.clearRect(0, 0, 192, 192);
   const cx = 96, cy = 96;
   const prof = getActiveProfile();
   const diceSkinId = (typeof getSeatEquippedDice === 'function') ? getSeatEquippedDice(pid) : (prof.equipped.dice || 'ivory');
@@ -73,14 +87,13 @@ function renderDiceRunicAura() {
     sp.y += sp.vy;
     sp.life -= 0.042;
     if (sp.life <= 0) { state.diceSparks.splice(i, 1); continue; }
-    activeDactx.save();
     activeDactx.globalAlpha = Math.max(0, sp.life);
     activeDactx.fillStyle = sp.color;
     activeDactx.beginPath();
     activeDactx.arc(sp.x, sp.y, sp.size * sp.life, 0, Math.PI * 2);
     activeDactx.fill();
-    activeDactx.restore();
   }
+  activeDactx.globalAlpha = 1;
 
   if (isActiveHuman || state.phase === 'ROLLING' || state.boostActive || isAnimatedSkin) {
     activeDactx.save();
@@ -125,8 +138,11 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
   spawnDicePedestalSparks(14, diceSkin.spark);
 
   const rawRoll = (forcedRoll !== null) ? forcedRoll : (Math.floor(Math.random() * 6) + 1);
+  state.lastRawRoll = rawRoll;
+  state.lastDiceSeat = pid;
   if (forcedRoll === null && state.liveRoomActive && !state.spectating && typeof window.liveRoomPublishRoll === 'function') {
-    window.liveRoomPublishRoll(pid, rawRoll, highVelocity);
+    const publishSteps = state.boostActive ? rawRoll + 2 : rawRoll;
+    window.liveRoomPublishRoll(pid, rawRoll, highVelocity, publishSteps);
   }
 
   setTimeout(() => {
@@ -168,21 +184,35 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
       state.consecutiveSixes = 0;
     }
 
+    const hasLiveAuthority = (typeof isLocalControllerForSeat === 'function' && isLocalControllerForSeat(pid)) ||
+      (state.liveRoomActive && state.liveTurnAuthorityOverride === pid);
+
     if (state.consecutiveSixes >= 3) {
       if (turnBanner) turnBanner.textContent = `${state.seats[pid].name} rolled three 6s! Turn forfeited.`;
       state.consecutiveSixes = 0;
-      setTimeout(() => { if (state.inMatch) beginTurn(getNextActivePlayer(pid)); }, 820);
+      state.phase = 'MOVING';
+      setTimeout(() => {
+        if (!state.inMatch) return;
+        const nextPid = getNextActivePlayer(pid);
+        if (state.liveRoomActive && hasLiveAuthority && typeof window.liveRoomSyncBoardState === 'function') {
+          window.liveRoomSyncBoardState(nextPid, true);
+        }
+        beginTurn(nextPid);
+      }, 820);
       return;
     }
 
     const moves = computeValidMoves(pid, totalSteps);
     if (moves.length === 0) {
       if (turnBanner) turnBanner.textContent = `No valid moves for ${state.seats[pid].name}`;
+      state.phase = 'MOVING';
       setTimeout(() => {
-        if (state.inMatch) {
-          if (rawRoll === 6) beginTurn(pid);
-          else beginTurn(getNextActivePlayer(pid));
+        if (!state.inMatch) return;
+        const nextPid = rawRoll === 6 ? pid : getNextActivePlayer(pid);
+        if (state.liveRoomActive && hasLiveAuthority && typeof window.liveRoomSyncBoardState === 'function') {
+          window.liveRoomSyncBoardState(nextPid, true);
         }
+        beginTurn(nextPid);
       }, 680);
       return;
     }
@@ -190,13 +220,18 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
     state.validMoves = moves;
     state.phase = 'SELECT';
     updatePowerCardUI();
+    if (state.liveRoomActive && typeof window.drainPendingRemoteEvents === 'function') {
+      window.drainPendingRemoteEvents();
+      if (state.phase !== 'SELECT') return;
+    }
+
     const isAI = isSeatControlledByAI(pid);
     const canControl = (typeof canLocalControlSeat === 'function') ? canLocalControlSeat(pid) : !isAI;
     const isController = (typeof isLocalControllerForSeat === 'function') ? isLocalControllerForSeat(pid) : true;
     const autoMoveOn = window.ludoSettings ? window.ludoSettings.autoMove !== false : true;
     const allInYard = moves.every(idx => getToken(pid, idx)?.step === -1);
 
-    if (isAI && isController) {
+    if ((isAI || (state.liveRoomActive && state.liveTurnAuthorityOverride === pid)) && hasLiveAuthority) {
       if (turnBanner) turnBanner.textContent = `${state.seats[pid].name} moving...`;
       state.aiTimeoutId = setTimeout(() => {
         if (state.inMatch && state.phase === 'SELECT') {

@@ -392,7 +392,7 @@ function drawLegendaryDiceThumbnail(ctx, themeId, x, y, size) {
 
   ctx.save();
   ctx.shadowColor = theme.aura;
-  ctx.shadowBlur = 10;
+  ctx.shadowBlur = 6;
   ctx.beginPath();
   ctx.roundRect(x, y, size, size, Math.max(6, size * 0.2));
   ctx.clip();
@@ -948,9 +948,20 @@ function getEmblemSprite(themeId) {
 }
 
 function playDiceSixShowcase(themeId, canvasEl, opts = {}) {
-  if (!canvasEl || !isLegendaryDiceTheme(themeId)) return;
-  const theme = LEGENDARY_DICE_CONFIG[themeId];
-  const sprite = getEmblemSprite(themeId);
+  if (!canvasEl) return;
+  const isLeg = isLegendaryDiceTheme(themeId);
+  const catDice = (typeof ARMORY_CATALOG !== 'undefined' && Array.isArray(ARMORY_CATALOG.dice))
+    ? ARMORY_CATALOG.dice.find((d) => d.id === themeId)
+    : null;
+  if (!isLeg && !catDice) return;
+  const theme = isLeg
+    ? LEGENDARY_DICE_CONFIG[themeId]
+    : {
+        aura: (catDice && catDice.aura) || '#f5b932',
+        spark: (catDice && catDice.spark) || '#fff3b0',
+        particleColors: [(catDice && catDice.aura) || '#f5b932', (catDice && catDice.spark) || '#fff3b0', '#ffffff']
+      };
+  const sprite = isLeg ? getEmblemSprite(themeId) : null;
   const prevRaf = _SHOWCASE_ANIMATIONS.get(canvasEl);
   if (prevRaf) cancelAnimationFrame(prevRaf);
 
@@ -969,8 +980,9 @@ function playDiceSixShowcase(themeId, canvasEl, opts = {}) {
 
   const particles = [];
   const pCols = theme.particleColors || [theme.aura, theme.spark, '#ffffff'];
-  for (let i = 0; i < 48; i++) {
-    const ang = (i / 48) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
+  const pCount = isLeg ? 48 : 34;
+  for (let i = 0; i < pCount; i++) {
+    const ang = (i / pCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
     const speed = (1.6 + Math.random() * 3.8) * dpr;
     particles.push({
       x: cx,

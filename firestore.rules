@@ -213,23 +213,49 @@ service cloud.firestore {
         && (!('participantAvatars' in data) || (data.participantAvatars is map && data.participantAvatars.keys().size() <= 2))
         && data.lastMessage is string && data.lastMessage.size() <= 300
         && isValidId(data.lastSenderUid)
-        && data.lastType in ['text', 'invite']
+        && data.lastType in ['text', 'invite', 'image', 'video']
         && data.readBy is list && data.readBy.size() <= 2 && (data.readBy.size() == 0 || data.readBy[0] is string)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidReplyMeta(reply) {
+      return reply is map
+        && reply.keys().hasAll(['msgId', 'senderName', 'preview'])
+        && reply.keys().hasOnly(['msgId', 'senderName', 'preview', 'type'])
+        && isValidId(reply.msgId)
+        && reply.senderName is string && reply.senderName.size() >= 1 && reply.senderName.size() <= 32
+        && reply.preview is string && reply.preview.size() <= 120
+        && (!('type' in reply) || reply.type in ['text', 'invite', 'image', 'video']);
     }
 
     function isValidFriendChatMessage(data) {
       return data.keys().hasAll(['msgId', 'senderUid', 'senderName', 'type', 'text', 'createdAt'])
         && data.keys().hasOnly([
           'msgId', 'senderUid', 'senderName', 'type', 'text',
+          'mediaUrl', 'mediaMime', 'replyTo',
           'roomCode', 'mode', 'stake', 'createdAt'
         ])
         && isValidId(data.msgId)
         && isValidId(data.senderUid)
         && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 32
-        && data.type in ['text', 'invite']
-        && data.text is string && data.text.size() >= 1 && data.text.size() <= 300
+        && data.type in ['text', 'invite', 'image', 'video']
+        && data.text is string && data.text.size() <= 300
+        && (
+          (data.type in ['text', 'invite'] && data.text.size() >= 1 && !('mediaUrl' in data))
+          || (data.type in ['image', 'video'] && 'mediaUrl' in data)
+        )
+        && (!('mediaUrl' in data) || (
+          data.mediaUrl is string
+          && data.mediaUrl.size() >= 25
+          && data.mediaUrl.size() <= 780000
+          && (
+            data.mediaUrl.matches('^data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$')
+            || data.mediaUrl.matches('^data:video/(mp4|webm|quicktime|ogg);base64,[A-Za-z0-9+/=]+$')
+          )
+        ))
+        && (!('mediaMime' in data) || (data.mediaMime is string && data.mediaMime.size() <= 40))
+        && (!('replyTo' in data) || isValidReplyMeta(data.replyTo))
         && (!('roomCode' in data) || isValidRoomCode(data.roomCode))
         && (!('mode' in data) || (data.mode is string && data.mode.size() <= 8))
         && (!('stake' in data) || (data.stake is int && data.stake >= 0 && data.stake <= 100000))
@@ -277,12 +303,13 @@ service cloud.firestore {
 
     function isValidRoomChatMessage(data) {
       return data.keys().hasAll(['msgId', 'senderUid', 'senderName', 'seat', 'text', 'createdAt'])
-        && data.keys().hasOnly(['msgId', 'senderUid', 'senderName', 'seat', 'text', 'createdAt'])
+        && data.keys().hasOnly(['msgId', 'senderUid', 'senderName', 'seat', 'text', 'replyTo', 'createdAt'])
         && isValidId(data.msgId)
         && isValidId(data.senderUid)
         && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 32
         && data.seat is int && data.seat >= 0 && data.seat <= 3
         && data.text is string && data.text.size() >= 1 && data.text.size() <= 140
+        && (!('replyTo' in data) || isValidReplyMeta(data.replyTo))
         && data.createdAt is timestamp;
     }
 

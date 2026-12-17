@@ -261,21 +261,65 @@ function populateStaticVectors() {
     const inp = document.getElementById('dm-chat-input');
     const btn = document.getElementById('btn-dm-send');
     const txt = String(inp?.value || '').trim();
-    if (!txt) return;
+    const media = window.pendingDmMedia || null;
+    if (!txt && !media) return;
     if (btn) btn.disabled = true;
     let sent = false;
     try {
       if (typeof window.sendFriendDmMessage === 'function') {
-        sent = Boolean(await window.sendFriendDmMessage(txt));
+        sent = Boolean(await window.sendFriendDmMessage(txt, null, media));
       }
     } catch (_err) {
       sent = false;
     } finally {
       if (btn) btn.disabled = false;
     }
-    if (sent && inp) {
-      inp.value = '';
-      inp.focus();
+    if (sent) {
+      if (typeof window.clearPendingDmMedia === 'function') window.clearPendingDmMedia();
+      if (inp) {
+        inp.value = '';
+        inp.focus();
+      }
+    }
+  });
+
+  document.getElementById('btn-dm-media')?.addEventListener('click', () => {
+    const fileInp = document.getElementById('dm-media-input');
+    if (fileInp) {
+      fileInp.value = '';
+      fileInp.click();
+    }
+  });
+
+  document.getElementById('dm-media-input')?.addEventListener('change', async (e) => {
+    const file = e.target?.files?.[0];
+    if (!file) return;
+    await handleDmMediaFileSelected(file);
+  });
+
+  document.getElementById('btn-cancel-dm-media')?.addEventListener('click', () => {
+    if (typeof window.clearPendingDmMedia === 'function') window.clearPendingDmMedia();
+  });
+
+  document.getElementById('btn-cancel-dm-reply')?.addEventListener('click', () => {
+    if (typeof window.clearDmReplyTarget === 'function') window.clearDmReplyTarget();
+  });
+
+  document.getElementById('btn-cancel-match-reply')?.addEventListener('click', () => {
+    if (typeof window.clearRoomReplyTarget === 'function') window.clearRoomReplyTarget();
+  });
+
+  document.getElementById('btn-cancel-room-reply')?.addEventListener('click', () => {
+    if (typeof window.clearRoomReplyTarget === 'function') window.clearRoomReplyTarget();
+  });
+
+  document.getElementById('btn-close-media-viewer')?.addEventListener('click', () => {
+    if (typeof window.closeMediaViewer === 'function') window.closeMediaViewer();
+  });
+
+  document.getElementById('modal-media-viewer')?.addEventListener('click', (e) => {
+    if (e.target?.id === 'modal-media-viewer' && typeof window.closeMediaViewer === 'function') {
+      window.closeMediaViewer();
     }
   });
 
@@ -392,8 +436,18 @@ function populateStaticVectors() {
   // Return bottom nav highlight back to ARENA when any modal closes
   document.querySelectorAll('[data-close-modal]').forEach(btn => {
     btn.addEventListener('click', () => {
-      if (btn.getAttribute('data-close-modal') === 'modal-friend-chat' && typeof window.closeFriendDmChat === 'function') {
+      const targetModal = btn.getAttribute('data-close-modal');
+      if (targetModal === 'modal-friend-chat' && typeof window.closeFriendDmChat === 'function') {
         window.closeFriendDmChat();
+      } else if (targetModal === 'modal-dice-preview' && previewRollAnimId) {
+        cancelAnimationFrame(previewRollAnimId);
+        previewRollAnimId = null;
+      } else if (targetModal === 'modal-board-preview' && previewBoardAnimId) {
+        cancelAnimationFrame(previewBoardAnimId);
+        previewBoardAnimId = null;
+      } else if (targetModal === 'modal-pawn-preview' && previewPawnAnimId) {
+        cancelAnimationFrame(previewPawnAnimId);
+        previewPawnAnimId = null;
       }
       setActiveNav('nav-btn-arena');
     });
@@ -575,7 +629,9 @@ function renderImperialLeaderboard() {
   list.innerHTML = '';
   entries.forEach((r, idx) => {
     const tier = getRankTier(r.trophies);
-    const titleDef = typeof getRoyalTitleDef === 'function' ? getRoyalTitleDef(r.equippedTitle) : { label: '' };
+    const titleBadgeHtml = typeof getRoyalTitleBadgeHtml === 'function'
+      ? getRoyalTitleBadgeHtml(r.equippedTitle || 'none', true)
+      : '';
     const avMarkup = typeof getPlayerAvatarHtml === 'function'
       ? getPlayerAvatarHtml(r.avatarId || 'sultan', r.photoURL || '', 24, r.equippedFrame || 'none')
       : getRoyalAvatarSvg(r.avatarId, 24);
@@ -592,9 +648,9 @@ function renderImperialLeaderboard() {
       <span style="display:flex;align-items:center;gap:8px;min-width:0;">
         <span style="color:#ffd447;font-weight:900;min-width:22px;">#${idx + 1}</span>
         <span style="display:inline-flex;border-radius:50%;overflow:visible;flex-shrink:0;">${avMarkup}</span>
-        <span style="min-width:0;display:flex;flex-direction:column;">
+        <span style="min-width:0;display:flex;flex-direction:column;gap:1px;">
           <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeSocialText(r.name)}</span>
-          ${titleDef && titleDef.label ? `<span style="font-size:8.5px;font-weight:900;color:${titleDef.color || '#fde047'};letter-spacing:0.4px;">${escapeSocialText(titleDef.label)}</span>` : ''}
+          ${titleBadgeHtml}
         </span>
         <span class="rank-tier-chip" style="color:${tier.color};background:${tier.bg};border:1px solid ${tier.border};">${tier.short}</span>
       </span>
@@ -625,28 +681,20 @@ function updateLobbyUI() {
   const lobbyAvatarInner = document.getElementById('lobby-avatar-inner');
   if (lobbyAvatarInner) {
     if (typeof getPlayerAvatarHtml === 'function') {
-      lobbyAvatarInner.innerHTML = getPlayerAvatarHtml(prof.avatarId || 'sultan', prof.photoURL || '', 36, prof.equipped?.frame || 'none');
+      lobbyAvatarInner.innerHTML = getPlayerAvatarHtml(prof.avatarId || 'sultan', prof.photoURL || '', 36, 'none');
     } else if (typeof getRoyalAvatarSvg === 'function') {
       lobbyAvatarInner.innerHTML = getRoyalAvatarSvg(prof.avatarId || 'sultan', 36);
     }
   }
   const lobbyFrameEl = lobbyAvatarInner?.closest('.avatar-frame');
   if (lobbyFrameEl) {
-    ['gold_laurel', 'emerald_jade', 'crimson_ruby', 'celestial_halo'].forEach(fid => {
-      lobbyFrameEl.classList.toggle(`avatar-cosmetic-${fid}`, prof.equipped?.frame === fid);
-    });
+    if (typeof applyAvatarFrameClass === 'function') {
+      applyAvatarFrameClass(lobbyFrameEl, prof.equipped?.frame || 'none');
+    }
   }
   const titleTagEl = document.getElementById('lobby-title-tag');
-  if (titleTagEl && typeof getRoyalTitleDef === 'function') {
-    const titleDef = getRoyalTitleDef(prof.equipped?.title || 'none');
-    if (titleDef && titleDef.label) {
-      titleTagEl.textContent = titleDef.label;
-      titleTagEl.style.color = titleDef.color || '#fde047';
-      titleTagEl.style.display = 'block';
-    } else {
-      titleTagEl.textContent = '';
-      titleTagEl.style.display = 'none';
-    }
+  if (titleTagEl && typeof applyRoyalTitleEl === 'function') {
+    applyRoyalTitleEl(titleTagEl, prof.equipped?.title || 'none', true);
   }
   const rankChip = document.getElementById('lobby-rank-chip');
   if (rankChip) {
@@ -1486,8 +1534,10 @@ function renderSocialInbox() {
       const status = pInfo.onlineStatus || 'offline';
       const isUnread = Number(t.unread || 0) > 0;
       const isMeLast = t.lastSenderUid === uid;
-      const prefix = isMeLast ? 'You: ' : (t.lastType === 'invite' ? 'Challenge: ' : '');
-      const preview = `${prefix}${t.lastMessage || 'Open conversation'}`;
+      const typeTag = t.lastType === 'invite' ? 'Challenge: ' : (t.lastType === 'image' ? '[Photo] ' : (t.lastType === 'video' ? '[Video] ' : ''));
+      const baseText = t.lastMessage || 'Open conversation';
+      const showTag = t.lastType === 'invite' || ((t.lastType === 'image' || t.lastType === 'video') && baseText !== 'Sent a photo' && baseText !== 'Sent a video');
+      const preview = `${isMeLast ? 'You: ' : ''}${showTag ? typeTag : ''}${baseText}`;
       const timeLabel = formatInboxTime(t.updatedAtMs);
 
       const btn = document.createElement('button');
@@ -1877,15 +1927,18 @@ function renderArmoryShop() {
     let previewEl = null;
     if (activeArmoryTab === 'frame') {
       previewEl = document.createElement('div');
-      previewEl.style.cssText = 'height:54px;display:flex;align-items:center;justify-content:center;';
+      previewEl.style.cssText = 'height:58px;display:flex;align-items:center;justify-content:center;overflow:visible;';
       previewEl.innerHTML = typeof getPlayerAvatarHtml === 'function'
         ? getPlayerAvatarHtml(prof.avatarId || 'sultan', prof.photoURL || '', 42, item.id)
         : getRoyalAvatarSvg(prof.avatarId || 'sultan', 42);
     } else if (activeArmoryTab === 'title') {
       previewEl = document.createElement('div');
-      previewEl.style.cssText = 'height:54px;width:100%;display:flex;align-items:center;justify-content:center;padding:0 4px;';
-      const lbl = item.label || 'NO TITLE';
-      previewEl.innerHTML = `<span style="padding:5px 8px;border-radius:8px;background:rgba(15,23,42,0.92);border:1px solid ${item.color || '#64748b'};color:${item.color || '#94a3b8'};font-size:9px;font-weight:900;letter-spacing:0.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${escapeSocialText(lbl)}</span>`;
+      previewEl.style.cssText = 'height:58px;width:100%;display:flex;align-items:center;justify-content:center;padding:0 4px;';
+      if (item.id !== 'none' && typeof getRoyalTitleBadgeHtml === 'function') {
+        previewEl.innerHTML = getRoyalTitleBadgeHtml(item.id, false);
+      } else {
+        previewEl.innerHTML = `<span style="padding:5px 9px;border-radius:7px;background:rgba(15,23,42,0.86);border:1px solid #475569;color:#94a3b8;font-size:9px;font-weight:900;letter-spacing:0.6px;">NO TITLE</span>`;
+      }
     } else {
       const preview = document.createElement('canvas');
       preview.width = 144;
@@ -2404,8 +2457,8 @@ function triggerPreviewDiceRoll(forcedVal = null) {
   function step(now) {
     const t = Math.min(1, (now - start) / dur);
     const ease = 1 - Math.pow(1 - t, 3);
-    const arcY = Math.sin(t * Math.PI) * -52;
-    const bounceScale = 1 + Math.sin(t * Math.PI) * 0.14;
+    const arcY = Math.sin(t * Math.PI) * -32;
+    const bounceScale = 1 + Math.sin(t * Math.PI) * 0.10;
     const rx = ease * endRx;
     const ry = ease * endRy;
     const rz = Math.sin(t * Math.PI * 2) * 32 * (1 - ease);
@@ -2434,9 +2487,11 @@ function triggerPreviewDiceRoll(forcedVal = null) {
     if (targetVal === 6) {
       if (typeof sfx.playDiceThemeSix === 'function') sfx.playDiceThemeSix(previewModalThemeId);
       else sfx.sixFanfare && sfx.sixFanfare();
+      if (typeof playDiceSixShowcase === 'function') {
+        playDiceSixShowcase(previewModalThemeId, fxCanvas, { centerYRatio: 0.48, emblemAlpha: 0.94 });
+      }
       if (isLegendaryDiceTheme(previewModalThemeId)) {
         if (badge) badge.textContent = 'ROLLED 6! MYTHIC EMBLEM FX ACTIVE';
-        playDiceSixShowcase(previewModalThemeId, fxCanvas, { centerYRatio: 0.48, emblemAlpha: 0.94 });
       } else {
         if (badge) badge.textContent = 'ROLLED 6! GOLDEN FANFARE ACTIVE';
       }
@@ -2815,30 +2870,328 @@ function spinFortuneWheel() {
   requestAnimationFrame(stepWheel);
 }
 
-// Ensure speech bubble appears directly on the reacting player's pod
-window.showPlayerSpeech = function(seat, sticker) {
-  const pod = document.getElementById(`player-pod-${seat}`) || document.querySelectorAll('.player-pod')[seat];
-  if (!pod || !sticker) return;
+// ==================== INBOX MEDIA COMPRESSION, VIEWER & SWIPE-TO-REPLY ====================
+window.pendingDmMedia = null;
 
-  let bubble = pod.querySelector('.speech-bubble');
-  if (!bubble) {
-    bubble = document.createElement('div');
-    bubble.className = 'speech-bubble';
-    pod.appendChild(bubble);
+window.clearPendingDmMedia = function () {
+  window.pendingDmMedia = null;
+  const bar = document.getElementById('dm-media-preview-bar');
+  const wrap = document.getElementById('dm-media-thumb-wrap');
+  const inp = document.getElementById('dm-media-input');
+  if (wrap) wrap.innerHTML = '';
+  if (bar) bar.style.display = 'none';
+  if (inp) inp.value = '';
+};
+
+window.closeMediaViewer = function () {
+  const modal = document.getElementById('modal-media-viewer');
+  const stage = document.getElementById('media-viewer-stage');
+  if (stage) {
+    const vid = stage.querySelector('video');
+    if (vid) { try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (_e) {} }
+    stage.innerHTML = '';
+  }
+  modal?.classList.remove('open');
+};
+
+window.openMediaViewer = function (dataUrl, isVideo = false, title = 'Shared Media') {
+  const modal = document.getElementById('modal-media-viewer');
+  const stage = document.getElementById('media-viewer-stage');
+  const titleEl = document.getElementById('media-viewer-title');
+  if (!modal || !stage || !dataUrl) return;
+  if (titleEl) titleEl.textContent = title || (isVideo ? 'Shared Video' : 'Shared Photo');
+  stage.innerHTML = '';
+  if (isVideo) {
+    const vid = document.createElement('video');
+    vid.src = dataUrl;
+    vid.controls = true;
+    vid.autoplay = true;
+    vid.playsInline = true;
+    stage.appendChild(vid);
+  } else {
+    const img = document.createElement('img');
+    img.src = dataUrl;
+    img.alt = 'Shared Photo';
+    stage.appendChild(img);
+  }
+  modal.classList.add('open');
+  if (typeof refreshAllCanvasButtons === 'function') refreshAllCanvasButtons();
+};
+
+function compressDmImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('read_error'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('decode_error'));
+      img.onload = () => {
+        const maxSide = 720;
+        let w = img.naturalWidth || img.width || 480;
+        let h = img.naturalHeight || img.height || 480;
+        if (w > maxSide || h > maxSide) {
+          const ratio = maxSide / Math.max(w, h);
+          w = Math.max(1, Math.round(w * ratio));
+          h = Math.max(1, Math.round(h * ratio));
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const cctx = canvas.getContext('2d');
+        cctx.drawImage(img, 0, 0, w, h);
+
+        let chosen = '';
+        for (const q of [0.78, 0.65, 0.5, 0.35]) {
+          const cand = canvas.toDataURL('image/jpeg', q);
+          if (cand.length <= 220000) {
+            chosen = cand;
+            break;
+          }
+        }
+        if (!chosen) {
+          const scale2 = 420 / Math.max(w, h, 420);
+          canvas.width = Math.max(1, Math.round(w * scale2));
+          canvas.height = Math.max(1, Math.round(h * scale2));
+          cctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          chosen = canvas.toDataURL('image/jpeg', 0.45);
+        }
+        if (!/^data:image\/(jpeg|png|webp|gif);base64,/.test(chosen) || chosen.length > 760000) {
+          reject(new Error('too_large'));
+          return;
+        }
+        resolve({
+          type: 'image',
+          mediaUrl: chosen,
+          mediaMime: 'image/jpeg',
+          label: file.name || 'Photo'
+        });
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function readBlobAsDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onerror = () => reject(new Error('read_error'));
+    r.onload = () => resolve(String(r.result || ''));
+    r.readAsDataURL(blob);
+  });
+}
+
+async function transcodeVideoToCompactWebm(file) {
+  if (typeof MediaRecorder === 'undefined') throw new Error('unsupported');
+  const mimeType = ['video/webm;codecs=vp8', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+  if (!mimeType) throw new Error('unsupported');
+
+  const objUrl = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  video.src = objUrl;
+
+  try {
+    await new Promise((res, rej) => {
+      video.onloadedmetadata = () => res();
+      video.onerror = () => rej(new Error('decode_error'));
+    });
+
+    const maxSide = 360;
+    const vw = video.videoWidth || 320;
+    const vh = video.videoHeight || 240;
+    const scale = Math.min(1, maxSide / Math.max(vw, vh));
+    const cw = Math.max(16, Math.round((vw * scale) / 2) * 2);
+    const ch = Math.max(16, Math.round((vh * scale) / 2) * 2);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx = canvas.getContext('2d');
+    const stream = canvas.captureStream(18);
+    const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 260000 });
+    const chunks = [];
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+
+    const donePromise = new Promise((res) => {
+      recorder.onstop = () => res(new Blob(chunks, { type: 'video/webm' }));
+    });
+
+    recorder.start(250);
+    await video.play();
+    const maxDurationMs = Math.min(10000, Math.max(1500, (Number.isFinite(video.duration) ? video.duration * 1000 : 8000)));
+    const started = performance.now();
+    let rafId = 0;
+
+    await new Promise((res) => {
+      const step = () => {
+        if (video.paused || video.ended || (performance.now() - started) >= maxDurationMs) {
+          cancelAnimationFrame(rafId);
+          res();
+          return;
+        }
+        ctx.drawImage(video, 0, 0, cw, ch);
+        rafId = requestAnimationFrame(step);
+      };
+      rafId = requestAnimationFrame(step);
+    });
+
+    if (recorder.state !== 'inactive') recorder.stop();
+    const blob = await donePromise;
+    const dataUrl = await readBlobAsDataUrl(blob);
+    if (!/^data:video\/(mp4|webm|quicktime|ogg);base64,/.test(dataUrl) || dataUrl.length > 760000) {
+      throw new Error('too_large');
+    }
+    return {
+      type: 'video',
+      mediaUrl: dataUrl,
+      mediaMime: 'video/webm',
+      label: file.name || 'Video Clip'
+    };
+  } finally {
+    try { video.pause(); } catch (_e) {}
+    URL.revokeObjectURL(objUrl);
+  }
+}
+
+async function prepareDmVideoFile(file) {
+  const allowedRe = /^data:video\/(mp4|webm|quicktime|ogg);base64,/i;
+  if (file.size <= 540 * 1024) {
+    const rawUrl = await readBlobAsDataUrl(file);
+    if (allowedRe.test(rawUrl) && rawUrl.length <= 760000) {
+      const cleanMime = String(file.type || 'video/mp4').split(';')[0].slice(0, 40);
+      return {
+        type: 'video',
+        mediaUrl: rawUrl,
+        mediaMime: cleanMime,
+        label: file.name || 'Video'
+      };
+    }
+  }
+  return transcodeVideoToCompactWebm(file);
+}
+
+async function handleDmMediaFileSelected(file) {
+  const bar = document.getElementById('dm-media-preview-bar');
+  const wrap = document.getElementById('dm-media-thumb-wrap');
+  const lbl = document.getElementById('dm-media-label');
+  const sub = document.getElementById('dm-media-sub');
+  const mime = String(file.type || '').toLowerCase();
+
+  if (bar && lbl && sub) {
+    bar.style.display = 'flex';
+    lbl.textContent = 'Preparing media...';
+    sub.textContent = file.name || 'Please wait';
+    if (wrap) wrap.innerHTML = '';
   }
 
-  bubble.classList.remove('pod-right', 'pod-bottom', 'show');
-  if (seat === 1 || seat === 3) bubble.classList.add('pod-right');
-  if (seat === 2 || seat === 3) bubble.classList.add('pod-bottom');
+  try {
+    let prepared = null;
+    if (mime.startsWith('image/')) {
+      prepared = await compressDmImageFile(file);
+    } else if (mime.startsWith('video/')) {
+      prepared = await prepareDmVideoFile(file);
+    } else {
+      throw new Error('unsupported_type');
+    }
 
-  bubble.innerHTML = `${sticker.icon || ''}<span>${sticker.label || ''}</span>`;
-  void bubble.offsetWidth;
-  bubble.classList.add('show');
+    window.pendingDmMedia = prepared;
+    if (wrap) {
+      wrap.innerHTML = '';
+      if (prepared.type === 'video') {
+        const v = document.createElement('video');
+        v.src = prepared.mediaUrl;
+        v.muted = true;
+        v.playsInline = true;
+        wrap.appendChild(v);
+      } else {
+        const im = document.createElement('img');
+        im.src = prepared.mediaUrl;
+        im.alt = 'Preview';
+        wrap.appendChild(im);
+      }
+    }
+    if (lbl) lbl.textContent = prepared.type === 'video' ? `Video Ready • ${prepared.label}` : `Photo Ready • ${prepared.label}`;
+    if (sub) sub.textContent = 'Tap Send to share';
+  } catch (err) {
+    window.clearPendingDmMedia();
+    const msg = err?.message === 'too_large'
+      ? 'Clip too large — pick a shorter video (under ~10s / 500KB).'
+      : 'Please choose a supported photo or short video clip.';
+    if (typeof showRoyalToast === 'function' && typeof SVG_ICONS !== 'undefined') {
+      showRoyalToast(msg, SVG_ICONS.chat);
+    }
+  }
+}
 
-  clearTimeout(bubble._hideTimer);
-  bubble._hideTimer = setTimeout(() => {
-    bubble.classList.remove('show');
-  }, 2400);
+window.attachSwipeReply = function (el, onReply) {
+  if (!el || typeof onReply !== 'function') return;
+  el.classList.add('swipe-msg-shell');
+
+  let badge = el.querySelector('.swipe-reply-badge');
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.className = 'swipe-reply-badge';
+    badge.textContent = '↩';
+    el.appendChild(badge);
+  }
+
+  let startX = 0;
+  let startY = 0;
+  let tracking = false;
+  let currentDx = 0;
+
+  const reset = (trigger) => {
+    el.style.transition = '';
+    el.style.transform = '';
+    el.classList.remove('swiping-ready');
+    if (trigger) {
+      try { navigator.vibrate?.(12); } catch (_e) {}
+      onReply();
+    }
+    tracking = false;
+    currentDx = 0;
+  };
+
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button && e.button !== 0) return;
+    if (e.target && e.target.closest('button, a, video')) return;
+    startX = e.clientX;
+    startY = e.clientY;
+    tracking = true;
+    currentDx = 0;
+    el.style.transition = 'none';
+  });
+
+  el.addEventListener('pointermove', (e) => {
+    if (!tracking) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
+      reset(false);
+      return;
+    }
+    if (dx > 8) {
+      currentDx = Math.min(54, dx * 0.72);
+      el.style.transform = `translateX(${currentDx}px)`;
+      el.classList.toggle('swiping-ready', currentDx >= 36);
+    } else if (dx < -10) {
+      reset(false);
+    }
+  });
+
+  el.addEventListener('pointerup', () => {
+    if (!tracking) return;
+    reset(currentDx >= 36);
+  });
+
+  el.addEventListener('pointercancel', () => {
+    if (tracking) reset(false);
+  });
 };
 
 // ==================== PLAYER PROFILE INSPECTOR MODAL ====================
@@ -2866,16 +3219,8 @@ function renderPlayerProfileCardData(uid, data) {
     rankEl.style.background = tier.bg;
     rankEl.style.border = `1px solid ${tier.border}`;
   }
-  if (titleEl && typeof getRoyalTitleDef === 'function') {
-    const tDef = getRoyalTitleDef(data.equippedTitle || 'none');
-    if (tDef && tDef.label) {
-      titleEl.textContent = tDef.label;
-      titleEl.style.color = tDef.color || '#fde047';
-      titleEl.style.display = 'block';
-    } else {
-      titleEl.textContent = '';
-      titleEl.style.display = 'none';
-    }
+  if (titleEl && typeof applyRoyalTitleEl === 'function') {
+    applyRoyalTitleEl(titleEl, data.equippedTitle || 'none', false);
   }
   const tagTxt = data.playerTag || (uid ? uid.slice(0, 6).toUpperCase() : 'LOCAL');
   if (tagEl) tagEl.textContent = `#${tagTxt}`;
