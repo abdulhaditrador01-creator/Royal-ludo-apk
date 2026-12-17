@@ -270,7 +270,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'roomCode', 'hostUid', 'isPublicMatch', 'status', 'mode', 'variant', 'stake',
           'playerUids', 'seats', 'currentTurn', 'phase', 'diceValue', 'rawRoll',
-          'consecutiveSixes', 'boostActive', 'powerCards', 'tokens',
+          'diceQueue', 'rollsRemaining', 'consecutiveSixes', 'boostActive', 'powerCards', 'tokens',
           'validMoves', 'rankings', 'stats', 'lastEvent', 'winnerOrder', 'rematchUids',
           'createdAt', 'updatedAt'
         ])
@@ -287,6 +287,8 @@ service cloud.firestore {
         && data.phase in ['ROLL', 'ROLLING', 'SELECT', 'MOVING', 'GAMEOVER']
         && (!('diceValue' in data) || (data.diceValue is int && data.diceValue >= 1 && data.diceValue <= 8))
         && (!('rawRoll' in data) || (data.rawRoll is int && data.rawRoll >= 1 && data.rawRoll <= 6))
+        && (!('diceQueue' in data) || (data.diceQueue is list && data.diceQueue.size() <= 12 && (data.diceQueue.size() == 0 || (data.diceQueue[0] is int && data.diceQueue[0] >= 1 && data.diceQueue[0] <= 8))))
+        && (!('rollsRemaining' in data) || (data.rollsRemaining is int && data.rollsRemaining >= 0 && data.rollsRemaining <= 8))
         && (!('consecutiveSixes' in data) || (data.consecutiveSixes is int && data.consecutiveSixes >= 0 && data.consecutiveSixes <= 3))
         && (!('boostActive' in data) || data.boostActive is bool)
         && (!('powerCards' in data) || (data.powerCards is list && data.powerCards.size() == 4 && data.powerCards[0] is map))
@@ -627,7 +629,7 @@ service cloud.firestore {
                 )
                 && incoming().diff(existing()).affectedKeys().hasOnly([
                   'status', 'mode', 'variant', 'stake', 'seats', 'currentTurn', 'phase',
-                  'diceValue', 'rawRoll', 'consecutiveSixes', 'boostActive',
+                  'diceValue', 'rawRoll', 'diceQueue', 'rollsRemaining', 'consecutiveSixes', 'boostActive',
                   'powerCards', 'tokens', 'validMoves', 'rankings', 'stats',
                   'lastEvent', 'updatedAt'
                 ])
@@ -641,7 +643,7 @@ service cloud.firestore {
                 && incoming().playerUids == existing().playerUids
                 && incoming().diff(existing()).affectedKeys().hasOnly([
                   'status', 'currentTurn', 'phase', 'diceValue', 'rawRoll',
-                  'consecutiveSixes', 'boostActive', 'powerCards', 'tokens',
+                  'diceQueue', 'rollsRemaining', 'consecutiveSixes', 'boostActive', 'powerCards', 'tokens',
                   'validMoves', 'rankings', 'stats', 'lastEvent', 'winnerOrder', 'updatedAt'
                 ])
               )

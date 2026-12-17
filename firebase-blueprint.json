@@ -166,6 +166,8 @@
         "phase": { "type": "string", "enum": ["ROLL", "ROLLING", "SELECT", "MOVING", "GAMEOVER"] },
         "diceValue": { "type": "integer" },
         "rawRoll": { "type": "integer" },
+        "diceQueue": { "type": "array" },
+        "rollsRemaining": { "type": "integer" },
         "consecutiveSixes": { "type": "integer" },
         "boostActive": { "type": "boolean" },
         "powerCards": { "type": "array" },

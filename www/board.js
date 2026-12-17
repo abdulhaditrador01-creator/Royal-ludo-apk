@@ -2563,22 +2563,33 @@ function renderBoard() {
   ctx.drawImage(staticBoard, 0, 0, S, S);
   drawBoardDynamicAccents(S, boardTheme.id);
 
-  if (state.phase === 'SELECT' && (typeof canLocalControlSeat === 'function' ? canLocalControlSeat(state.currentTurn) : !isSeatControlledByAI(state.currentTurn)) && state.hoveredTokenIdx !== null) {
+  const canQueueMovePhase = state.phase === 'SELECT' || (state.phase === 'ROLL' && Array.isArray(state.diceQueue) && state.diceQueue.length > 0);
+  if (canQueueMovePhase && (typeof canLocalControlSeat === 'function' ? canLocalControlSeat(state.currentTurn) : !isSeatControlledByAI(state.currentTurn)) && state.hoveredTokenIdx !== null) {
     const previewTok = getToken(state.currentTurn, state.hoveredTokenIdx);
     if (previewTok) {
-      const nextStep = previewTok.step === -1 ? 0 : previewTok.step + state.diceValue;
-      const [tx, ty] = getStepGridPos(previewTok.playerId, previewTok.tokenIdx, nextStep);
-      const pulse = 0.65 + Math.sin(state.animPulse * 0.18) * 0.35;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(tx * c, ty * c, c * 0.43, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255, 240, 166, ${0.3 * pulse})`;
-      ctx.fill();
-      ctx.setLineDash([4, 3]);
-      ctx.lineWidth = 2.2;
-      ctx.strokeStyle = '#fff0a6';
-      ctx.stroke();
-      ctx.restore();
+      const legalDice = (typeof getUniqueLegalDiceForToken === 'function')
+        ? getUniqueLegalDiceForToken(state.currentTurn, state.hoveredTokenIdx, state.diceQueue)
+        : [state.diceValue];
+      const previewVal = (state.selectedQueueValue !== null && legalDice.includes(state.selectedQueueValue))
+        ? state.selectedQueueValue
+        : (legalDice[0] || state.diceValue);
+      if (previewVal > 0) {
+        const nextStep = previewTok.step === -1 ? 0 : previewTok.step + previewVal;
+        if (nextStep <= 56) {
+          const [tx, ty] = getStepGridPos(previewTok.playerId, previewTok.tokenIdx, nextStep);
+          const pulse = 0.65 + Math.sin(state.animPulse * 0.18) * 0.35;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(tx * c, ty * c, c * 0.43, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 240, 166, ${0.3 * pulse})`;
+          ctx.fill();
+          ctx.setLineDash([4, 3]);
+          ctx.lineWidth = 2.2;
+          ctx.strokeStyle = '#fff0a6';
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
     }
   }
 
@@ -2608,6 +2619,8 @@ function renderBoard() {
       if (b.playerId === state.currentTurn) return -1;
       return 0;
     });
+
+    const drawnSafePairBadges = new Set();
 
     sortedTokens.forEach(tok => {
       const pawnStyle = (typeof getSeatEquippedPawn === 'function')
@@ -2639,7 +2652,7 @@ function renderBoard() {
       if (tok.hopHeight > 0) tok.hopHeight = Math.max(0, tok.hopHeight - 0.13);
 
       const isSelectable = (
-        state.phase === 'SELECT' &&
+        canQueueMovePhase &&
         tok.playerId === state.currentTurn &&
         state.validMoves.includes(tok.tokenIdx)
       );
@@ -2655,6 +2668,25 @@ function renderBoard() {
       const py = baseY - liftY;
       const r = c * 0.37 * scale;
       const meta = PLAYERS_META[tok.playerId];
+
+      let safePairCount = 0;
+      let safePairGlobal = -1;
+      if (tok.step >= 0 && tok.step <= 50 && typeof getSameColorCountAtGlobal === 'function') {
+        safePairGlobal = getGlobalTrackIndex(tok.playerId, tok.step);
+        safePairCount = getSameColorCountAtGlobal(tok.playerId, safePairGlobal);
+      }
+
+      if (safePairCount >= 2) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(px, py, r + 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.92)';
+        ctx.stroke();
+        ctx.restore();
+      }
 
       if (isTokenThreatened(tok)) {
         const warnPulse = Math.sin(state.animPulse * 0.16) * 2.8;
@@ -2683,6 +2715,47 @@ function renderBoard() {
       }
 
       drawSculpted3DPawn(px, py, baseY, r, meta, pawnStyle, tok.hopHeight, stretchX, stretchY);
+
+      if (safePairCount >= 2 && safePairGlobal >= 0) {
+        const pairKey = `${tok.playerId}_${safePairGlobal}`;
+        if (!drawnSafePairBadges.has(pairKey)) {
+          drawnSafePairBadges.add(pairKey);
+          const bx = baseGx * c;
+          const by = baseGy * c - c * 0.42;
+          const bw = c * 0.7;
+          const bh = c * 0.34;
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(bx - bw / 2, by - bh / 2, bw, bh, bh / 2);
+          ctx.fillStyle = 'rgba(7, 22, 48, 0.94)';
+          ctx.fill();
+          ctx.lineWidth = 1.25;
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.stroke();
+
+          // Mini vector shield glyph on left
+          const sx = bx - bw * 0.2;
+          const sy = by;
+          const sr = bh * 0.34;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - sr);
+          ctx.lineTo(sx + sr * 0.85, sy - sr * 0.55);
+          ctx.lineTo(sx + sr * 0.72, sy + sr * 0.35);
+          ctx.lineTo(sx, sy + sr);
+          ctx.lineTo(sx - sr * 0.72, sy + sr * 0.35);
+          ctx.lineTo(sx - sr * 0.85, sy - sr * 0.55);
+          ctx.closePath();
+          ctx.fillStyle = '#38bdf8';
+          ctx.fill();
+
+          ctx.fillStyle = '#e0f2fe';
+          ctx.font = `900 ${Math.max(8, Math.round(c * 0.22))}px sans-serif`;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${safePairCount}x`, bx - bw * 0.02, by + 0.5);
+          ctx.restore();
+        }
+      }
 
       if (tok.shieldRounds > 0) {
         ctx.save();
@@ -3735,7 +3808,8 @@ function getBoardCoordsFromEvent(e) {
 
 function findSelectableTokenAt(gx, gy) {
   const canControl = typeof canLocalControlSeat === 'function' ? canLocalControlSeat(state.currentTurn) : !isSeatControlledByAI(state.currentTurn);
-  if (state.phase !== 'SELECT' || !canControl) return null;
+  const canMovePhase = state.phase === 'SELECT' || (state.phase === 'ROLL' && Array.isArray(state.diceQueue) && state.diceQueue.length > 0);
+  if (!canMovePhase || !canControl) return null;
   let closestIdx = null, bestDist = 0.85;
   state.validMoves.forEach(tIdx => {
     const tok = getToken(state.currentTurn, tIdx);
@@ -3760,6 +3834,12 @@ canvas.addEventListener('click', e => {
   const hitIdx = findSelectableTokenAt(gx, gy);
   if (hitIdx !== null) {
     state.missedTurns[state.currentTurn] = 0;
-    executeTokenMove(state.currentTurn, hitIdx);
+    if (typeof openPawnDiceSelector === 'function') {
+      openPawnDiceSelector(state.currentTurn, hitIdx);
+    } else {
+      executeTokenMove(state.currentTurn, hitIdx);
+    }
+  } else if (typeof closePawnDiceSelector === 'function') {
+    closePawnDiceSelector();
   }
 });

@@ -1433,6 +1433,173 @@ canvas#ludo-board {
   color: #a7f3d0;
 }
 
+/* Stacked Dice Queue Badges (Pod + Board HUD) */
+.pod-dice-queue {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  margin-top: 2px;
+}
+.pod-dice-queue.has-items {
+  display: flex;
+}
+.pod-queue-chip {
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #fffbeb 0%, #fde68a 100%);
+  color: #1e293b;
+  border: 1.2px solid #b45309;
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.pod-queue-chip.is-six {
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+  color: #451a03;
+  border-color: #fffbeb;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.72);
+}
+.pod-queue-chip.is-selected {
+  transform: scale(1.16);
+  outline: 2px solid #34d399;
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.85);
+}
+
+.dice-queue-hud {
+  position: absolute;
+  bottom: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(13, 28, 62, 0.97), rgba(6, 13, 31, 0.99));
+  border: 1.5px solid rgba(255, 212, 71, 0.82);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.8);
+  max-width: 94%;
+  white-space: nowrap;
+}
+.dice-queue-hud-label {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  color: #fde68a;
+  text-transform: uppercase;
+}
+.dice-queue-hud-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dice-queue-hud .pod-queue-chip {
+  min-width: 20px;
+  height: 20px;
+  font-size: 11.5px;
+  border-radius: 6px;
+}
+.dice-queue-roll-pill {
+  font-size: 9px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.22);
+  border: 1px solid #34d399;
+  color: #a7f3d0;
+  letter-spacing: 0.3px;
+}
+
+/* Floating Pawn Dice Value Selector Popup */
+@keyframes selectorPop {
+  0% { opacity: 0; transform: translate(-50%, -95%) scale(0.82); }
+  100% { opacity: 1; transform: translate(-50%, -115%) scale(1); }
+}
+@keyframes selectorPopBelow {
+  0% { opacity: 0; transform: translate(-50%, 10%) scale(0.82); }
+  100% { opacity: 1; transform: translate(-50%, 28%) scale(1); }
+}
+.pawn-dice-selector {
+  position: absolute;
+  z-index: 36;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(14, 30, 68, 0.98), rgba(7, 15, 36, 0.99));
+  border: 1.8px solid #ffd447;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.88), 0 0 16px rgba(245, 185, 50, 0.45);
+  transform: translate(-50%, -115%);
+  animation: selectorPop 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.pawn-dice-selector::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 6px solid #ffd447;
+}
+.pawn-dice-selector.is-below {
+  transform: translate(-50%, 28%);
+  animation: selectorPopBelow 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.pawn-dice-selector.is-below::after {
+  top: auto;
+  bottom: 100%;
+  border-top: none;
+  border-bottom: 6px solid #ffd447;
+}
+.pawn-dice-choice-btn {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fffdf4 0%, #f8e5b2 100%);
+  border: 1.8px solid #b45309;
+  color: #1e293b;
+  font-size: 14px;
+  font-weight: 900;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5), inset 0 1px 1px #ffffff;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  padding: 0;
+}
+.pawn-dice-choice-btn.is-six {
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+  border-color: #fffbeb;
+  color: #451a03;
+}
+.pawn-dice-choice-btn:active,
+.pawn-dice-choice-btn:hover {
+  transform: scale(1.1);
+  box-shadow: 0 0 12px rgba(255, 212, 71, 0.9);
+}
+.pawn-dice-choice-sub {
+  font-size: 7.5px;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0.78;
+  margin-top: -1px;
+}
+
 /* Tactical Power-Up Cards Bar */
 .powerup-bar {
   width: 100%;

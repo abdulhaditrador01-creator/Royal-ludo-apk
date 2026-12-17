@@ -914,6 +914,8 @@ async function createRoomDoc({ customCode = null, isPublicMatch = false, mode = 
     phase: 'ROLL',
     diceValue: 1,
     rawRoll: 1,
+    diceQueue: [],
+    rollsRemaining: 1,
     consecutiveSixes: 0,
     boostActive: false,
     powerCards: [
@@ -1542,6 +1544,8 @@ async function hostStartLiveMatch() {
       phase: 'ROLL',
       diceValue: 1,
       rawRoll: 1,
+      diceQueue: [],
+      rollsRemaining: 1,
       consecutiveSixes: 0,
       boostActive: false,
       lastEvent: { seq: nextSeq, type: 'START', actorSeat: firstTurn },
@@ -1607,6 +1611,9 @@ function handleRoomSnapshot(room) {
         ? {
             tokens: room.tokens,
             currentTurn: room.currentTurn,
+            phase: room.phase || 'ROLL',
+            diceQueue: Array.isArray(room.diceQueue) ? room.diceQueue : [],
+            rollsRemaining: typeof room.rollsRemaining === 'number' ? room.rollsRemaining : 1,
             rankings: room.rankings,
             stats: room.stats,
             powerCards: room.powerCards,
@@ -1694,16 +1701,16 @@ function handleRoomSnapshot(room) {
     }
   }
 
-  // Self-healing state reconciliation if snapshot shows a turn mismatch after quiet period
+  // Self-healing state reconciliation if snapshot shows a turn or phase mismatch after quiet period
   if (
     room.status === 'playing' &&
     pendingRemoteEvents.length === 0 &&
-    state.phase === 'ROLL' &&
-    room.phase === 'ROLL' &&
+    (state.phase === 'ROLL' || state.phase === 'SELECT') &&
+    (room.phase === 'ROLL' || room.phase === 'SELECT') &&
     typeof room.currentTurn === 'number' &&
-    room.currentTurn !== state.currentTurn &&
     state.seats[room.currentTurn]?.active &&
-    Date.now() - (state.liveTurnStartedAt || 0) >= 1800
+    (room.currentTurn !== state.currentTurn || room.phase !== state.phase) &&
+    Date.now() - (state.liveTurnStartedAt || 0) >= 2200
   ) {
     reconcileRoomBoardState(room);
   }
@@ -1716,17 +1723,36 @@ function enqueueRemoteEvent(ev) {
   if (pendingRemoteEvents.length > 12) pendingRemoteEvents.shift();
 }
 
-function applySynthesizedRollState(actorSeat, rawRoll, diceValue) {
+function sanitizeRoomDiceQueue(arr) {
+  if (!Array.isArray(arr)) return [];
+  return arr
+    .slice(0, 12)
+    .map((n) => Math.max(1, Math.min(8, Math.floor(Number(n || 1)))));
+}
+
+function applySynthesizedRollState(actorSeat, rawRoll, diceValue, postConsumeQueue = null, rollsRemaining = null) {
   const safeRaw = Math.max(1, Math.min(6, Math.floor(Number(rawRoll || diceValue || 1))));
   const safeVal = Math.max(1, Math.min(8, Math.floor(Number(diceValue || safeRaw))));
   state.currentTurn = actorSeat;
   state.lastRawRoll = safeRaw;
   state.lastDiceSeat = actorSeat;
   state.diceValue = safeVal;
+  if (Array.isArray(postConsumeQueue)) {
+    state.diceQueue = [...sanitizeRoomDiceQueue(postConsumeQueue), safeVal].slice(0, 12);
+  } else {
+    state.diceQueue = [safeVal];
+  }
+  if (typeof rollsRemaining === 'number' && !Number.isNaN(rollsRemaining)) {
+    state.rollsRemaining = Math.max(0, Math.min(8, Math.floor(rollsRemaining)));
+  } else {
+    state.rollsRemaining = 0;
+  }
   const lastEl = document.getElementById(`pod-last-${actorSeat}`);
   if (lastEl) lastEl.textContent = String(safeVal);
   if (typeof setDiceCubeOrientation === 'function') setDiceCubeOrientation(safeRaw, actorSeat);
-  if (typeof computeValidMoves === 'function') {
+  if (typeof computeValidMovesForQueue === 'function') {
+    state.validMoves = computeValidMovesForQueue(actorSeat, state.diceQueue);
+  } else if (typeof computeValidMoves === 'function') {
     state.validMoves = computeValidMoves(actorSeat, safeVal);
   }
   state.phase = 'SELECT';
@@ -1749,11 +1775,19 @@ function processSingleRemoteEvent(ev) {
   if (ev.type === 'ROLL') {
     if (state.phase === 'ROLLING' || state.phase === 'MOVING') return 'requeue';
     if (state.currentTurn !== actorSeat || state.phase !== 'ROLL') {
+      const sameSeat = state.currentTurn === actorSeat;
       state.currentTurn = actorSeat;
       state.phase = 'ROLL';
+      if (!sameSeat) {
+        state.diceQueue = [];
+        state.consecutiveSixes = 0;
+      }
+      state.rollsRemaining = Math.max(1, state.rollsRemaining || 1);
       for (let i = 0; i < 4; i++) {
         document.getElementById(`pod-${i}`)?.classList.toggle('active-turn', i === actorSeat);
       }
+    } else if (state.rollsRemaining <= 0) {
+      state.rollsRemaining = 1;
     }
     triggerDiceRoll(Boolean(ev.highVelocity), ev.roll);
     return 'consumed';
@@ -1761,11 +1795,15 @@ function processSingleRemoteEvent(ev) {
 
   if (ev.type === 'MOVE') {
     if (state.phase === 'ROLLING' || state.phase === 'MOVING') return 'requeue';
-    if (state.phase === 'ROLL' || state.currentTurn !== actorSeat) {
-      applySynthesizedRollState(actorSeat, ev.rawRoll, ev.diceValue);
+    const chosenVal = typeof ev.diceValue === 'number' ? ev.diceValue : null;
+    const hasQueueNow = Array.isArray(state.diceQueue) && state.diceQueue.length > 0;
+    const canMovePhaseNow = state.phase === 'SELECT' || (state.phase === 'ROLL' && hasQueueNow);
+    const missingFromQueue = chosenVal !== null && (!Array.isArray(state.diceQueue) || !state.diceQueue.includes(chosenVal));
+    if (!canMovePhaseNow || state.currentTurn !== actorSeat || missingFromQueue) {
+      applySynthesizedRollState(actorSeat, ev.rawRoll, ev.diceValue, ev.diceQueue, ev.rollsRemaining);
     }
-    if (state.phase === 'SELECT') {
-      executeTokenMove(actorSeat, ev.tokenIdx, true);
+    if (state.phase === 'SELECT' || (state.phase === 'ROLL' && Array.isArray(state.diceQueue) && state.diceQueue.length > 0)) {
+      executeTokenMove(actorSeat, ev.tokenIdx, chosenVal, true);
       return 'consumed';
     }
     return 'requeue';
@@ -1774,6 +1812,9 @@ function processSingleRemoteEvent(ev) {
   if (ev.type === 'TURN') {
     if (state.phase === 'ROLLING' || state.phase === 'MOVING') return 'requeue';
     if (typeof ev.nextTurn === 'number' && state.seats[ev.nextTurn]?.active && state.currentTurn !== ev.nextTurn && typeof beginTurn === 'function') {
+      state.diceQueue = [];
+      state.rollsRemaining = 1;
+      state.consecutiveSixes = 0;
       beginTurn(ev.nextTurn);
     }
     return 'consumed';
@@ -1822,7 +1863,14 @@ function reconcileRoomBoardState(room) {
   if (Array.isArray(room.powerCards)) state.powerCards = room.powerCards.map((p) => ({ ...p }));
   state.consecutiveSixes = Number(room.consecutiveSixes || 0);
   state.boostActive = Boolean(room.boostActive);
-  if (typeof beginTurn === 'function') beginTurn(room.currentTurn);
+  state.diceQueue = Array.isArray(room.diceQueue) ? sanitizeRoomDiceQueue(room.diceQueue) : [];
+  state.rollsRemaining = typeof room.rollsRemaining === 'number'
+    ? Math.max(0, Math.min(8, Math.floor(room.rollsRemaining)))
+    : (state.diceQueue.length > 0 && room.phase === 'SELECT' ? 0 : 1);
+  if (typeof beginTurn === 'function') {
+    const keepQ = Boolean(state.diceQueue.length > 0 || room.phase === 'SELECT');
+    beginTurn(room.currentTurn, { keepQueue: keepQ, phase: room.phase || 'ROLL' });
+  }
 }
 
 async function publishRoomEvent(eventObj, extraFields = {}) {
@@ -1843,18 +1891,45 @@ async function publishRoomEvent(eventObj, extraFields = {}) {
   }
 }
 
-window.liveRoomPublishRoll = function (actorSeat, roll, highVelocity, diceValue = roll) {
+window.liveRoomPublishRoll = function (actorSeat, roll, highVelocity, diceValue = roll, diceQueue = null, rollsRemaining = null) {
+  const safeQueue = Array.isArray(diceQueue) ? sanitizeRoomDiceQueue(diceQueue) : sanitizeRoomDiceQueue(state.diceQueue);
+  const safeRolls = typeof rollsRemaining === 'number' ? Math.max(0, Math.min(8, Math.floor(rollsRemaining))) : Math.max(0, Math.min(8, Number(state.rollsRemaining || 0)));
   publishRoomEvent(
-    { type: 'ROLL', actorSeat, roll, highVelocity: Boolean(highVelocity) },
-    { rawRoll: roll, diceValue: Number(diceValue || roll), currentTurn: actorSeat }
+    {
+      type: 'ROLL',
+      actorSeat,
+      roll,
+      highVelocity: Boolean(highVelocity),
+      diceValue: Number(diceValue || roll),
+      diceQueue: safeQueue,
+      rollsRemaining: safeRolls
+    },
+    {
+      rawRoll: roll,
+      diceValue: Number(diceValue || roll),
+      diceQueue: safeQueue,
+      rollsRemaining: safeRolls,
+      currentTurn: actorSeat
+    }
   );
 };
 
-window.liveRoomPublishMove = function (actorSeat, tokenIdx, rawRoll = null, diceValue = null) {
-  const payload = { type: 'MOVE', actorSeat, tokenIdx };
+window.liveRoomPublishMove = function (actorSeat, tokenIdx, rawRoll = null, diceValue = null, diceQueue = null, rollsRemaining = null) {
+  const safeQueue = Array.isArray(diceQueue) ? sanitizeRoomDiceQueue(diceQueue) : sanitizeRoomDiceQueue(state.diceQueue);
+  const safeRolls = typeof rollsRemaining === 'number' ? Math.max(0, Math.min(8, Math.floor(rollsRemaining))) : Math.max(0, Math.min(8, Number(state.rollsRemaining || 0)));
+  const payload = {
+    type: 'MOVE',
+    actorSeat,
+    tokenIdx,
+    diceQueue: safeQueue,
+    rollsRemaining: safeRolls
+  };
   if (typeof rawRoll === 'number' && !Number.isNaN(rawRoll)) payload.rawRoll = rawRoll;
   if (typeof diceValue === 'number' && !Number.isNaN(diceValue)) payload.diceValue = diceValue;
-  publishRoomEvent(payload);
+  publishRoomEvent(payload, {
+    diceQueue: safeQueue,
+    rollsRemaining: safeRolls
+  });
 };
 
 window.liveRoomPublishCard = function (actorSeat, cardType) {
@@ -1865,7 +1940,7 @@ window.liveRoomPublishSticker = function (seat, stickerId) {
   publishRoomEvent({ type: 'STICKER', actorSeat: seat, stickerSeat: seat, stickerId });
 };
 
-window.liveRoomSyncBoardState = async function (nextTurn, isTurnPassSync = false) {
+window.liveRoomSyncBoardState = async function (nextTurn, isTurnPassSync = false, nextPhase = 'ROLL') {
   if (!db || !currentUser || !activeRoomDoc || !state.liveRoomActive || !state.liveRoomCode) return;
   if (activeRoomDoc.status !== 'playing') return;
   try {
@@ -1875,10 +1950,13 @@ window.liveRoomSyncBoardState = async function (nextTurn, isTurnPassSync = false
       step: t.step,
       shieldRounds: t.shieldRounds || 0
     }));
+    const validPhase = (nextPhase === 'SELECT') ? 'SELECT' : 'ROLL';
     const patch = {
       tokens: serializedTokens,
       currentTurn: Number(nextTurn || 0),
-      phase: 'ROLL',
+      phase: validPhase,
+      diceQueue: sanitizeRoomDiceQueue(state.diceQueue),
+      rollsRemaining: Math.max(0, Math.min(8, Math.floor(Number(state.rollsRemaining || 0)))),
       consecutiveSixes: Number(state.consecutiveSixes || 0),
       boostActive: Boolean(state.boostActive),
       rankings: state.rankings.slice(0, 4),

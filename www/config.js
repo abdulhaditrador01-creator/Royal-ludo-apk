@@ -280,6 +280,10 @@ const state = {
   diceValue: 6,
   lastRawRoll: 6,
   lastDiceSeat: 0,
+  diceQueue: [],
+  rollsRemaining: 1,
+  selectedQueueValue: null,
+  pendingPawnSelector: null,
   consecutiveSixes: 0,
   boostActive: false,
   powerCards: [

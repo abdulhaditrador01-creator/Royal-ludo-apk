@@ -78,21 +78,258 @@ function getNextActivePlayer(fromId) {
   return fromId;
 }
 
+function getSameColorCountAtGlobal(playerId, gIdx) {
+  let count = 0;
+  for (let i = 0; i < state.tokens.length; i++) {
+    const t = state.tokens[i];
+    if (t.playerId === playerId && t.step >= 0 && t.step <= 50 && getGlobalTrackIndex(playerId, t.step) === gIdx) {
+      count++;
+    }
+  }
+  return count;
+}
+
+function isTokenInSafePair(tok) {
+  if (!tok || tok.step < 0 || tok.step > 50) return false;
+  return getSameColorCountAtGlobal(tok.playerId, getGlobalTrackIndex(tok.playerId, tok.step)) >= 2;
+}
+
+function isMoveLegalForToken(tok, diceVal) {
+  if (!tok || typeof diceVal !== 'number' || Number.isNaN(diceVal) || diceVal <= 0) return false;
+  if (tok.step === -1) return diceVal >= 6;
+  return tok.step >= 0 && tok.step + diceVal <= 56;
+}
+
+function getUniqueLegalDiceForToken(playerId, tokenIdx, queue = state.diceQueue) {
+  const tok = getToken(playerId, tokenIdx);
+  if (!tok || !Array.isArray(queue) || queue.length === 0) return [];
+  const seen = new Set();
+  const res = [];
+  for (let i = 0; i < queue.length; i++) {
+    const val = Number(queue[i]);
+    if (!seen.has(val) && isMoveLegalForToken(tok, val)) {
+      seen.add(val);
+      res.push(val);
+    }
+  }
+  return res;
+}
+
 function computeValidMoves(playerId, diceVal) {
   const valid = [];
   for (let i = 0; i < 4; i++) {
     const tok = getToken(playerId, i);
-    if (tok.step === -1) {
-      if (diceVal >= 6) valid.push(i);
-    } else if (tok.step >= 0 && tok.step + diceVal <= 56) {
+    if (isMoveLegalForToken(tok, diceVal)) valid.push(i);
+  }
+  return valid;
+}
+
+function computeValidMovesForQueue(playerId, queue = state.diceQueue) {
+  if (!Array.isArray(queue) || queue.length === 0) return [];
+  const activeFilter = (state.selectedQueueValue !== null && queue.includes(state.selectedQueueValue))
+    ? [state.selectedQueueValue]
+    : queue;
+  const valid = [];
+  for (let i = 0; i < 4; i++) {
+    const tok = getToken(playerId, i);
+    if (activeFilter.some(v => isMoveLegalForToken(tok, Number(v)))) {
       valid.push(i);
     }
   }
   return valid;
 }
 
+function consumeDiceQueueValue(val) {
+  if (!Array.isArray(state.diceQueue) || state.diceQueue.length === 0) return Number(val || state.diceValue || 1);
+  const idx = state.diceQueue.indexOf(Number(val));
+  if (idx >= 0) {
+    const consumed = Number(state.diceQueue.splice(idx, 1)[0]);
+    if (state.selectedQueueValue !== null && !state.diceQueue.includes(state.selectedQueueValue)) {
+      state.selectedQueueValue = null;
+    }
+    return consumed;
+  }
+  const fallback = Number(state.diceQueue.shift());
+  if (state.selectedQueueValue !== null && !state.diceQueue.includes(state.selectedQueueValue)) {
+    state.selectedQueueValue = null;
+  }
+  return fallback;
+}
+
+function closePawnDiceSelector() {
+  state.pendingPawnSelector = null;
+  const el = document.getElementById('pawn-dice-selector');
+  if (el) {
+    el.style.display = 'none';
+    el.innerHTML = '';
+    el.classList.remove('is-below');
+  }
+}
+
+function openPawnDiceSelector(pid, tokenIdx) {
+  if (!state.inMatch || state.spectating) return;
+  if (!canLocalControlSeat(pid)) return;
+  if (state.phase !== 'SELECT' && !(state.phase === 'ROLL' && state.diceQueue.length > 0)) return;
+
+  const tok = getToken(pid, tokenIdx);
+  if (!tok) return;
+
+  // If the player already filtered by tapping a specific queue chip and it's legal for this pawn, move immediately
+  if (state.selectedQueueValue !== null && state.diceQueue.includes(state.selectedQueueValue)) {
+    if (isMoveLegalForToken(tok, state.selectedQueueValue)) {
+      const chosen = state.selectedQueueValue;
+      closePawnDiceSelector();
+      executeTokenMove(pid, tokenIdx, chosen);
+      return;
+    }
+  }
+
+  const choices = getUniqueLegalDiceForToken(pid, tokenIdx, state.diceQueue);
+  if (choices.length === 0) {
+    closePawnDiceSelector();
+    return;
+  }
+  if (choices.length === 1) {
+    closePawnDiceSelector();
+    executeTokenMove(pid, tokenIdx, choices[0]);
+    return;
+  }
+
+  // Toggle closed if re-tapping the same pawn with selector already open
+  if (
+    state.pendingPawnSelector &&
+    state.pendingPawnSelector.pid === pid &&
+    state.pendingPawnSelector.tokenIdx === tokenIdx
+  ) {
+    closePawnDiceSelector();
+    return;
+  }
+
+  const popup = document.getElementById('pawn-dice-selector');
+  if (!popup) {
+    executeTokenMove(pid, tokenIdx, choices[0]);
+    return;
+  }
+
+  state.pendingPawnSelector = { pid, tokenIdx };
+  const [gx, gy] = getTokenGridPos(tok);
+  const pctX = Math.max(15, Math.min(85, (gx / 15) * 100));
+  const pctY = (gy / 15) * 100;
+  const showBelow = pctY < 22;
+
+  popup.classList.toggle('is-below', showBelow);
+  popup.style.left = `${pctX.toFixed(2)}%`;
+  popup.style.top = `${(showBelow ? pctY + 3.2 : pctY).toFixed(2)}%`;
+  popup.innerHTML = '';
+
+  choices.forEach(val => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `pawn-dice-choice-btn${val >= 6 ? ' is-six' : ''}`;
+    btn.setAttribute('aria-label', `Move ${val} steps`);
+    const subText = tok.step === -1 ? 'OUT' : (tok.step + val === 56 ? 'HOME' : `+${val}`);
+    btn.innerHTML = `<span>${val}</span><span class="pawn-dice-choice-sub">${subText}</span>`;
+    btn.addEventListener('click', ev => {
+      ev.stopPropagation();
+      closePawnDiceSelector();
+      state.missedTurns[pid] = 0;
+      executeTokenMove(pid, tokenIdx, val);
+    });
+    popup.appendChild(btn);
+  });
+
+  popup.style.display = 'inline-flex';
+}
+
+function updateDiceQueueUI() {
+  const activePid = state.currentTurn;
+  const queue = Array.isArray(state.diceQueue) ? state.diceQueue : [];
+  const canControl = canLocalControlSeat(activePid);
+
+  for (let i = 0; i < 4; i++) {
+    const el = document.getElementById(`pod-queue-${i}`);
+    if (!el) continue;
+    if (!state.inMatch || i !== activePid || queue.length === 0) {
+      el.classList.remove('has-items');
+      el.innerHTML = '';
+      continue;
+    }
+    el.classList.add('has-items');
+    el.innerHTML = '';
+    let selectedMarked = false;
+    queue.forEach(val => {
+      const chip = document.createElement('span');
+      const isSelected = !selectedMarked && state.selectedQueueValue === val;
+      if (isSelected) selectedMarked = true;
+      chip.className = `pod-queue-chip${val >= 6 ? ' is-six' : ''}${isSelected ? ' is-selected' : ''}`;
+      chip.textContent = String(val);
+      el.appendChild(chip);
+    });
+  }
+
+  const hud = document.getElementById('dice-queue-hud');
+  if (!hud) return;
+  if (!state.inMatch || state.phase === 'GAMEOVER' || (queue.length === 0 && state.rollsRemaining <= 1)) {
+    hud.style.display = 'none';
+    hud.innerHTML = '';
+    return;
+  }
+  if (queue.length === 0) {
+    hud.style.display = 'none';
+    hud.innerHTML = '';
+    return;
+  }
+
+  hud.style.display = 'inline-flex';
+  hud.innerHTML = '';
+
+  const lbl = document.createElement('span');
+  lbl.className = 'dice-queue-hud-label';
+  lbl.textContent = 'Queue';
+  hud.appendChild(lbl);
+
+  const chipsWrap = document.createElement('span');
+  chipsWrap.className = 'dice-queue-hud-chips';
+  let markedSel = false;
+  queue.forEach(val => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    const isSel = !markedSel && state.selectedQueueValue === val;
+    if (isSel) markedSel = true;
+    chip.className = `pod-queue-chip${val >= 6 ? ' is-six' : ''}${isSel ? ' is-selected' : ''}`;
+    chip.textContent = String(val);
+    chip.title = canControl ? `Filter pawns for ${val}` : `Queued roll ${val}`;
+    chip.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (!canLocalControlSeat(state.currentTurn)) return;
+      state.selectedQueueValue = (state.selectedQueueValue === val) ? null : val;
+      state.validMoves = computeValidMovesForQueue(state.currentTurn, state.diceQueue);
+      closePawnDiceSelector();
+      updateDiceQueueUI();
+    });
+    chipsWrap.appendChild(chip);
+  });
+  hud.appendChild(chipsWrap);
+
+  if (state.rollsRemaining > 0) {
+    const rollPill = document.createElement('span');
+    rollPill.className = 'dice-queue-roll-pill';
+    rollPill.textContent = `+${state.rollsRemaining} Roll`;
+    hud.appendChild(rollPill);
+  }
+}
+
+window.isTokenInSafePair = isTokenInSafePair;
+window.getSameColorCountAtGlobal = getSameColorCountAtGlobal;
+window.getUniqueLegalDiceForToken = getUniqueLegalDiceForToken;
+window.computeValidMovesForQueue = computeValidMovesForQueue;
+window.closePawnDiceSelector = closePawnDiceSelector;
+window.openPawnDiceSelector = openPawnDiceSelector;
+window.updateDiceQueueUI = updateDiceQueueUI;
+
 function isTokenThreatened(tok) {
   if (tok.step < 0 || tok.step > 50 || tok.shieldRounds > 0) return false;
+  if (isTokenInSafePair(tok)) return false;
   const myGlobal = getGlobalTrackIndex(tok.playerId, tok.step);
   if (SAFE_INDICES.has(myGlobal)) return false;
 
@@ -159,14 +396,29 @@ function activateBoostCard(pid, isRemoteReplay = false) {
   spawnShockwave(7.5, 7.5, '#fff0a6', 3.4);
   spawnCallout(7.5, 7.2, 'WIND BOOST +2!', '#fff0a6');
 
-  if (state.phase === 'SELECT') {
-    state.diceValue += 2;
-    state.validMoves = computeValidMoves(pid, state.diceValue);
+  if ((state.phase === 'SELECT' || state.phase === 'ROLL') && state.diceQueue.length > 0 && state.rollsRemaining === 0) {
+    let targetIdx = 0;
+    if (state.selectedQueueValue !== null) {
+      const sIdx = state.diceQueue.indexOf(state.selectedQueueValue);
+      if (sIdx >= 0) targetIdx = sIdx;
+    }
+    const boostedVal = Math.min(8, Number(state.diceQueue[targetIdx] || 1) + 2);
+    state.diceQueue[targetIdx] = boostedVal;
+    state.diceValue = boostedVal;
+    state.boostActive = false;
+    state.selectedQueueValue = null;
+    closePawnDiceSelector();
+    state.validMoves = computeValidMovesForQueue(pid, state.diceQueue);
+    updateDiceQueueUI();
     if (state.validMoves.length === 0) {
-      if (turnBanner) turnBanner.textContent = `Boosted to ${state.diceValue} — No valid moves!`;
+      if (turnBanner) turnBanner.textContent = `Boosted to ${boostedVal} — No valid moves!`;
+      state.diceQueue = [];
+      state.rollsRemaining = 0;
+      state.consecutiveSixes = 0;
+      updateDiceQueueUI();
       setTimeout(() => { if (state.inMatch) beginTurn(getNextActivePlayer(pid)); }, 750);
     } else {
-      if (turnBanner) turnBanner.textContent = `Boosted Roll: ${state.diceValue}! Tap a glowing pawn`;
+      if (turnBanner) turnBanner.textContent = `Boosted Queue [${state.diceQueue.join(', ')}] — Tap a pawn`;
     }
   } else {
     if (turnBanner) turnBanner.textContent = `${state.seats[pid].name} primed +2 Wind Boost! Roll Dice!`;
@@ -220,8 +472,8 @@ function activateSwapCard(pid, isRemoteReplay = false) {
   spawnBoardParticles(x2, y2, '#a855f7', 16);
   spawnCallout(x2, y2 - 0.5, 'ARCANE SWAP!', '#e9d5ff');
 
-  if (state.phase === 'SELECT') {
-    state.validMoves = computeValidMoves(pid, state.diceValue);
+  if (state.phase === 'SELECT' || state.diceQueue.length > 0) {
+    state.validMoves = computeValidMovesForQueue(pid, state.diceQueue);
   }
   updatePowerCardUI();
   if (!isRemoteReplay && state.liveRoomActive && isLocalControllerForSeat(pid) && typeof window.liveRoomPublishCard === 'function') {
@@ -298,6 +550,11 @@ function startMatch(liveConfig = null) {
   state.inMatch = true;
   state.rankings = restore && Array.isArray(restore.rankings) ? [...restore.rankings] : [];
   state.consecutiveSixes = restore ? Number(restore.consecutiveSixes || 0) : 0;
+  state.diceQueue = restore && Array.isArray(restore.diceQueue) ? restore.diceQueue.map(n => Number(n)).filter(n => n >= 1 && n <= 8) : [];
+  state.rollsRemaining = restore && typeof restore.rollsRemaining === 'number' ? Math.max(0, Math.min(8, Number(restore.rollsRemaining))) : 1;
+  if (state.diceQueue.length === 0 && state.rollsRemaining === 0) state.rollsRemaining = 1;
+  state.selectedQueueValue = null;
+  state.pendingPawnSelector = null;
   state.boostActive = restore ? Boolean(restore.boostActive) : false;
   state.bestCaptureEvent = null;
   state.afkAuto = false;
@@ -464,7 +721,8 @@ function startMatch(liveConfig = null) {
   const initialTurn = (restore && typeof restore.currentTurn === 'number' && state.seats[restore.currentTurn]?.active)
     ? restore.currentTurn
     : activeSeats[0];
-  beginTurn(initialTurn);
+  const keepRestoreQueue = Boolean(restore && (state.diceQueue.length > 0 || restore.phase === 'SELECT'));
+  beginTurn(initialTurn, { keepQueue: keepRestoreQueue, phase: restore?.phase || 'ROLL' });
 }
 
 window.startSpectateMatch = function (room) {
@@ -502,6 +760,11 @@ window.startSpectateMatch = function (room) {
   state.inMatch = true;
   state.rankings = Array.isArray(room.rankings) ? [...room.rankings] : [];
   state.consecutiveSixes = Number(room.consecutiveSixes || 0);
+  state.diceQueue = Array.isArray(room.diceQueue) ? room.diceQueue.map(n => Number(n)).filter(n => n >= 1 && n <= 8) : [];
+  state.rollsRemaining = typeof room.rollsRemaining === 'number' ? Math.max(0, Math.min(8, Number(room.rollsRemaining))) : 1;
+  if (state.diceQueue.length === 0 && state.rollsRemaining === 0) state.rollsRemaining = 1;
+  state.selectedQueueValue = null;
+  state.pendingPawnSelector = null;
   state.boostActive = Boolean(room.boostActive);
   state.bestCaptureEvent = null;
 
@@ -620,7 +883,8 @@ window.startSpectateMatch = function (room) {
   const initialTurn = (typeof room.currentTurn === 'number' && state.seats[room.currentTurn]?.active)
     ? room.currentTurn
     : activeSeats[0];
-  beginTurn(initialTurn);
+  const keepSpecQueue = Boolean(state.diceQueue.length > 0 || room.phase === 'SELECT');
+  beginTurn(initialTurn, { keepQueue: keepSpecQueue, phase: room.phase || 'ROLL' });
 };
 
 function updatePlayerHomeCount(pid) {
@@ -681,52 +945,22 @@ function renderAvatarTimerRings() {
   }
 }
 
-function beginTurn(pid) {
-  if (!state.inMatch) return;
+function startTurnCountdown(pid) {
   clearTurnTimers();
-
-  state.tokens.forEach(t => {
-    if (t.playerId === pid && t.shieldRounds > 0) {
-      t.shieldRounds = Math.max(0, t.shieldRounds - 1);
-    }
-  });
-
-  state.currentTurn = pid;
-  state.phase = 'ROLL';
-  state.boostActive = false;
-  state.validMoves = [];
-  state.hoveredTokenIdx = null;
-  state.turnTimeLeft = 100;
-  state.liveTurnAuthorityOverride = -1;
-  state.liveTurnStartedAt = Date.now();
-
-  for (let i = 0; i < 4; i++) {
-    document.getElementById(`pod-${i}`).classList.toggle('active-turn', i === pid);
-    document.getElementById(`pod-timer-${i}`).style.width = i === pid ? '100%' : '0%';
-  }
+  if (!state.inMatch || state.phase === 'GAMEOVER') return;
 
   const isAI = isSeatControlledByAI(pid);
   const canControl = canLocalControlSeat(pid);
   const isController = isLocalControllerForSeat(pid);
-  dicePedestals.forEach((p, idx) => {
-    if (p) p.classList.toggle('can-roll', idx === pid && canControl);
-  });
-  if (turnBanner) {
-    turnBanner.classList.toggle('is-my-turn', canControl);
-    turnBanner.textContent = canControl
-      ? `Your Turn — Tap or Flick Dice`
-      : (isAI ? `${state.seats[pid].name} is thinking...` : `${state.seats[pid].name}'s Turn (Live)`);
-  }
 
-  updatePowerCardUI();
-  if (!state.liveRoomActive || isController) {
-    document.getElementById('live-afk-forfeit-bar')?.classList.remove('show');
-  }
+  state.turnTimeLeft = 100;
+  document.getElementById(`pod-timer-${pid}`).style.width = '100%';
 
   const turnPill = document.getElementById('turn-timer-pill');
   const turnDurationMs = isAI ? 4200 : 18000;
   const turnStartedAt = Date.now();
   let lastUrgentTickSec = -1;
+
   const updateTimerReadout = (pct) => {
     const secsLeft = Math.max(0, Math.ceil((pct / 100) * (turnDurationMs / 1000)));
     const isUrgent = !isAI && secsLeft <= 5 && secsLeft >= 1;
@@ -773,6 +1007,26 @@ function beginTurn(pid) {
     }
 
     if (state.turnTimeLeft <= 0) {
+      const runTimeoutAutoAction = () => {
+        if (state.phase === 'ROLL' && state.rollsRemaining > 0) {
+          triggerDiceRoll(false);
+        } else if ((state.phase === 'SELECT' || state.phase === 'ROLL') && state.diceQueue.length > 0) {
+          const pair = chooseBestAIMovePair(pid);
+          if (pair) {
+            executeTokenMove(pid, pair.tokenIdx, pair.diceVal);
+          } else {
+            state.diceQueue = [];
+            state.rollsRemaining = 0;
+            state.consecutiveSixes = 0;
+            const nextPid = getNextActivePlayer(pid);
+            if (state.liveRoomActive && typeof window.liveRoomSyncBoardState === 'function') {
+              window.liveRoomSyncBoardState(nextPid, true, 'ROLL');
+            }
+            beginTurn(nextPid);
+          }
+        }
+      };
+
       if (isController) {
         clearTurnTimers();
         if (!isAI) {
@@ -784,10 +1038,7 @@ function beginTurn(pid) {
             refreshAllCanvasButtons();
           }
         }
-        if (state.phase === 'ROLL') triggerDiceRoll(false);
-        else if (state.phase === 'SELECT' && state.validMoves.length > 0) {
-          executeTokenMove(pid, chooseBestAIMove(pid, state.validMoves));
-        }
+        runTimeoutAutoAction();
       } else if (state.liveRoomActive && !state.spectating && (state.phase === 'ROLL' || state.phase === 'SELECT')) {
         const otherHumanSeats = [0, 1, 2, 3].filter(
           (i) => i !== pid && state.seats[i] && state.seats[i].active && !state.seats[i].isAI
@@ -797,29 +1048,114 @@ function beginTurn(pid) {
         if (elapsed >= turnDurationMs + graceMs) {
           clearTurnTimers();
           state.liveTurnAuthorityOverride = pid;
-          if (state.phase === 'ROLL') triggerDiceRoll(false);
-          else if (state.phase === 'SELECT' && state.validMoves.length > 0) {
-            executeTokenMove(pid, chooseBestAIMove(pid, state.validMoves));
-          }
+          runTimeoutAutoAction();
         }
       } else {
         clearTurnTimers();
       }
     }
   }, stepMs);
+}
+window.startTurnCountdown = startTurnCountdown;
+
+function beginTurn(pid, opts = {}) {
+  if (!state.inMatch) return;
+  clearTurnTimers();
+  closePawnDiceSelector();
+
+  const keepQueue = Boolean(opts && opts.keepQueue);
+  if (!keepQueue) {
+    state.tokens.forEach(t => {
+      if (t.playerId === pid && t.shieldRounds > 0) {
+        t.shieldRounds = Math.max(0, t.shieldRounds - 1);
+      }
+    });
+    state.diceQueue = [];
+    state.rollsRemaining = 1;
+    state.consecutiveSixes = 0;
+  } else {
+    if (!Array.isArray(state.diceQueue)) state.diceQueue = [];
+    if (typeof state.rollsRemaining !== 'number') state.rollsRemaining = 0;
+  }
+
+  state.selectedQueueValue = null;
+  state.currentTurn = pid;
+  const desiredPhase = (opts && opts.phase === 'SELECT' && state.diceQueue.length > 0 && state.rollsRemaining <= 0)
+    ? 'SELECT'
+    : 'ROLL';
+  state.phase = desiredPhase;
+  state.boostActive = false;
+  state.validMoves = state.diceQueue.length > 0 ? computeValidMovesForQueue(pid, state.diceQueue) : [];
+  state.hoveredTokenIdx = null;
+  state.liveTurnAuthorityOverride = -1;
+  state.liveTurnStartedAt = Date.now();
+
+  for (let i = 0; i < 4; i++) {
+    document.getElementById(`pod-${i}`).classList.toggle('active-turn', i === pid);
+    document.getElementById(`pod-timer-${i}`).style.width = i === pid ? '100%' : '0%';
+  }
+
+  const isAI = isSeatControlledByAI(pid);
+  const canControl = canLocalControlSeat(pid);
+  const isController = isLocalControllerForSeat(pid);
+  const canRollNow = state.phase === 'ROLL' && state.rollsRemaining > 0;
+  dicePedestals.forEach((p, idx) => {
+    if (p) p.classList.toggle('can-roll', idx === pid && canControl && canRollNow);
+  });
+
+  if (turnBanner) {
+    turnBanner.classList.toggle('is-my-turn', canControl);
+    if (state.phase === 'SELECT') {
+      turnBanner.textContent = canControl
+        ? `Queue [${state.diceQueue.join(', ')}] — Tap a glowing pawn`
+        : `${state.seats[pid].name} choosing move [${state.diceQueue.join(', ')}]`;
+    } else if (keepQueue && state.diceQueue.length > 0) {
+      turnBanner.textContent = canControl
+        ? `Bonus Roll! Queue [${state.diceQueue.join(', ')}] — Tap Dice`
+        : `${state.seats[pid].name} rolling bonus [${state.diceQueue.join(', ')}]`;
+    } else {
+      turnBanner.textContent = canControl
+        ? `Your Turn — Tap or Flick Dice`
+        : (isAI ? `${state.seats[pid].name} is thinking...` : `${state.seats[pid].name}'s Turn (Live)`);
+    }
+  }
+
+  updateDiceQueueUI();
+  updatePowerCardUI();
+  if (!state.liveRoomActive || isController) {
+    document.getElementById('live-afk-forfeit-bar')?.classList.remove('show');
+  }
+
+  startTurnCountdown(pid);
 
   if (isAI && isController) {
     state.aiTimeoutId = setTimeout(() => {
-      if (!state.inMatch || state.phase !== 'ROLL') return;
-      if (state.variant === 'POWER') {
-        const threatenedPawn = state.tokens.find(t => t.playerId === pid && isTokenThreatened(t));
-        if (threatenedPawn && state.powerCards[pid].shield) {
-          activateShieldCard(pid);
-        } else if (state.powerCards[pid].swap && Math.random() < 0.28) {
-          activateSwapCard(pid);
+      if (!state.inMatch) return;
+      if (state.phase === 'ROLL' && state.rollsRemaining > 0) {
+        if (state.variant === 'POWER') {
+          const threatenedPawn = state.tokens.find(t => t.playerId === pid && isTokenThreatened(t));
+          if (threatenedPawn && state.powerCards[pid].shield) {
+            activateShieldCard(pid);
+          } else if (state.powerCards[pid].swap && Math.random() < 0.28) {
+            activateSwapCard(pid);
+          }
+        }
+        triggerDiceRoll(false);
+      } else if (state.phase === 'SELECT' && state.diceQueue.length > 0) {
+        const pair = chooseBestAIMovePair(pid);
+        if (pair) {
+          executeTokenMove(pid, pair.tokenIdx, pair.diceVal);
+        } else {
+          state.diceQueue = [];
+          state.rollsRemaining = 0;
+          state.consecutiveSixes = 0;
+          const nextPid = getNextActivePlayer(pid);
+          if (state.liveRoomActive && typeof window.liveRoomSyncBoardState === 'function') {
+            window.liveRoomSyncBoardState(nextPid, true, 'ROLL');
+          }
+          beginTurn(nextPid);
         }
       }
-      triggerDiceRoll(false);
     }, 520);
   }
 
@@ -828,59 +1164,113 @@ function beginTurn(pid) {
   }
 }
 
+function scoreMoveOption(pid, tok, diceVal) {
+  let score = 0;
+  if (tok.step === -1) {
+    score += 58;
+  } else {
+    const nextStep = tok.step + diceVal;
+    if (nextStep === 56) score += 140;
+    if (nextStep >= 51 && tok.step < 51) score += 78;
+    if (isTokenThreatened(tok)) score += 62;
+
+    if (nextStep >= 0 && nextStep <= 50) {
+      const nextGlobal = getGlobalTrackIndex(pid, nextStep);
+      if (SAFE_INDICES.has(nextGlobal)) score += 45;
+
+      // Forming a protected Safe Pair (2+ same color on same normal tile)
+      if (!SAFE_INDICES.has(nextGlobal) && getSameColorCountAtGlobal(pid, nextGlobal) >= 1) {
+        score += 52;
+      }
+
+      // Capturing an unshielded single opponent (respecting Safe Pair immunity)
+      const hitsOpponent = !SAFE_INDICES.has(nextGlobal) && state.tokens.some(other =>
+        !areTeammates(pid, other.playerId) &&
+        other.step >= 0 && other.step <= 50 &&
+        other.shieldRounds === 0 &&
+        getGlobalTrackIndex(other.playerId, other.step) === nextGlobal &&
+        getSameColorCountAtGlobal(other.playerId, nextGlobal) === 1
+      );
+      if (hitsOpponent) score += 155;
+    }
+    score += nextStep * 0.5;
+  }
+  return score;
+}
+
+function chooseBestAIMovePair(pid) {
+  const queue = Array.isArray(state.diceQueue) ? state.diceQueue : [];
+  if (queue.length === 0) return null;
+
+  let bestPair = null;
+  let bestScore = -9999;
+
+  for (let i = 0; i < 4; i++) {
+    const tok = getToken(pid, i);
+    const legalDice = getUniqueLegalDiceForToken(pid, i, queue);
+    for (let j = 0; j < legalDice.length; j++) {
+      const diceVal = legalDice[j];
+      const sc = scoreMoveOption(pid, tok, diceVal);
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestPair = { tokenIdx: i, diceVal };
+      }
+    }
+  }
+  return bestPair;
+}
+
 function chooseBestAIMove(pid, validIndices) {
+  const fallbackDice = state.diceQueue.length > 0 ? state.diceQueue[0] : state.diceValue;
   let bestIdx = validIndices[0];
   let bestScore = -9999;
 
   validIndices.forEach(tIdx => {
     const tok = getToken(pid, tIdx);
-    let score = 0;
-
-    if (tok.step === -1) {
-      score += 55;
-    } else {
-      const nextStep = tok.step + state.diceValue;
-      if (nextStep === 56) score += 125;
-      if (nextStep >= 51 && tok.step < 51) score += 75;
-      if (isTokenThreatened(tok)) score += 62;
-
-      if (nextStep >= 0 && nextStep <= 50) {
-        const nextGlobal = getGlobalTrackIndex(pid, nextStep);
-        if (SAFE_INDICES.has(nextGlobal)) score += 45;
-
-        const hitsOpponent = state.tokens.some(other =>
-          !areTeammates(pid, other.playerId) &&
-          other.step >= 0 && other.step <= 50 &&
-          other.shieldRounds === 0 &&
-          getGlobalTrackIndex(other.playerId, other.step) === nextGlobal
-        );
-        if (hitsOpponent) score += 145;
-      }
-      score += nextStep * 0.5;
-    }
-
-    if (score > bestScore) { bestScore = score; bestIdx = tIdx; }
+    const legal = getUniqueLegalDiceForToken(pid, tIdx, state.diceQueue);
+    const vals = legal.length > 0 ? legal : [fallbackDice];
+    vals.forEach(dv => {
+      const score = scoreMoveOption(pid, tok, dv);
+      if (score > bestScore) { bestScore = score; bestIdx = tIdx; }
+    });
   });
 
   return bestIdx;
 }
 
-function executeTokenMove(playerId, tokenIdx, isRemoteReplay = false) {
-  if (state.phase !== 'SELECT') return;
+function executeTokenMove(playerId, tokenIdx, chosenDiceVal = null, isRemoteReplay = false) {
+  // Backward compatibility if called with (playerId, tokenIdx, true)
+  if (typeof chosenDiceVal === 'boolean') {
+    isRemoteReplay = chosenDiceVal;
+    chosenDiceVal = null;
+  }
+  if (state.phase !== 'SELECT' && !(state.phase === 'ROLL' && state.diceQueue.length > 0)) return;
+
+  const tok = getToken(playerId, tokenIdx);
+  if (!tok) return;
+
+  let desiredDice = chosenDiceVal !== null ? Number(chosenDiceVal) : null;
+  if (desiredDice === null || Number.isNaN(desiredDice)) {
+    const legal = getUniqueLegalDiceForToken(playerId, tokenIdx, state.diceQueue);
+    desiredDice = legal.length > 0 ? legal[0] : state.diceValue;
+  }
+  if (!isMoveLegalForToken(tok, desiredDice) && !isRemoteReplay) return;
+
+  const dice = state.diceQueue.length > 0 ? consumeDiceQueueValue(desiredDice) : desiredDice;
+  state.diceValue = dice;
+  closePawnDiceSelector();
+  updateDiceQueueUI();
+
   const hasLiveAuthority = isLocalControllerForSeat(playerId) || (state.liveRoomActive && state.liveTurnAuthorityOverride === playerId);
   if (!isRemoteReplay && state.liveRoomActive && hasLiveAuthority && typeof window.liveRoomPublishMove === 'function') {
-    window.liveRoomPublishMove(playerId, tokenIdx, state.lastRawRoll || state.diceValue, state.diceValue);
+    window.liveRoomPublishMove(playerId, tokenIdx, state.lastRawRoll || dice, dice, [...state.diceQueue], state.rollsRemaining);
   }
   state.phase = 'MOVING';
   state.validMoves = [];
   state.hoveredTokenIdx = null;
+  dicePedestals.forEach(p => { if (p) p.classList.remove('can-roll'); });
   clearTurnTimers();
   updatePowerCardUI();
-
-  const tok = getToken(playerId, tokenIdx);
-  const dice = state.diceValue;
-  const rawSix = (dice === 6 || (state.boostActive && dice === 8));
-  let bonusRoll = rawSix;
 
   if (tok.step === -1) {
     tok.step = 0;
@@ -890,7 +1280,7 @@ function executeTokenMove(playerId, tokenIdx, isRemoteReplay = false) {
     spawnShockwave(gx, gy, PLAYERS_META[playerId].light, 2.2);
     spawnCallout(gx, gy - 0.5, 'DEPLOYED!', '#fff0a6');
     sfx.safeChime();
-    finishMoveResolution(playerId, tok, bonusRoll);
+    finishMoveResolution(playerId, tok);
     return;
   }
 
@@ -907,19 +1297,20 @@ function executeTokenMove(playerId, tokenIdx, isRemoteReplay = false) {
 
     if (remaining <= 0) {
       clearInterval(hopInterval);
-      finishMoveResolution(playerId, tok, bonusRoll);
+      finishMoveResolution(playerId, tok);
     }
   }, 110);
 }
 
-function finishMoveResolution(playerId, movedToken, bonusRoll) {
+function finishMoveResolution(playerId, movedToken) {
   const [gx, gy] = getTokenGridPos(movedToken);
   const prof = getActiveProfile();
   const humanSeat = findLocalHumanSeat();
+  let earnedBonusRoll = false;
 
   if (movedToken.step === 56) {
     sfx.goalHome();
-    bonusRoll = true;
+    earnedBonusRoll = true;
     updatePlayerHomeCount(playerId);
     if (playerId === humanSeat) {
       prof.quests.q_home = Math.min(4, (prof.quests.q_home || 0) + 1);
@@ -930,23 +1321,33 @@ function finishMoveResolution(playerId, movedToken, bonusRoll) {
     spawnBoardParticles(7.5, 7.5, '#ffe787', 26);
     spawnShockwave(7.5, 7.5, '#fff0a6', 4.4);
     spawnFireworkBurst(7.5, 7.5);
-    spawnCallout(7.5, 6.7, 'HOME RUN!', '#fff0a6');
+    spawnCallout(7.5, 6.7, 'HOME RUN! +1 ROLL', '#fff0a6');
   } else if (movedToken.step >= 0 && movedToken.step <= 50) {
     const gIdx = getGlobalTrackIndex(playerId, movedToken.step);
+    const samePairFormed = getSameColorCountAtGlobal(playerId, gIdx) >= 2;
     if (SAFE_INDICES.has(gIdx)) {
       sfx.safeChime();
       spawnBoardParticles(gx, gy, '#a7f3d0', 14);
       spawnShockwave(gx, gy, '#a7f3d0', 2.1);
       if (STAR_ONLY_INDICES.has(gIdx)) spawnCallout(gx, gy - 0.45, 'SAFE SHIELD', '#a7f3d0');
     } else {
-      const victims = state.tokens.filter(other =>
+      const enemiesAtTile = state.tokens.filter(other =>
         !areTeammates(playerId, other.playerId) &&
         other.step >= 0 && other.step <= 50 &&
-        other.shieldRounds === 0 &&
         getGlobalTrackIndex(other.playerId, other.step) === gIdx
       );
+      // 2+ same-color enemy pawns on a tile form an immune Safe Pair Blockade
+      const victims = enemiesAtTile.filter(other =>
+        other.shieldRounds === 0 &&
+        getSameColorCountAtGlobal(other.playerId, gIdx) === 1
+      );
 
-      if (victims.length > 0) {
+      if (enemiesAtTile.length > 0 && victims.length === 0) {
+        sfx.safeChime();
+        spawnBoardParticles(gx, gy, '#38bdf8', 14);
+        spawnShockwave(gx, gy, '#38bdf8', 2.2);
+        spawnCallout(gx, gy - 0.5, 'SAFE PAIR BLOCK!', '#bae6fd');
+      } else if (victims.length > 0) {
         const attackerPawnStyle = (typeof getSeatEquippedPawn === 'function')
           ? getSeatEquippedPawn(playerId)
           : (prof?.equipped?.pawn || 'royal');
@@ -957,7 +1358,7 @@ function finishMoveResolution(playerId, movedToken, bonusRoll) {
         triggerKillCam(gx, gy, 1.35, 70);
         spawnBoardParticles(gx, gy, pawnKillCfg ? pawnKillCfg.accent : PLAYERS_META[victims[0].playerId].primary, 32);
         spawnShockwave(gx, gy, pawnKillCfg ? pawnKillCfg.glow : '#ef3340', 3.8);
-        spawnCallout(gx, gy - 0.55, pawnKillCfg ? pawnKillCfg.callout : 'KILL CAM! +1 ROLL', pawnKillCfg ? pawnKillCfg.glow : '#fca5a5');
+        spawnCallout(gx, gy - 0.55, pawnKillCfg ? `${pawnKillCfg.callout} +1 ROLL` : 'KILL CAM! +1 ROLL', pawnKillCfg ? pawnKillCfg.glow : '#fca5a5');
         const fxOverlay = document.getElementById('board-six-fx-canvas');
         if (typeof playPawnKillFX === 'function' && fxOverlay) {
           playPawnKillFX(attackerPawnStyle, (gx + 0.5) / 15, (gy + 0.5) / 15, fxOverlay, { scale: 0.24, accent: PLAYERS_META[playerId].primary });
@@ -992,8 +1393,12 @@ function finishMoveResolution(playerId, movedToken, bonusRoll) {
           unlockAchievement('ach_first_blood');
           if (state.stats[playerId].captures >= 3) unlockAchievement('ach_hat_trick');
         }
-        bonusRoll = true;
-        if (turnBanner) turnBanner.textContent = `${state.seats[playerId].name} captured a token! +1 Roll`;
+        earnedBonusRoll = true;
+        if (turnBanner) turnBanner.textContent = `${state.seats[playerId].name} captured! +1 Bonus Roll`;
+      } else if (samePairFormed) {
+        sfx.safeChime();
+        spawnShockwave(gx, gy, '#38bdf8', 2.0);
+        spawnCallout(gx, gy - 0.45, 'SAFE PAIR 2x', '#bae6fd');
       }
     }
   }
@@ -1003,17 +1408,53 @@ function finishMoveResolution(playerId, movedToken, bonusRoll) {
   setTimeout(() => {
     if (!state.inMatch) return;
     let nextPid = playerId;
-    if (bonusRoll) {
+    let nextPhase = 'ROLL';
+    let keepQueue = false;
+    let isTurnPass = false;
+
+    if (earnedBonusRoll) {
+      // Grant Bonus Roll while KEEPING all remaining unused values in diceQueue
+      state.rollsRemaining = Math.min(8, (state.rollsRemaining || 0) + 1);
       nextPid = playerId;
+      nextPhase = 'ROLL';
+      keepQueue = true;
+    } else if (state.rollsRemaining > 0) {
+      nextPid = playerId;
+      nextPhase = 'ROLL';
+      keepQueue = true;
+    } else if (state.diceQueue.length > 0) {
+      state.selectedQueueValue = null;
+      const remainingMoves = computeValidMovesForQueue(playerId, state.diceQueue);
+      if (remainingMoves.length > 0) {
+        nextPid = playerId;
+        nextPhase = 'SELECT';
+        keepQueue = true;
+      } else {
+        // No pawn can legally move with remaining queued dice -> auto-skip and pass turn cleanly
+        state.diceQueue = [];
+        state.rollsRemaining = 0;
+        state.consecutiveSixes = 0;
+        updateDiceQueueUI();
+        if (turnBanner) turnBanner.textContent = `No moves for remaining dice — Turn passed`;
+        nextPid = getNextActivePlayer(playerId);
+        nextPhase = 'ROLL';
+        keepQueue = false;
+        isTurnPass = true;
+      }
     } else {
       state.consecutiveSixes = 0;
+      state.rollsRemaining = 1;
       nextPid = getNextActivePlayer(playerId);
+      nextPhase = 'ROLL';
+      keepQueue = false;
+      isTurnPass = true;
     }
+
     const hasLiveAuthority = isLocalControllerForSeat(playerId) || (state.liveRoomActive && state.liveTurnAuthorityOverride === playerId);
     if (state.liveRoomActive && hasLiveAuthority && typeof window.liveRoomSyncBoardState === 'function') {
-      window.liveRoomSyncBoardState(nextPid);
+      window.liveRoomSyncBoardState(nextPid, isTurnPass, nextPhase);
     }
-    beginTurn(nextPid);
+    beginTurn(nextPid, { keepQueue, phase: nextPhase });
   }, 320);
 }
 
@@ -1045,6 +1486,11 @@ function checkVictoryCondition(playerId) {
 function endMatch(finalOrder) {
   state.phase = 'GAMEOVER';
   state.liveTurnAuthorityOverride = -1;
+  state.diceQueue = [];
+  state.rollsRemaining = 0;
+  state.selectedQueueValue = null;
+  closePawnDiceSelector();
+  updateDiceQueueUI();
   if (typeof window.clearPendingRemoteEvents === 'function') window.clearPendingRemoteEvents();
   clearTurnTimers();
 
@@ -1567,6 +2013,11 @@ function bindEvents() {
     document.querySelectorAll('.presence-dot').forEach(d => d.classList.remove('visible', 'away'));
     state.inMatch = false;
     state.liveTurnAuthorityOverride = -1;
+    state.diceQueue = [];
+    state.rollsRemaining = 0;
+    state.selectedQueueValue = null;
+    closePawnDiceSelector();
+    updateDiceQueueUI();
     if (typeof window.clearPendingRemoteEvents === 'function') window.clearPendingRemoteEvents();
     clearTurnTimers();
     sfx.stopMic();
@@ -1637,10 +2088,18 @@ function bindEvents() {
   document.getElementById('btn-confirm-exit-yes')?.addEventListener('click', performLeaveMatch);
 
   document.getElementById('btn-quick-roll').addEventListener('click', () => {
-    if (state.phase === 'ROLL' && canLocalControlSeat(state.currentTurn)) {
+    if (state.phase === 'ROLL' && state.rollsRemaining > 0 && canLocalControlSeat(state.currentTurn)) {
       state.missedTurns[state.currentTurn] = 0;
       triggerDiceRoll(false);
     }
+  });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!state.pendingPawnSelector) return;
+    const selEl = document.getElementById('pawn-dice-selector');
+    if (selEl && selEl.contains(e.target)) return;
+    if (canvas && e.target === canvas) return;
+    closePawnDiceSelector();
   });
 
   document.getElementById('btn-card-shield').addEventListener('click', () => {
@@ -1682,7 +2141,7 @@ function bindEvents() {
     document.getElementById('label-afk-btn').textContent = state.afkAuto ? 'Auto: ON' : 'Auto: OFF';
     refreshAllCanvasButtons();
     if (state.afkAuto && state.inMatch && state.currentTurn === findLocalHumanSeat()) {
-      beginTurn(state.currentTurn);
+      beginTurn(state.currentTurn, { keepQueue: true, phase: state.phase });
     }
   };
   document.getElementById('btn-afk-toggle').addEventListener('click', toggleAFK);

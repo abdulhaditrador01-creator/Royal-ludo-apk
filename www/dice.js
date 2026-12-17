@@ -109,14 +109,36 @@ function renderDiceRunicAura() {
   }
 }
 
+function rollFairDie() {
+  try {
+    const cryptoObj = (typeof window !== 'undefined' && (window.crypto || window.msCrypto)) || (typeof globalThis !== 'undefined' ? globalThis.crypto : null);
+    if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
+      const buf = new Uint32Array(1);
+      const maxValid = Math.floor(0x100000000 / 6) * 6;
+      for (let attempt = 0; attempt < 16; attempt++) {
+        cryptoObj.getRandomValues(buf);
+        if (buf[0] < maxValid) return (buf[0] % 6) + 1;
+      }
+    }
+  } catch (_e) {}
+  return Math.floor(Math.random() * 6) + 1;
+}
+window.rollFairDie = rollFairDie;
+
 function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
   if (state.phase !== 'ROLL') return;
+  if (forcedRoll === null && state.rollsRemaining <= 0) return;
+  if (forcedRoll !== null && state.rollsRemaining <= 0) state.rollsRemaining = 1;
+
   const pid = state.currentTurn;
-  const activePedestal = dicePedestals[pid] || dicePedestal;
   const activeCube = diceCubes[pid] || diceCube;
   const activeBounce = diceBounceWraps[pid] || diceBounceWrap;
   const activeShadow = diceFloorShadows[pid] || diceFloorShadow;
 
+  if (typeof closePawnDiceSelector === 'function') closePawnDiceSelector();
+  state.rollsRemaining = Math.max(0, state.rollsRemaining - 1);
+  state.validMoves = [];
+  state.hoveredTokenIdx = null;
   state.phase = 'ROLLING';
   updatePowerCardUI();
   dicePedestals.forEach(p => { if (p) p.classList.remove('can-roll'); });
@@ -137,12 +159,23 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
   const diceSkin = ARMORY_CATALOG.dice.find(d => d.id === diceSkinId) || ARMORY_CATALOG.dice[0];
   spawnDicePedestalSparks(14, diceSkin.spark);
 
-  const rawRoll = (forcedRoll !== null) ? forcedRoll : (Math.floor(Math.random() * 6) + 1);
+  const wasBoosted = Boolean(state.boostActive);
+  state.boostActive = false;
+  const rawRoll = (forcedRoll !== null) ? Math.max(1, Math.min(6, Math.floor(Number(forcedRoll)))) : rollFairDie();
+  const totalSteps = wasBoosted ? Math.min(8, rawRoll + 2) : rawRoll;
   state.lastRawRoll = rawRoll;
   state.lastDiceSeat = pid;
+
+  const projectedSixes = rawRoll === 6 ? (state.consecutiveSixes + 1) : 0;
+  const projectedQueue = projectedSixes >= 3
+    ? []
+    : [...(Array.isArray(state.diceQueue) ? state.diceQueue : []), totalSteps].slice(0, 12);
+  const projectedRolls = projectedSixes >= 3
+    ? 0
+    : Math.min(8, state.rollsRemaining + (rawRoll === 6 ? 1 : 0));
+
   if (forcedRoll === null && state.liveRoomActive && !state.spectating && typeof window.liveRoomPublishRoll === 'function') {
-    const publishSteps = state.boostActive ? rawRoll + 2 : rawRoll;
-    window.liveRoomPublishRoll(pid, rawRoll, highVelocity, publishSteps);
+    window.liveRoomPublishRoll(pid, rawRoll, highVelocity, totalSteps, projectedQueue, projectedRolls);
   }
 
   setTimeout(() => {
@@ -155,11 +188,11 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
     }
     spawnDicePedestalSparks(12, diceSkin.aura);
 
-    const totalSteps = state.boostActive ? rawRoll + 2 : rawRoll;
     state.diceValue = totalSteps;
     setDiceCubeOrientation(rawRoll, pid);
 
-    document.getElementById(`pod-last-${pid}`).textContent = state.boostActive ? `${rawRoll}+2` : `${rawRoll}`;
+    const lastEl = document.getElementById(`pod-last-${pid}`);
+    if (lastEl) lastEl.textContent = wasBoosted ? `${rawRoll}+2` : `${rawRoll}`;
 
     if (rawRoll === 6) {
       state.consecutiveSixes++;
@@ -188,29 +221,92 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
       (state.liveRoomActive && state.liveTurnAuthorityOverride === pid);
 
     if (state.consecutiveSixes >= 3) {
-      if (turnBanner) turnBanner.textContent = `${state.seats[pid].name} rolled three 6s! Turn forfeited.`;
+      state.diceQueue = [];
+      state.rollsRemaining = 0;
       state.consecutiveSixes = 0;
+      state.selectedQueueValue = null;
+      state.validMoves = [];
+      if (typeof updateDiceQueueUI === 'function') updateDiceQueueUI();
+      if (typeof closePawnDiceSelector === 'function') closePawnDiceSelector();
+      if (turnBanner) turnBanner.textContent = `${state.seats[pid].name} rolled three 6s! Turn voided.`;
       state.phase = 'MOVING';
       setTimeout(() => {
         if (!state.inMatch) return;
         const nextPid = getNextActivePlayer(pid);
         if (state.liveRoomActive && hasLiveAuthority && typeof window.liveRoomSyncBoardState === 'function') {
-          window.liveRoomSyncBoardState(nextPid, true);
+          window.liveRoomSyncBoardState(nextPid, true, 'ROLL');
         }
         beginTurn(nextPid);
       }, 820);
       return;
     }
 
-    const moves = computeValidMoves(pid, totalSteps);
+    if (!Array.isArray(state.diceQueue)) state.diceQueue = [];
+    if (state.diceQueue.length < 12) state.diceQueue.push(totalSteps);
+
+    const isAI = isSeatControlledByAI(pid);
+    const canControl = (typeof canLocalControlSeat === 'function') ? canLocalControlSeat(pid) : !isAI;
+    const isController = (typeof isLocalControllerForSeat === 'function') ? isLocalControllerForSeat(pid) : true;
+
+    // 6 grants another roll immediately WITHOUT forcing an immediate move
+    if (rawRoll === 6) {
+      state.rollsRemaining = Math.min(8, state.rollsRemaining + 1);
+    }
+
+    if (state.rollsRemaining > 0) {
+      state.phase = 'ROLL';
+      state.validMoves = (typeof computeValidMovesForQueue === 'function')
+        ? computeValidMovesForQueue(pid, state.diceQueue)
+        : computeValidMoves(pid, totalSteps);
+      dicePedestals.forEach((p, idx) => {
+        if (p) p.classList.toggle('can-roll', idx === pid && canControl && state.rollsRemaining > 0);
+      });
+      if (typeof updateDiceQueueUI === 'function') updateDiceQueueUI();
+      updatePowerCardUI();
+      if (typeof startTurnCountdown === 'function') startTurnCountdown(pid);
+
+      if (state.liveRoomActive && typeof window.drainPendingRemoteEvents === 'function') {
+        window.drainPendingRemoteEvents();
+        if (state.phase !== 'ROLL') return;
+      }
+
+      if (turnBanner) {
+        turnBanner.classList.toggle('is-my-turn', canControl);
+        turnBanner.textContent = canControl
+          ? `Rolled ${rawRoll}! Queue [${state.diceQueue.join(', ')}] — Roll Again`
+          : `${state.seats[pid].name} stacked ${rawRoll}! Rolling again...`;
+      }
+
+      if ((isAI || (state.liveRoomActive && state.liveTurnAuthorityOverride === pid)) && hasLiveAuthority) {
+        state.aiTimeoutId = setTimeout(() => {
+          if (state.inMatch && state.phase === 'ROLL' && state.rollsRemaining > 0) {
+            triggerDiceRoll(false);
+          }
+        }, 460);
+      }
+      return;
+    }
+
+    // All rolls complete -> transition to Strategic Move Selection across diceQueue
+    const moves = (typeof computeValidMovesForQueue === 'function')
+      ? computeValidMovesForQueue(pid, state.diceQueue)
+      : computeValidMoves(pid, totalSteps);
+
     if (moves.length === 0) {
+      state.diceQueue = [];
+      state.rollsRemaining = 0;
+      state.consecutiveSixes = 0;
+      state.selectedQueueValue = null;
+      state.validMoves = [];
+      if (typeof updateDiceQueueUI === 'function') updateDiceQueueUI();
+      if (typeof closePawnDiceSelector === 'function') closePawnDiceSelector();
       if (turnBanner) turnBanner.textContent = `No valid moves for ${state.seats[pid].name}`;
       state.phase = 'MOVING';
       setTimeout(() => {
         if (!state.inMatch) return;
-        const nextPid = rawRoll === 6 ? pid : getNextActivePlayer(pid);
+        const nextPid = getNextActivePlayer(pid);
         if (state.liveRoomActive && hasLiveAuthority && typeof window.liveRoomSyncBoardState === 'function') {
-          window.liveRoomSyncBoardState(nextPid, true);
+          window.liveRoomSyncBoardState(nextPid, true, 'ROLL');
         }
         beginTurn(nextPid);
       }, 680);
@@ -219,34 +315,53 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
 
     state.validMoves = moves;
     state.phase = 'SELECT';
+    if (typeof updateDiceQueueUI === 'function') updateDiceQueueUI();
     updatePowerCardUI();
+    if (typeof startTurnCountdown === 'function') startTurnCountdown(pid);
+
     if (state.liveRoomActive && typeof window.drainPendingRemoteEvents === 'function') {
       window.drainPendingRemoteEvents();
       if (state.phase !== 'SELECT') return;
     }
 
-    const isAI = isSeatControlledByAI(pid);
-    const canControl = (typeof canLocalControlSeat === 'function') ? canLocalControlSeat(pid) : !isAI;
-    const isController = (typeof isLocalControllerForSeat === 'function') ? isLocalControllerForSeat(pid) : true;
     const autoMoveOn = window.ludoSettings ? window.ludoSettings.autoMove !== false : true;
     const allInYard = moves.every(idx => getToken(pid, idx)?.step === -1);
+    const singleQueueDie = state.diceQueue.length === 1 && state.rollsRemaining === 0;
+    const firstChoices = (typeof getUniqueLegalDiceForToken === 'function')
+      ? getUniqueLegalDiceForToken(pid, moves[0], state.diceQueue)
+      : [totalSteps];
 
     if ((isAI || (state.liveRoomActive && state.liveTurnAuthorityOverride === pid)) && hasLiveAuthority) {
       if (turnBanner) turnBanner.textContent = `${state.seats[pid].name} moving...`;
       state.aiTimeoutId = setTimeout(() => {
         if (state.inMatch && state.phase === 'SELECT') {
-          executeTokenMove(pid, chooseBestAIMove(pid, moves));
+          if (typeof chooseBestAIMovePair === 'function') {
+            const pair = chooseBestAIMovePair(pid);
+            if (pair) executeTokenMove(pid, pair.tokenIdx, pair.diceVal);
+          } else {
+            executeTokenMove(pid, chooseBestAIMove(pid, moves), state.diceQueue[0]);
+          }
         }
       }, 380);
-    } else if (autoMoveOn && isController && !state.spectating && (moves.length === 1 || allInYard)) {
+    } else if (autoMoveOn && isController && !state.spectating && singleQueueDie && (moves.length === 1 || allInYard) && firstChoices.length === 1) {
       if (turnBanner) turnBanner.textContent = `Moving ${state.seats[pid].name}'s pawn...`;
       setTimeout(() => {
-        if (state.inMatch && state.phase === 'SELECT') executeTokenMove(pid, moves[0]);
+        if (state.inMatch && state.phase === 'SELECT') {
+          executeTokenMove(pid, moves[0], firstChoices[0]);
+        }
       }, 230);
     } else if (canControl) {
-      if (turnBanner) turnBanner.textContent = `Tap a glowing pawn to advance ${totalSteps}`;
+      if (turnBanner) {
+        turnBanner.classList.toggle('is-my-turn', true);
+        turnBanner.textContent = state.diceQueue.length > 1
+          ? `Queue [${state.diceQueue.join(', ')}] — Tap a glowing pawn`
+          : `Tap a glowing pawn to advance ${state.diceQueue[0]}`;
+      }
     } else {
-      if (turnBanner) turnBanner.textContent = `${state.seats[pid].name} choosing move...`;
+      if (turnBanner) {
+        turnBanner.classList.toggle('is-my-turn', false);
+        turnBanner.textContent = `${state.seats[pid].name} choosing move [${state.diceQueue.join(', ')}]`;
+      }
     }
   }, highVelocity ? 330 : 420);
 }
@@ -258,7 +373,7 @@ dicePedestals.forEach((ped, idx) => {
   ped.addEventListener('pointerdown', e => {
     if (state.spectating) return;
     const canControl = (typeof canLocalControlSeat === 'function') ? canLocalControlSeat(idx) : !isSeatControlledByAI(idx);
-    if (state.phase !== 'ROLL' || state.currentTurn !== idx || !canControl) return;
+    if (state.phase !== 'ROLL' || state.rollsRemaining <= 0 || state.currentTurn !== idx || !canControl) return;
     dicePointerStart = { x: e.clientX, y: e.clientY, seat: idx };
   });
 });
@@ -270,7 +385,7 @@ window.addEventListener('pointerup', e => {
   const seat = dicePointerStart.seat;
   dicePointerStart = null;
   const canControl = (typeof canLocalControlSeat === 'function') ? canLocalControlSeat(seat) : !isSeatControlledByAI(seat);
-  if (state.phase === 'ROLL' && state.currentTurn === seat && canControl) {
+  if (state.phase === 'ROLL' && state.rollsRemaining > 0 && state.currentTurn === seat && canControl) {
     state.missedTurns[seat] = 0;
     triggerDiceRoll(dist > 26);
   }
