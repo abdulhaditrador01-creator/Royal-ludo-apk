@@ -19,6 +19,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
 import {
   getFirestore,
+  initializeFirestore,
   doc,
   getDoc,
   getDocFromServer,
@@ -129,6 +130,18 @@ function handleFirestoreError(error, operationType, path) {
   };
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
+}
+
+function isFirestoreOfflineError(error) {
+  const code = String(error?.code || '').toLowerCase();
+  const msg = String(error?.message || error || '').toLowerCase();
+  return (
+    code === 'unavailable' ||
+    msg.includes('client is offline') ||
+    msg.includes('failed to get document because the client is offline') ||
+    msg.includes('could not reach cloud firestore backend') ||
+    msg.includes('network error')
+  );
 }
 
 async function testConnection() {
@@ -453,15 +466,46 @@ async function syncProfileToCloudNow() {
 async function loadOrInitCloudProfile(user) {
   const userPath = `users/${user.uid}`;
   const userRef = doc(db, 'users', user.uid);
+  const cloudId = `cloud_${user.uid}`;
   let snap;
   try {
     snap = await getDoc(userRef);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, userPath);
-    return;
+  } catch (firstError) {
+    if (isFirestoreOfflineError(firstError)) {
+      await new Promise((r) => setTimeout(r, 700));
+      try {
+        snap = await getDoc(userRef);
+      } catch (retryError) {
+        if (isFirestoreOfflineError(retryError)) {
+          console.warn('Firestore offline during profile load; using cached local vault:', retryError?.message || retryError);
+          const existingIdx = profileStore.profiles.findIndex((p) => p.id === cloudId);
+          if (existingIdx < 0) {
+            const cleanName = String(user.displayName || 'Sultan').split(' ')[0].slice(0, 12) || 'Sultan';
+            const fresh = createDefaultProfileData(cloudId, cleanName);
+            isApplyingCloudProfile = true;
+            profileStore.profiles.unshift(fresh);
+            profileStore.activeId = cloudId;
+            saveProfileStore();
+            isApplyingCloudProfile = false;
+          } else if (profileStore.activeId !== cloudId) {
+            isApplyingCloudProfile = true;
+            profileStore.activeId = cloudId;
+            saveProfileStore();
+            isApplyingCloudProfile = false;
+          }
+          if (typeof updateLobbyUI === 'function') updateLobbyUI();
+          setEntryStatus('Offline mode: using saved local vault until connection returns.');
+          return;
+        }
+        handleFirestoreError(retryError, OperationType.GET, userPath);
+        return;
+      }
+    } else {
+      handleFirestoreError(firstError, OperationType.GET, userPath);
+      return;
+    }
   }
 
-  const cloudId = `cloud_${user.uid}`;
   const today = new Date().toDateString();
 
   if (snap.exists()) {
@@ -568,6 +612,10 @@ window.refreshCloudLeaderboard = async function () {
       renderImperialLeaderboard();
     }
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      console.warn('Skipping leaderboard refresh while offline:', error?.message || error);
+      return;
+    }
     handleFirestoreError(error, OperationType.LIST, path);
   }
 };
@@ -4484,12 +4532,20 @@ async function initFirebase() {
   const splashTimeout = setTimeout(hideBootSplash, 2800);
 
   try {
-    const res = await fetch('./firebase-applet-config.json');
+    const res = await fetch('./firebase-applet-config.json', { cache: 'no-store' });
     const cfg = await res.json();
     firebaseCfg = cfg;
     app = initializeApp(cfg);
     auth = getAuth(app);
-    db = getFirestore(app, cfg.firestoreDatabaseId);
+    try {
+      db = initializeFirestore(
+        app,
+        { experimentalForceLongPolling: true, useFetchStreams: false },
+        cfg.firestoreDatabaseId
+      );
+    } catch (_initErr) {
+      db = getFirestore(app, cfg.firestoreDatabaseId);
+    }
 
     testConnection();
 
@@ -4503,10 +4559,14 @@ async function initFirebase() {
       if (user) {
         currentOnlineStatus = 'online';
         setEntryStatus(`Welcome back, ${user.displayName || 'Sultan'}! Syncing vault...`);
-        await loadOrInitCloudProfile(user);
+        try {
+          await loadOrInitCloudProfile(user);
+        } catch (profileErr) {
+          console.error('Cloud profile load error:', profileErr);
+        }
         setCloudOnlineStatus('online');
         subscribeSocialInboxListeners(user.uid);
-        window.refreshCloudLeaderboard();
+        window.refreshCloudLeaderboard().catch(() => {});
         if (document.getElementById('entry-screen')?.classList.contains('active')) {
           showScreen('lobby-screen');
           if (typeof updateLobbyUI === 'function') updateLobbyUI();
