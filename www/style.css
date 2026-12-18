@@ -1032,6 +1032,23 @@ canvas#ambient-backdrop {
   gap: 6px;
 }
 
+.pill-row.pill-row-5 {
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+.pill-row.pill-row-5 .opt-pill {
+  grid-column: span 2;
+  font-size: 12.5px;
+  padding: 8px 4px;
+  white-space: nowrap;
+}
+
+.pill-row.pill-row-5 .opt-pill:nth-child(4),
+.pill-row.pill-row-5 .opt-pill:nth-child(5) {
+  grid-column: span 3;
+}
+
 .opt-pill {
   background: #0b1938;
   border: 1.5px solid rgba(255, 255, 255, 0.15);
@@ -1083,14 +1100,48 @@ canvas#ambient-backdrop {
 }
 
 .seat-dot {
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  border: 1.5px solid rgba(255, 255, 255, 0.68);
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+}
+
+.seat-color-btn {
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.seat-color-btn:hover {
+  transform: scale(1.08);
+  box-shadow: 0 0 10px rgba(255, 212, 71, 0.55);
+}
+
+.seat-color-btn:active {
+  transform: scale(0.93);
+}
+
+.seat-meta-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  gap: 1px;
+}
+
+.seat-color-sub {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.55px;
+  text-transform: uppercase;
+  opacity: 0.92;
+  line-height: 1.1;
 }
 
 .seat-name-input {

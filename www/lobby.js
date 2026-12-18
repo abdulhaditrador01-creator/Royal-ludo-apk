@@ -3,6 +3,8 @@
  * HOME LOBBY UI, PROFILES MODAL, ARMORY SHOP, QUESTS & DAILY SPIN WHEEL
  * =========================================================================
  */
+const SEAT_PAWN_ICON_SVG = `<svg class="svg-icon" viewBox="0 0 24 24" fill="none" style="width:15px;height:15px;"><circle cx="12" cy="7.2" r="3.6" fill="#ffffff" stroke="rgba(15,23,42,0.55)" stroke-width="1.1"/><path d="M8.5 11.4h7l-1.4 4.2 2.4 3.4H7.5l2.4-3.4-1.4-4.2z" fill="#ffffff" stroke="rgba(15,23,42,0.55)" stroke-width="1.1" stroke-linejoin="round"/><rect x="6.5" y="19.2" width="11" height="2" rx="1" fill="#fde68a"/></svg>`;
+
 function populateStaticVectors() {
   const crownL = document.getElementById('hero-crown-left');
   if (crownL) crownL.innerHTML = SVG_ICONS.crown;
@@ -93,7 +95,8 @@ function populateStaticVectors() {
   document.getElementById('label-watch-replay').innerHTML = `${SVG_ICONS.star}<span>Watch Best Capture Replay</span>`;
 
   for (let i = 0; i < 4; i++) {
-    document.getElementById(`seat-icon-${i}`).innerHTML = SVG_ICONS[`avatar${i}`];
+    const seatIconEl = document.getElementById(`seat-icon-${i}`);
+    if (seatIconEl) seatIconEl.innerHTML = SEAT_PAWN_ICON_SVG;
     const podAv = document.getElementById(`pod-avatar-${i}`);
     const ringCanvas = document.getElementById(`ring-${i}`);
     podAv.innerHTML = '';
@@ -668,6 +671,47 @@ function renderImperialLeaderboard() {
   });
 }
 
+function syncSetupSlotsToMatchSeats() {
+  if (!Array.isArray(state.setupSlots)) return;
+  const activeCount = state.mode === '2P' ? 2 : (state.mode === '3P' ? 3 : 4);
+  for (let c = 0; c < 4; c++) {
+    state.seats[c].active = false;
+  }
+  state.setupSlots.forEach((slot, slotIdx) => {
+    const cid = Number(slot.colorId);
+    if (cid < 0 || cid > 3) return;
+    const inp = document.getElementById(`seat-name-${slotIdx}`);
+    const cleanName = inp ? inp.value.trim() : String(slot.name || '').trim();
+    const resolvedName = cleanName || slot.defaultName || PLAYERS_META[cid].name;
+    slot.name = cleanName;
+    state.seats[cid] = {
+      ...state.seats[cid],
+      active: slotIdx < activeCount,
+      isAI: Boolean(slot.isAI),
+      name: resolvedName
+    };
+  });
+}
+window.syncSetupSlotsToMatchSeats = syncSetupSlotsToMatchSeats;
+
+function cycleSetupSlotColor(slotIdx) {
+  if (!Array.isArray(state.setupSlots) || !state.setupSlots[slotIdx]) return;
+  const activeCount = state.mode === '2P' ? 2 : (state.mode === '3P' ? 3 : 4);
+  if (slotIdx >= activeCount) return;
+
+  const currentSlot = state.setupSlots[slotIdx];
+  const oldColor = Number(currentSlot.colorId);
+  const nextColor = (oldColor + 1) % 4;
+  const swapSlot = state.setupSlots.find((s, idx) => idx !== slotIdx && Number(s.colorId) === nextColor);
+  if (swapSlot) {
+    swapSlot.colorId = oldColor;
+  }
+  currentSlot.colorId = nextColor;
+  if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+  updateLobbyUI();
+}
+window.cycleSetupSlotColor = cycleSetupSlotColor;
+
 function updateLobbyUI() {
   const prof = getActiveProfile();
   const lvl = Math.floor(prof.xp / 250) + 1;
@@ -675,8 +719,17 @@ function updateLobbyUI() {
   const tier = getRankTier(prof.trophies || 0);
 
   document.getElementById('pill-profile-name').textContent = prof.name;
-  document.getElementById('seat-name-0').value = prof.name;
-  state.seats[0].name = prof.name;
+  const slot0 = Array.isArray(state.setupSlots) ? state.setupSlots[0] : null;
+  const seat0Input = document.getElementById('seat-name-0');
+  if (slot0 && seat0Input) {
+    if (slot0._lastProfName !== prof.name) {
+      slot0.name = prof.name;
+      slot0._lastProfName = prof.name;
+      seat0Input.value = prof.name;
+    }
+  } else if (seat0Input) {
+    seat0Input.value = prof.name;
+  }
 
   const lobbyAvatarInner = document.getElementById('lobby-avatar-inner');
   if (lobbyAvatarInner) {
@@ -745,12 +798,7 @@ function updateLobbyUI() {
     el.title = musicActive ? 'Royal Music: ON' : 'Royal Music: OFF';
   });
 
-  if (state.mode === '2P') {
-    state.seats[0].active = true; state.seats[1].active = false;
-    state.seats[2].active = true; state.seats[3].active = false;
-  } else {
-    for (let i = 0; i < 4; i++) state.seats[i].active = true;
-  }
+  syncSetupSlotsToMatchSeats();
 
   document.querySelectorAll('.mode-btn').forEach(btn => {
     const isMatch = btn.getAttribute('data-mode') === state.mode;
@@ -772,7 +820,7 @@ function updateLobbyUI() {
     btn.setAttribute('data-btn-style', isMatch ? 'gold' : 'slate');
   });
 
-  const activeCount = state.seats.filter(s => s.active).length;
+  const activeCount = state.mode === '2P' ? 2 : (state.mode === '3P' ? 3 : 4);
   const totalPot = state.stake * activeCount;
   document.getElementById('pot-preview-label').textContent = totalPot > 0
     ? `Winner Pot: ${totalPot.toLocaleString()} Coins`
@@ -780,14 +828,42 @@ function updateLobbyUI() {
 
   document.getElementById('cup-round-badge').textContent = state.mode === 'CUP'
     ? (state.tourneyRound === 2 ? 'FINAL ROUND' : 'SEMI-FINAL')
-    : (state.mode === '2V2' ? 'RED+YELLOW vs GREEN+BLUE' : '');
+    : (state.mode === '2V2' ? 'RED+YELLOW vs GREEN+BLUE' : (state.mode === '3P' ? '3-PLAYER ARENA' : ''));
 
   for (let i = 0; i < 4; i++) {
+    const slot = state.setupSlots[i];
+    const isActive = i < activeCount;
+    const meta = PLAYERS_META[slot.colorId] || PLAYERS_META[i];
     const card = document.getElementById(`seat-card-${i}`);
-    card.classList.toggle('inactive', !state.seats[i].active);
+    if (!card) continue;
+    card.classList.toggle('inactive', !isActive);
+    card.style.borderColor = isActive ? `${meta.primary}88` : 'rgba(255, 255, 255, 0.12)';
+
+    const colorBtn = document.getElementById(`seat-icon-${i}`);
+    if (colorBtn) {
+      colorBtn.style.background = `linear-gradient(145deg, ${meta.primary}, ${meta.dark})`;
+      colorBtn.style.borderColor = meta.light;
+      colorBtn.innerHTML = SEAT_PAWN_ICON_SVG;
+      colorBtn.disabled = !isActive;
+      colorBtn.title = isActive ? `${meta.name} — Tap to switch color` : `${meta.name} (Inactive)`;
+      colorBtn.setAttribute('aria-label', `Player ${i + 1} color: ${meta.name}. Tap to switch.`);
+    }
+
+    const colorSub = document.getElementById(`seat-color-label-${i}`);
+    if (colorSub) {
+      colorSub.textContent = meta.name.toUpperCase();
+      colorSub.style.color = meta.light;
+    }
+
+    const nameInp = document.getElementById(`seat-name-${i}`);
+    if (nameInp) {
+      nameInp.disabled = !isActive;
+    }
+
     const typeBtn = card.querySelector('.seat-type-btn');
     const typeLbl = document.getElementById(`seat-type-label-${i}`);
-    if (state.seats[i].isAI) {
+    if (typeBtn) typeBtn.disabled = !isActive;
+    if (slot.isAI) {
       typeBtn.classList.remove('human');
       typeBtn.setAttribute('data-btn-style', 'slate');
       typeLbl.textContent = 'BOT';

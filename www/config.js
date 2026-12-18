@@ -260,6 +260,12 @@ const state = {
   variant: 'CLASSIC',
   stake: 0,
   potTotal: 0,
+  setupSlots: [
+    { name: 'Hadi', defaultName: 'Hadi', isAI: false, colorId: 0, _lastProfName: '' },
+    { name: 'Emir', defaultName: 'Emir', isAI: true, colorId: 2 },
+    { name: 'Vizier', defaultName: 'Vizier', isAI: true, colorId: 1 },
+    { name: 'Pasha', defaultName: 'Pasha', isAI: true, colorId: 3 }
+  ],
   seats: [
     { active: true, isAI: false, name: 'Sultan' },
     { active: false, isAI: true, name: 'Vizier' },

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ludo-royale-shell-v11';
+const CACHE_NAME = 'ludo-royale-shell-v12';
 const CORE_ASSETS = [
   './',
   './index.html',

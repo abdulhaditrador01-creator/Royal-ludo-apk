@@ -1108,8 +1108,9 @@
           <span>Battle Format</span>
           <span id="cup-round-badge" style="color:#ffd978;"></span>
         </div>
-        <div class="pill-row">
+        <div class="pill-row pill-row-5">
           <button type="button" class="opt-pill mode-btn selected" data-mode="2P">2P Duel</button>
+          <button type="button" class="opt-pill mode-btn" data-mode="3P">3P Arena</button>
           <button type="button" class="opt-pill mode-btn" data-mode="4P">4P Arena</button>
           <button type="button" class="opt-pill mode-btn" data-mode="2V2">2v2 Team</button>
           <button type="button" class="opt-pill mode-btn" data-mode="CUP">Royal Cup</button>
@@ -1130,32 +1131,41 @@
       </div>
 
       <div>
-        <div class="section-head"><span>Royal Seats (Tap AI / Human)</span></div>
+        <div class="section-head"><span>Royal Seats (Tap Color or AI / Human)</span></div>
         <div class="seats-grid">
           <div class="seat-card" id="seat-card-0">
             <div class="seat-left">
-              <div class="seat-dot" style="background:#ef3340;" id="seat-icon-0"></div>
-              <input type="text" class="seat-name-input" id="seat-name-0" value="Hadi" maxlength="11" />
+              <button type="button" class="seat-dot seat-color-btn" data-slot="0" id="seat-icon-0" title="Tap to change color" aria-label="Player 1 color"></button>
+              <div class="seat-meta-col">
+                <input type="text" class="seat-name-input" id="seat-name-0" value="Hadi" maxlength="11" />
+                <span class="seat-color-sub" id="seat-color-label-0">RED</span>
+              </div>
             </div>
             <button type="button" class="role-badge human seat-type-btn" data-seat="0">
               <span id="seat-type-label-0">HUMAN</span>
             </button>
           </div>
 
-          <div class="seat-card inactive" id="seat-card-1">
+          <div class="seat-card" id="seat-card-1">
             <div class="seat-left">
-              <div class="seat-dot" style="background:#10b981;" id="seat-icon-1"></div>
-              <input type="text" class="seat-name-input" id="seat-name-1" value="Vizier" maxlength="11" />
+              <button type="button" class="seat-dot seat-color-btn" data-slot="1" id="seat-icon-1" title="Tap to change color" aria-label="Player 2 color"></button>
+              <div class="seat-meta-col">
+                <input type="text" class="seat-name-input" id="seat-name-1" value="Emir" maxlength="11" />
+                <span class="seat-color-sub" id="seat-color-label-1">YELLOW</span>
+              </div>
             </div>
             <button type="button" class="role-badge seat-type-btn" data-seat="1">
               <span id="seat-type-label-1">BOT</span>
             </button>
           </div>
 
-          <div class="seat-card" id="seat-card-2">
+          <div class="seat-card inactive" id="seat-card-2">
             <div class="seat-left">
-              <div class="seat-dot" style="background:#f59e0b;" id="seat-icon-2"></div>
-              <input type="text" class="seat-name-input" id="seat-name-2" value="Emir" maxlength="11" />
+              <button type="button" class="seat-dot seat-color-btn" data-slot="2" id="seat-icon-2" title="Tap to change color" aria-label="Player 3 color"></button>
+              <div class="seat-meta-col">
+                <input type="text" class="seat-name-input" id="seat-name-2" value="Vizier" maxlength="11" />
+                <span class="seat-color-sub" id="seat-color-label-2">GREEN</span>
+              </div>
             </div>
             <button type="button" class="role-badge seat-type-btn" data-seat="2">
               <span id="seat-type-label-2">BOT</span>
@@ -1164,8 +1174,11 @@
 
           <div class="seat-card inactive" id="seat-card-3">
             <div class="seat-left">
-              <div class="seat-dot" style="background:#3b82f6;" id="seat-icon-3"></div>
-              <input type="text" class="seat-name-input" id="seat-name-3" value="Pasha" maxlength="11" />
+              <button type="button" class="seat-dot seat-color-btn" data-slot="3" id="seat-icon-3" title="Tap to change color" aria-label="Player 4 color"></button>
+              <div class="seat-meta-col">
+                <input type="text" class="seat-name-input" id="seat-name-3" value="Pasha" maxlength="11" />
+                <span class="seat-color-sub" id="seat-color-label-3">BLUE</span>
+              </div>
             </div>
             <button type="button" class="role-badge seat-type-btn" data-seat="3">
               <span id="seat-type-label-3">BOT</span>

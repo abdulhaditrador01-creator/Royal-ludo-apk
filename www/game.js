@@ -509,9 +509,11 @@ function startMatch(liveConfig = null) {
     state.liveRoomCode = null;
     state.liveMySeat = 0;
     state.liveIsHost = false;
+    if (typeof window.syncSetupSlotsToMatchSeats === 'function') {
+      window.syncSetupSlotsToMatchSeats();
+    }
     for (let i = 0; i < 4; i++) {
-      const val = document.getElementById(`seat-name-${i}`).value.trim();
-      state.seats[i].name = val || PLAYERS_META[i].name;
+      state.seats[i].name = String(state.seats[i].name || '').trim() || PLAYERS_META[i].name;
       state.seats[i].equippedDice = !state.seats[i].isAI ? (prof.equipped?.dice || 'ivory') : 'ivory';
       state.seats[i].equippedPawn = !state.seats[i].isAI ? (prof.equipped?.pawn || 'royal') : 'royal';
     }
@@ -718,9 +720,12 @@ function startMatch(liveConfig = null) {
   resizeBoardCanvas();
   requestAnimationFrame(() => resizeBoardCanvas());
   refreshAllCanvasButtons();
+  const slot0Color = (!isLiveConfig && Array.isArray(state.setupSlots) && state.seats[state.setupSlots[0]?.colorId]?.active)
+    ? state.setupSlots[0].colorId
+    : activeSeats[0];
   const initialTurn = (restore && typeof restore.currentTurn === 'number' && state.seats[restore.currentTurn]?.active)
     ? restore.currentTurn
-    : activeSeats[0];
+    : slot0Color;
   const keepRestoreQueue = Boolean(restore && (state.diceQueue.length > 0 || restore.phase === 'SELECT'));
   beginTurn(initialTurn, { keepQueue: keepRestoreQueue, phase: restore?.phase || 'ROLL' });
 }
@@ -1904,10 +1909,31 @@ function bindEvents() {
   document.querySelectorAll('.seat-type-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const idx = Number(btn.getAttribute('data-seat'));
-      state.seats[idx].isAI = !state.seats[idx].isAI;
+      if (Array.isArray(state.setupSlots) && state.setupSlots[idx]) {
+        state.setupSlots[idx].isAI = !state.setupSlots[idx].isAI;
+      } else {
+        state.seats[idx].isAI = !state.seats[idx].isAI;
+      }
       updateLobbyUI();
     });
   });
+
+  document.querySelectorAll('.seat-color-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const slotIdx = Number(btn.getAttribute('data-slot'));
+      if (typeof window.cycleSetupSlotColor === 'function') {
+        window.cycleSetupSlotColor(slotIdx);
+      }
+    });
+  });
+
+  for (let i = 0; i < 4; i++) {
+    document.getElementById(`seat-name-${i}`)?.addEventListener('input', (e) => {
+      if (Array.isArray(state.setupSlots) && state.setupSlots[i]) {
+        state.setupSlots[i].name = e.target.value;
+      }
+    });
+  }
 
   const toggleMute = () => {
     sfx.muted = !sfx.muted;
