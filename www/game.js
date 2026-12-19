@@ -1651,7 +1651,8 @@ function endMatch(finalOrder) {
     rewardCoins = 100;
     prof.coins += rewardCoins;
   }
-  prof.xp += rewardXP;
+  if (typeof grantPlayerXp === 'function') grantPlayerXp(rewardXP, 'Match Finish', false);
+  else prof.xp += rewardXP;
 
   prof.matchesPlayed = (prof.matchesPlayed || 0) + 1;
   prof.totalCaptures = (prof.totalCaptures || 0) + (state.stats[humanSeat]?.captures || 0);

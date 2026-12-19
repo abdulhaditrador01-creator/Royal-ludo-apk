@@ -162,7 +162,7 @@ function claimDailyQuestReward(questId) {
 
   prof.claimedQuests.push(questId);
   prof.coins += def.reward;
-  prof.xp = (prof.xp || 0) + 60;
+  grantPlayerXp(60, def.title || 'Daily Bounty', true);
   saveProfileStore();
 
   if (typeof sfx !== 'undefined' && sfx.coinClink) {
@@ -202,7 +202,7 @@ function claimSeasonMilestone(milestoneId) {
 
   prof.claimedSeasonMilestones.push(ms.id);
   prof.coins += ms.reward;
-  prof.xp = (prof.xp || 0) + 100;
+  grantPlayerXp(100, 'Season Milestone', true);
   saveProfileStore();
 
   if (typeof sfx !== 'undefined' && sfx.victoryFanfare) {
@@ -443,4 +443,204 @@ function connectRoomChannel(code) {
     };
     roomChannel.postMessage({ type: 'HELLO', name: getActiveProfile().name });
   }
+}
+
+// ==================== LEVEL 1-100 REWARDS & EXCLUSIVE SKIN UNLOCKS ====================
+function _claimedLevelsKey(profId) {
+  return 'ludo_claimed_levels_v1_' + String(profId || 'prof_1');
 }
+
+function getClaimedLevelRewards(prof = getActiveProfile()) {
+  try {
+    const raw = localStorage.getItem(_claimedLevelsKey(prof?.id));
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) return arr.map(n => Number(n)).filter(n => n >= 2 && n <= 100);
+    }
+  } catch (_e) {}
+  return [];
+}
+
+function saveClaimedLevelRewards(list, prof = getActiveProfile()) {
+  const clean = Array.from(new Set((list || []).map(n => Number(n)).filter(n => n >= 2 && n <= 100))).sort((a, b) => a - b);
+  try {
+    localStorage.setItem(_claimedLevelsKey(prof?.id), JSON.stringify(clean));
+  } catch (_e) {}
+  return clean;
+}
+
+function syncLevelExclusiveUnlocks(prof = getActiveProfile()) {
+  if (!prof || typeof getLevelInfoFromXp !== 'function' || typeof ARMORY_CATALOG === 'undefined') return [];
+  const curLv = getLevelInfoFromXp(prof.xp || 0).level;
+  if (!prof.unlocked || typeof prof.unlocked !== 'object') prof.unlocked = {};
+  if (!Array.isArray(prof.unlocked.dice)) prof.unlocked.dice = ['ivory'];
+  if (!Array.isArray(prof.unlocked.pawn)) prof.unlocked.pawn = ['royal'];
+  const newlyUnlocked = [];
+  ['dice', 'pawn'].forEach(cat => {
+    (ARMORY_CATALOG[cat] || []).forEach(item => {
+      if (item.unlockLevel && curLv >= item.unlockLevel && !prof.unlocked[cat].includes(item.id)) {
+        prof.unlocked[cat].push(item.id);
+        newlyUnlocked.push({ category: cat, id: item.id, name: item.name, level: item.unlockLevel });
+      }
+    });
+  });
+  return newlyUnlocked;
+}
+
+function getUnclaimedLevelRewardsCount(prof = getActiveProfile()) {
+  if (!prof || typeof getLevelInfoFromXp !== 'function') return 0;
+  const curLv = getLevelInfoFromXp(prof.xp || 0).level;
+  if (curLv < 2) return 0;
+  const claimed = new Set(getClaimedLevelRewards(prof));
+  let count = 0;
+  for (let lv = 2; lv <= curLv; lv++) {
+    if (!claimed.has(lv)) count++;
+  }
+  return count;
+}
+
+function grantPlayerXp(amount, sourceLabel = '', silent = false) {
+  const prof = getActiveProfile();
+  const gain = Math.max(0, Math.floor(Number(amount) || 0));
+  if (!prof || gain <= 0) return { leveledUp: false, oldLevel: 1, newLevel: 1, newlyUnlocked: [] };
+
+  const beforeInfo = (typeof getLevelInfoFromXp === 'function')
+    ? getLevelInfoFromXp(prof.xp || 0)
+    : { level: 1, isMax: false };
+
+  const maxCapXp = (typeof getTotalXpForLevel === 'function') ? getTotalXpForLevel(100) : 10000000;
+  prof.xp = Math.min(maxCapXp, (Number(prof.xp) || 0) + gain);
+
+  const afterInfo = (typeof getLevelInfoFromXp === 'function')
+    ? getLevelInfoFromXp(prof.xp || 0)
+    : { level: 1, isMax: false };
+
+  const newlyUnlocked = syncLevelExclusiveUnlocks(prof);
+  const leveledUp = afterInfo.level > beforeInfo.level;
+
+  if (leveledUp) {
+    if (typeof sfx !== 'undefined' && sfx.victoryFanfare) {
+      setTimeout(() => sfx.victoryFanfare(), 160);
+    }
+    const skinNames = newlyUnlocked.map(s => String(s.name || '').replace(/\s*\[ANIM\]\s*/gi, '').trim());
+    const extraMsg = skinNames.length > 0
+      ? `New exclusive skin unlocked: ${skinNames.join(', ')}!`
+      : `Claim your Level ${afterInfo.level} reward in Level Rewards!`;
+    if (!silent && typeof window.showRoyalAlert === 'function') {
+      window.showRoyalAlert({
+        type: 'reward',
+        title: `LEVEL UP! LVL ${afterInfo.level}`,
+        amount: afterInfo.level >= 100 ? 'MAX LEVEL 100!' : `${afterInfo.level} / 100`,
+        message: extraMsg,
+        primaryLabel: 'Claim Rewards',
+        onPrimary: () => {
+          if (typeof window.renderLevelRewardsScreen === 'function') window.renderLevelRewardsScreen();
+          window.openScreen?.('modal-levels');
+        },
+        secondaryLabel: 'Close'
+      });
+    } else if (typeof showRoyalToast === 'function') {
+      showRoyalToast(`LEVEL UP! Now Level ${afterInfo.level} — Reward Ready!`, SVG_ICONS.trophy);
+    }
+  }
+  return { leveledUp, oldLevel: beforeInfo.level, newLevel: afterInfo.level, newlyUnlocked };
+}
+
+function claimLevelReward(level) {
+  const prof = getActiveProfile();
+  const lv = Math.floor(Number(level) || 0);
+  if (!prof || lv < 2 || lv > 100) return false;
+  const curLv = (typeof getLevelInfoFromXp === 'function') ? getLevelInfoFromXp(prof.xp || 0).level : 1;
+  if (curLv < lv) return false;
+
+  const claimed = getClaimedLevelRewards(prof);
+  if (claimed.includes(lv)) return false;
+
+  const def = getLevelRewardDef(lv);
+  claimed.push(lv);
+  saveClaimedLevelRewards(claimed, prof);
+
+  prof.coins = (Number(prof.coins) || 0) + def.coins;
+  const unlockedSkins = [];
+  def.skins.forEach(sk => {
+    if (!prof.unlocked) prof.unlocked = { dice: ['ivory'], pawn: ['royal'], board: ['marble'], frame: ['none'], title: ['none'] };
+    if (!Array.isArray(prof.unlocked[sk.category])) prof.unlocked[sk.category] = [sk.category === 'dice' ? 'ivory' : 'royal'];
+    if (!prof.unlocked[sk.category].includes(sk.id)) {
+      prof.unlocked[sk.category].push(sk.id);
+    }
+    unlockedSkins.push(String(sk.name || '').replace(/\s*\[ANIM\]\s*/gi, '').trim());
+  });
+  saveProfileStore();
+
+  if (typeof sfx !== 'undefined' && sfx.coinClink) {
+    sfx.coinClink(0);
+    setTimeout(() => sfx.coinClink(1), 90);
+  }
+  if (typeof window.showRoyalAlert === 'function') {
+    window.showRoyalAlert({
+      type: 'reward',
+      title: `Level ${lv} Reward!`,
+      amount: `+${def.coins.toLocaleString()} Coins`,
+      message: unlockedSkins.length > 0
+        ? `Unlocked exclusive skin: ${unlockedSkins.join(', ')}!`
+        : `Level ${lv} milestone bonus credited to your balance.`,
+      primaryLabel: 'Awesome'
+    });
+  }
+  if (typeof updateLobbyUI === 'function') updateLobbyUI();
+  if (typeof window.renderLevelRewardsScreen === 'function') window.renderLevelRewardsScreen();
+  return true;
+}
+
+function claimAllLevelRewards() {
+  const prof = getActiveProfile();
+  if (!prof) return 0;
+  const curLv = (typeof getLevelInfoFromXp === 'function') ? getLevelInfoFromXp(prof.xp || 0).level : 1;
+  const claimed = getClaimedLevelRewards(prof);
+  const claimedSet = new Set(claimed);
+  let totalCoins = 0;
+  let claimedCount = 0;
+  const unlockedNames = [];
+
+  for (let lv = 2; lv <= curLv; lv++) {
+    if (claimedSet.has(lv)) continue;
+    const def = getLevelRewardDef(lv);
+    claimed.push(lv);
+    claimedSet.add(lv);
+    totalCoins += def.coins;
+    claimedCount++;
+    def.skins.forEach(sk => {
+      if (!prof.unlocked) prof.unlocked = { dice: ['ivory'], pawn: ['royal'], board: ['marble'], frame: ['none'], title: ['none'] };
+      if (!Array.isArray(prof.unlocked[sk.category])) prof.unlocked[sk.category] = [sk.category === 'dice' ? 'ivory' : 'royal'];
+      if (!prof.unlocked[sk.category].includes(sk.id)) prof.unlocked[sk.category].push(sk.id);
+      unlockedNames.push(String(sk.name || '').replace(/\s*\[ANIM\]\s*/gi, '').trim());
+    });
+  }
+  if (claimedCount === 0) return 0;
+
+  saveClaimedLevelRewards(claimed, prof);
+  prof.coins = (Number(prof.coins) || 0) + totalCoins;
+  saveProfileStore();
+  if (typeof sfx !== 'undefined' && sfx.victoryFanfare) sfx.victoryFanfare();
+  if (typeof window.showRoyalAlert === 'function') {
+    window.showRoyalAlert({
+      type: 'reward',
+      title: `Claimed ${claimedCount} Level Rewards!`,
+      amount: `+${totalCoins.toLocaleString()} Coins`,
+      message: unlockedNames.length > 0
+        ? `Exclusive skins unlocked: ${unlockedNames.join(', ')}!`
+        : `All unlocked level rewards have been credited.`,
+      primaryLabel: 'Collect'
+    });
+  }
+  if (typeof updateLobbyUI === 'function') updateLobbyUI();
+  if (typeof window.renderLevelRewardsScreen === 'function') window.renderLevelRewardsScreen();
+  return claimedCount;
+}
+
+window.grantPlayerXp = grantPlayerXp;
+window.syncLevelExclusiveUnlocks = syncLevelExclusiveUnlocks;
+window.getUnclaimedLevelRewardsCount = getUnclaimedLevelRewardsCount;
+window.getClaimedLevelRewards = getClaimedLevelRewards;
+window.claimLevelReward = claimLevelReward;
+window.claimAllLevelRewards = claimAllLevelRewards;

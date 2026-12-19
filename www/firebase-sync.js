@@ -379,7 +379,7 @@ async function syncProfileToCloudNow() {
   const cleanAvatar = String(prof.avatarId || 'sultan').slice(0, 32) || 'sultan';
   const cleanTrophies = Math.max(0, Math.min(10000000, Math.floor(Number(prof.trophies) || 0)));
   const cleanCoins = Math.max(0, Math.min(100000000, Math.floor(Number(prof.coins) || 0)));
-  const lvl = Math.max(1, Math.floor((Number(prof.xp) || 0) / 250) + 1);
+  const lvl = (typeof getLevelInfoFromXp === 'function') ? getLevelInfoFromXp(prof.xp || 0).level : Math.min(100, Math.max(1, Math.floor((Number(prof.xp) || 0) / 250) + 1));
   const liveStatus = (typeof state !== 'undefined' && state.inMatch && state.liveRoomActive && !state.spectating) ? 'in_match' : currentOnlineStatus;
   const activeRoomCodeVal = getActiveLiveRoomCodeForPresence(liveStatus);
   const matchesPlayed = Math.max(0, Math.min(10000000, Math.floor(Number(prof.matchesPlayed) || 0)));

@@ -12,6 +12,7 @@
     'modal-wheel',
     'modal-armory',
     'modal-quests',
+    'modal-levels',
     'modal-room',
     'modal-profiles',
     'modal-friends',
@@ -90,6 +91,8 @@
       window.stopBoardPreviewAnim();
     } else if (screenId === 'modal-pawn-preview' && typeof window.stopPawnPreviewAnim === 'function') {
       window.stopPawnPreviewAnim();
+    } else if (screenId === 'modal-armory' && typeof window.stopArmoryInlinePreview === 'function') {
+      window.stopArmoryInlinePreview();
     }
   }
 

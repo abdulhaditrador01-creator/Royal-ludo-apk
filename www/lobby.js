@@ -236,6 +236,41 @@ function populateStaticVectors() {
   }
 
   document.getElementById('btn-claim-treasury-chest')?.addEventListener('click', claimTreasuryChest);
+
+  const openLevels = () => {
+    if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+    openLevelRewardsScreen();
+  };
+  ['pill-level', 'level-notif-dot'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('click', (e) => { e.stopPropagation(); openLevels(); });
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openLevels();
+      }
+    });
+  });
+  const xpRowEl = document.querySelector('.xp-row');
+  if (xpRowEl) {
+    xpRowEl.style.cursor = 'pointer';
+    xpRowEl.addEventListener('click', (e) => {
+      if (e.target.closest('#pill-level') || e.target.closest('#level-notif-dot')) return;
+      openLevels();
+    });
+  }
+  document.getElementById('btn-open-levels-from-quests')?.addEventListener('click', openLevels);
+  document.querySelectorAll('.lvl-filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+      activeLevelFilter = btn.getAttribute('data-lfilter') || 'all';
+      renderLevelRewardsScreen();
+    });
+  });
+  document.getElementById('btn-claim-all-levels')?.addEventListener('click', () => {
+    if (typeof claimAllLevelRewards === 'function') claimAllLevelRewards();
+  });
   document.getElementById('btn-copy-player-tag')?.addEventListener('click', async () => {
     const prof = getActiveProfile();
     const uid = window.firebaseAuthUser?.uid;
@@ -745,8 +780,17 @@ window.cycleSetupSlotColor = cycleSetupSlotColor;
 
 function updateLobbyUI() {
   const prof = getActiveProfile();
-  const lvl = Math.floor(prof.xp / 250) + 1;
-  const xpPct = Math.round(((prof.xp % 250) / 250) * 100);
+  if (typeof syncLevelExclusiveUnlocks === 'function') {
+    const autoUnlocked = syncLevelExclusiveUnlocks(prof);
+    if (autoUnlocked.length > 0 && typeof saveProfileStore === 'function') {
+      saveProfileStore();
+    }
+  }
+  const lvlInfo = (typeof getLevelInfoFromXp === 'function')
+    ? getLevelInfoFromXp(prof.xp || 0)
+    : { level: Math.min(100, Math.floor((prof.xp || 0) / 250) + 1), xpPct: 0, xpIntoLevel: 0, isMax: false };
+  const lvl = lvlInfo.level;
+  const xpPct = lvlInfo.xpPct;
   const tier = getRankTier(prof.trophies || 0);
 
   document.getElementById('pill-profile-name').textContent = prof.name;
@@ -798,9 +842,19 @@ function updateLobbyUI() {
     trophiesEl.innerHTML = `${SVG_ICONS.trophy}<span>${Number(prof.trophies || 0).toLocaleString()}</span>`;
   }
   const lvlEl = document.getElementById('pill-level');
-  if (lvlEl) lvlEl.textContent = `LVL ${lvl}`;
+  if (lvlEl) {
+    lvlEl.textContent = lvlInfo.isMax ? 'MAX 100' : `LVL ${lvl}`;
+    lvlEl.classList.toggle('is-max-level', Boolean(lvlInfo.isMax));
+  }
   const xpFill = document.getElementById('xp-bar-fill');
-  if (xpFill) xpFill.style.width = `${Math.max(18, xpPct)}%`;
+  if (xpFill) xpFill.style.width = `${lvlInfo.isMax ? 100 : Math.max(lvlInfo.xpIntoLevel > 0 ? 4 : 0, xpPct)}%`;
+
+  const lvlDot = document.getElementById('level-notif-dot');
+  if (lvlDot) {
+    const unclaimedLv = typeof getUnclaimedLevelRewardsCount === 'function' ? getUnclaimedLevelRewardsCount(prof) : 0;
+    lvlDot.textContent = unclaimedLv > 99 ? '99+' : String(unclaimedLv);
+    lvlDot.style.display = unclaimedLv > 0 ? 'inline-flex' : 'none';
+  }
 
   // Notification badges for daily spin & unclaimed quests
   const spinDot = document.getElementById('spin-notif-dot');
@@ -1179,7 +1233,7 @@ function renderProfilesModal() {
     const info = document.createElement('div');
     info.innerHTML = `
       <div style="font-size:13px;font-weight:900;color:${isActive ? '#fff3b0' : '#f8fafc'};">${p.name}</div>
-      <div style="font-size:10px;color:var(--text-muted);font-weight:700;">Coins: ${p.coins.toLocaleString()} | Trophies: ${p.trophies} | LVL ${Math.floor(p.xp / 250) + 1}</div>
+      <div style="font-size:10px;color:var(--text-muted);font-weight:700;">Coins: ${p.coins.toLocaleString()} | Trophies: ${p.trophies} | LVL ${(typeof getLevelInfoFromXp === 'function' ? getLevelInfoFromXp(p.xp || 0).level : Math.floor((p.xp || 0) / 250) + 1)}</div>
     `;
 
     const btn = document.createElement('button');
@@ -1250,7 +1304,8 @@ function claimTreasuryChest() {
   }
   prof.lastChestTime = Date.now();
   prof.coins += TREASURY_CHEST_REWARD;
-  prof.xp = (prof.xp || 0) + 35;
+  if (typeof grantPlayerXp === 'function') grantPlayerXp(35, 'Tribute Chest', true);
+  else prof.xp = (prof.xp || 0) + 35;
   saveProfileStore();
   if (typeof sfx !== 'undefined' && sfx.coinClink) {
     sfx.coinClink(0);
@@ -2034,51 +2089,31 @@ function drawMiniatureBoardPreview(pctx, item, w, h) {
   pctx.restore();
 }
 
-function renderArmoryShop() {
-  document.querySelectorAll('.armory-tab').forEach(btn => {
-    btn.setAttribute('data-btn-style', btn.getAttribute('data-tab') === activeArmoryTab ? 'gold' : 'slate');
-  });
+const selectedArmoryPreviewId = { dice: null, pawn: null, board: null, frame: null, title: null };
+let _armoryInlineAnimId = null;
 
-  const grid = document.getElementById('armory-items-grid');
-  grid.innerHTML = '';
-  const prof = getActiveProfile();
-  if (!prof.unlocked) prof.unlocked = { dice: ['ivory'], pawn: ['royal'], board: ['marble'], frame: ['none'], title: ['none'] };
-  if (!prof.equipped) prof.equipped = { dice: 'ivory', pawn: 'royal', board: 'marble', frame: 'none', title: 'none' };
-  if (!Array.isArray(prof.unlocked[activeArmoryTab])) prof.unlocked[activeArmoryTab] = [activeArmoryTab === 'frame' || activeArmoryTab === 'title' ? 'none' : 'ivory'];
-  const items = ARMORY_CATALOG[activeArmoryTab] || [];
+function stopArmoryInlinePreview() {
+  if (_armoryInlineAnimId) {
+    cancelAnimationFrame(_armoryInlineAnimId);
+    _armoryInlineAnimId = null;
+  }
+}
+window.stopArmoryInlinePreview = stopArmoryInlinePreview;
 
-  items.forEach(item => {
-    const isUnlocked = prof.unlocked[activeArmoryTab].includes(item.id);
-    const isEquipped = prof.equipped[activeArmoryTab] === item.id;
+function cleanArmoryItemName(name) {
+  return String(name || '').replace(/\s*\[ANIM\]\s*/gi, '').trim();
+}
 
-    const card = document.createElement('div');
-    card.className = `armory-item ${isEquipped ? 'equipped' : ''}`;
+function getArmoryItemRarity(tab, item) {
+  if (!item) return { label: 'CLASSIC', cls: '' };
+  if (item.isLegendary || item.price >= 4000) return { label: 'LEGENDARY', cls: 'tier-legendary' };
+  if (item.animated || /\[ANIM\]/i.test(item.name || '') || item.price >= 1800) return { label: 'RARE', cls: 'tier-rare' };
+  if (item.price === 0) return { label: 'STARTER', cls: '' };
+  return { label: 'CLASSIC', cls: '' };
+}
 
-    let previewEl = null;
-    if (activeArmoryTab === 'frame') {
-      previewEl = document.createElement('div');
-      previewEl.style.cssText = 'height:58px;display:flex;align-items:center;justify-content:center;overflow:visible;';
-      previewEl.innerHTML = typeof getPlayerAvatarHtml === 'function'
-        ? getPlayerAvatarHtml(prof.avatarId || 'sultan', prof.photoURL || '', 42, item.id)
-        : getRoyalAvatarSvg(prof.avatarId || 'sultan', 42);
-    } else if (activeArmoryTab === 'title') {
-      previewEl = document.createElement('div');
-      previewEl.style.cssText = 'height:58px;width:100%;display:flex;align-items:center;justify-content:center;padding:0 4px;';
-      if (item.id !== 'none' && typeof getRoyalTitleBadgeHtml === 'function') {
-        previewEl.innerHTML = getRoyalTitleBadgeHtml(item.id, false);
-      } else {
-        previewEl.innerHTML = `<span style="padding:5px 9px;border-radius:7px;background:rgba(15,23,42,0.86);border:1px solid #475569;color:#94a3b8;font-size:9px;font-weight:900;letter-spacing:0.6px;">NO TITLE</span>`;
-      }
-    } else {
-      const preview = document.createElement('canvas');
-      preview.width = 144;
-      preview.height = 108;
-      preview.style.width = '72px';
-      preview.style.height = '54px';
-      const pctx = preview.getContext('2d');
-      pctx.scale(2, 2);
-
-      if (activeArmoryTab === 'dice') {
+function drawArmoryDiceThumb(pctx, item) {
+  
         if (typeof isLegendaryDiceTheme === 'function' && isLegendaryDiceTheme(item.id) && typeof drawLegendaryDiceThumbnail === 'function') {
           drawLegendaryDiceThumbnail(pctx, item.id, 16, 7, 40);
         } else {
@@ -2370,142 +2405,467 @@ function renderArmoryShop() {
           }
         });
         }
-        preview.classList.add('armory-preview-trigger');
-        preview.title = 'Tap to Preview at 6';
-        preview.addEventListener('click', () => openDicePreviewModal(item.id));
-      } else if (activeArmoryTab === 'pawn') {
-        if (typeof isLegendaryPawnSkin === 'function' && isLegendaryPawnSkin(item.id) && typeof drawAnimatedPawnBadgeOnCtx === 'function') {
-          const heroMeta = (typeof PLAYERS_META !== 'undefined' && PLAYERS_META[0]) ? PLAYERS_META[0] : { primary: '#ef3340', light: '#fca5a5', dark: '#7f1d1d' };
-          drawAnimatedPawnBadgeOnCtx(pctx, 36, 33, 45, 15, heroMeta, item.id, 0, 1, 1, 14);
-        } else if (item.id === 'classic_pawn' || item.id === 'astral_pawn' || item.id === 'cyber_pawn' || item.id === 'ocean_pawn') {
-          const isAstral = item.id === 'astral_pawn';
-          const isCyber = item.id === 'cyber_pawn';
-          const isOcean = item.id === 'ocean_pawn';
-          const mainCol = isOcean ? '#2d8ce0' : (isCyber ? '#ff4757' : (isAstral ? '#2d8ce0' : '#ff4733'));
-          const strokeCol = isOcean ? '#102840' : (isCyber ? '#111822' : (isAstral ? '#181d38' : '#2b1605'));
-          const rimCol = isOcean ? '#c7f2ff' : (isCyber ? '#ffd269' : (isAstral ? '#c7f2ff' : '#ffd269'));
 
-          pctx.beginPath();
-          pctx.ellipse(36, 44, 13, 6, 0, 0, Math.PI * 2);
-          pctx.fillStyle = mainCol; pctx.fill();
-          pctx.strokeStyle = strokeCol; pctx.lineWidth = 1.5; pctx.stroke();
+}
 
-          pctx.beginPath();
-          pctx.moveTo(25, 43);
-          pctx.quadraticCurveTo(28, 25, 36, 22);
-          pctx.quadraticCurveTo(44, 25, 47, 43);
-          pctx.closePath();
-          pctx.fillStyle = mainCol; pctx.fill(); pctx.stroke();
+function drawArmoryPawnThumb(pctx, item, cx = 36, cy = 33, baseY = 45, r = 15, pulse = 14) {
+  if (typeof isLegendaryPawnSkin === 'function' && isLegendaryPawnSkin(item.id) && typeof drawAnimatedPawnBadgeOnCtx === 'function') {
+    const heroMeta = (typeof PLAYERS_META !== 'undefined' && PLAYERS_META[0]) ? PLAYERS_META[0] : { primary: '#ef3340', light: '#fca5a5', dark: '#7f1d1d' };
+    drawAnimatedPawnBadgeOnCtx(pctx, cx, cy, baseY, r, heroMeta, item.id, 0, 1, 1, pulse);
+  } else if (item.id === 'classic_pawn' || item.id === 'astral_pawn' || item.id === 'cyber_pawn' || item.id === 'ocean_pawn') {
+    const isAstral = item.id === 'astral_pawn';
+    const isCyber = item.id === 'cyber_pawn';
+    const isOcean = item.id === 'ocean_pawn';
+    const mainCol = isOcean ? '#2d8ce0' : (isCyber ? '#ff4757' : (isAstral ? '#2d8ce0' : '#ff4733'));
+    const strokeCol = isOcean ? '#102840' : (isCyber ? '#111822' : (isAstral ? '#181d38' : '#2b1605'));
+    const rimCol = isOcean ? '#c7f2ff' : (isCyber ? '#ffd269' : (isAstral ? '#c7f2ff' : '#ffd269'));
+    const sc = r / 15;
+    pctx.save();
+    pctx.translate(cx, cy - 3 * sc);
+    pctx.scale(sc, sc);
+    pctx.beginPath();
+    pctx.ellipse(0, 14, 13, 6, 0, 0, Math.PI * 2);
+    pctx.fillStyle = mainCol; pctx.fill();
+    pctx.strokeStyle = strokeCol; pctx.lineWidth = 1.5; pctx.stroke();
 
-          pctx.beginPath();
-          pctx.ellipse(36, 25, 7, 3, 0, 0, Math.PI * 2);
-          pctx.fillStyle = rimCol; pctx.fill(); pctx.stroke();
+    pctx.beginPath();
+    pctx.moveTo(-11, 13);
+    pctx.quadraticCurveTo(-8, -5, 0, -8);
+    pctx.quadraticCurveTo(8, -5, 11, 13);
+    pctx.closePath();
+    pctx.fillStyle = mainCol; pctx.fill(); pctx.stroke();
 
-          pctx.beginPath();
-          pctx.arc(36, 16, 8.5, 0, Math.PI * 2);
-          pctx.fillStyle = mainCol; pctx.fill(); pctx.stroke();
+    pctx.beginPath();
+    pctx.ellipse(0, -5, 7, 3, 0, 0, Math.PI * 2);
+    pctx.fillStyle = rimCol; pctx.fill(); pctx.stroke();
 
-          pctx.beginPath();
-          pctx.arc(33, 13, 2.4, 0, Math.PI * 2);
-          pctx.fillStyle = 'rgba(255,255,255,0.85)'; pctx.fill();
-        } else {
-          const grad = pctx.createRadialGradient(31, 21, 2, 36, 27, 18);
-          grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.5, '#ef3340'); grad.addColorStop(1, '#7f1d1d');
-          pctx.beginPath(); pctx.arc(36, 27, 17, 0, Math.PI * 2); pctx.fillStyle = grad; pctx.fill();
-          pctx.strokeStyle = '#fff3b0'; pctx.lineWidth = 2; pctx.stroke();
-          if (item.id === 'knight') drawStarOnCtx(pctx, 36, 27, 9, 4, '#fff7b8');
-        }
-        preview.classList.add('armory-preview-trigger');
-        preview.title = 'Tap to Preview Pawn & Kill FX';
-        preview.addEventListener('click', () => openPawnPreviewModal(item.id));
-      } else {
-        drawMiniatureBoardPreview(pctx, item, 72, 54);
-        preview.classList.add('armory-preview-trigger');
-        preview.title = 'Tap to Preview Full Board';
-        preview.addEventListener('click', () => openBoardPreviewModal(item.id));
+    pctx.beginPath();
+    pctx.arc(0, -14, 8.5, 0, Math.PI * 2);
+    pctx.fillStyle = mainCol; pctx.fill(); pctx.stroke();
+
+    pctx.beginPath();
+    pctx.arc(-3, -17, 2.4, 0, Math.PI * 2);
+    pctx.fillStyle = 'rgba(255,255,255,0.85)'; pctx.fill();
+    pctx.restore();
+  } else {
+    const grad = pctx.createRadialGradient(cx - r * 0.3, cy - r * 0.4, 2, cx, cy - 2, r * 1.15);
+    grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.5, '#ef3340'); grad.addColorStop(1, '#7f1d1d');
+    pctx.beginPath(); pctx.arc(cx, cy - 2, r * 1.05, 0, Math.PI * 2); pctx.fillStyle = grad; pctx.fill();
+    pctx.strokeStyle = '#fff3b0'; pctx.lineWidth = Math.max(1.8, r * 0.12); pctx.stroke();
+    if (item.id === 'knight' && typeof drawStarOnCtx === 'function') drawStarOnCtx(pctx, cx, cy - 2, r * 0.56, r * 0.25, '#fff7b8');
+    else if (item.id === 'gem') {
+      pctx.beginPath();
+      pctx.moveTo(cx, cy - 2 - r * 0.52); pctx.lineTo(cx + r * 0.52, cy - 2);
+      pctx.lineTo(cx, cy - 2 + r * 0.52); pctx.lineTo(cx - r * 0.52, cy - 2);
+      pctx.closePath();
+      pctx.fillStyle = 'rgba(255,255,255,0.48)'; pctx.fill();
+    }
+  }
+}
+
+function handleArmoryBuyOrEquip(tab, item) {
+  const prof = getActiveProfile();
+  if (!prof.unlocked) prof.unlocked = { dice: ['ivory'], pawn: ['royal'], board: ['marble'], frame: ['none'], title: ['none'] };
+  if (!prof.equipped) prof.equipped = { dice: 'ivory', pawn: 'royal', board: 'marble', frame: 'none', title: 'none' };
+  if (!Array.isArray(prof.unlocked[tab])) prof.unlocked[tab] = [tab === 'frame' || tab === 'title' ? 'none' : (tab === 'board' ? 'marble' : (tab === 'pawn' ? 'royal' : 'ivory'))];
+
+  const curLv = (typeof getLevelInfoFromXp === 'function') ? getLevelInfoFromXp(prof.xp || 0).level : 1;
+  const reqLv = Number(item.unlockLevel) || 0;
+  let isUnlocked = prof.unlocked[tab].includes(item.id);
+  if (!isUnlocked && reqLv > 0 && curLv >= reqLv) {
+    prof.unlocked[tab].push(item.id);
+    isUnlocked = true;
+  }
+  const isEquipped = prof.equipped[tab] === item.id;
+  if (isEquipped) return;
+
+  if (isUnlocked) {
+    prof.equipped[tab] = item.id;
+    sfx.buttonClick && sfx.buttonClick();
+    saveProfileStore();
+    updateLobbyUI();
+    renderArmoryShop();
+    return;
+  }
+
+  if (reqLv > 0 && curLv < reqLv) {
+    sfx.buttonClick && sfx.buttonClick();
+    if (typeof window.showRoyalAlert === 'function') {
+      window.showRoyalAlert({
+        type: 'info',
+        title: 'Level Exclusive Skin!',
+        amount: `LEVEL ${reqLv}`,
+        message: `${cleanArmoryItemName(item.name)} cannot be bought with coins. Reach Level ${reqLv} to unlock it automatically! (You are Level ${curLv})`,
+        primaryLabel: 'View Levels',
+        onPrimary: () => openLevelRewardsScreen(),
+        secondaryLabel: 'Close'
+      });
+    } else if (typeof showRoyalToast === 'function') {
+      showRoyalToast(`Unlocks at Level ${reqLv}!`);
+    }
+    return;
+  }
+
+  if (prof.coins >= item.price) {
+    prof.coins -= item.price;
+    prof.unlocked[tab].push(item.id);
+    prof.equipped[tab] = item.id;
+    sfx.coinClink && sfx.coinClink(1);
+    saveProfileStore();
+    const totalUnlocked = (prof.unlocked.dice?.length || 0) + (prof.unlocked.pawn?.length || 0) + (prof.unlocked.board?.length || 0) + (prof.unlocked.frame?.length || 0) + (prof.unlocked.title?.length || 0);
+    if (totalUnlocked >= 6) unlockAchievement('ach_architect');
+    updateLobbyUI();
+    renderArmoryShop();
+  } else if (typeof window.showRoyalAlert === 'function') {
+    window.showRoyalAlert({
+      type: 'coins',
+      title: 'Insufficient Coins',
+      message: `You need ${item.price.toLocaleString()} coins to unlock ${cleanArmoryItemName(item.name)}. Visit the Treasury to earn more coins.`,
+      primaryLabel: 'Open Treasury',
+      onPrimary: () => window.openScreen?.('modal-treasury'),
+      secondaryLabel: 'Close'
+    });
+  } else if (typeof showRoyalToast === 'function') {
+    showRoyalToast(`Need ${item.price.toLocaleString()} coins!`);
+  }
+}
+
+function updateArmoryLivePreviewStage(tab, item) {
+  stopArmoryInlinePreview();
+  const stageVisual = document.getElementById('armory-live-preview-visual');
+  const nameEl = document.getElementById('armory-preview-name');
+  const rarityEl = document.getElementById('armory-preview-rarity');
+  const catEl = document.getElementById('armory-preview-cat');
+  const buyBtn = document.getElementById('armory-preview-buy-btn');
+  const fullBtn = document.getElementById('armory-preview-full-btn');
+  const fullLabel = document.getElementById('armory-preview-full-label');
+  if (!stageVisual || !item) return;
+
+  const prof = getActiveProfile();
+  const curLv = (typeof getLevelInfoFromXp === 'function') ? getLevelInfoFromXp(prof.xp || 0).level : 1;
+  const reqLv = Number(item.unlockLevel) || 0;
+  const unlockedList = Array.isArray(prof.unlocked?.[tab]) ? prof.unlocked[tab] : [];
+  const isUnlocked = unlockedList.includes(item.id) || (reqLv > 0 && curLv >= reqLv);
+  const isLevelLocked = reqLv > 0 && !isUnlocked;
+  const isEquipped = prof.equipped?.[tab] === item.id;
+  const rarity = getArmoryItemRarity(tab, item);
+  const catNames = { dice: 'DICE', pawn: 'PAWN', board: 'BOARD THEME', frame: 'AVATAR FRAME', title: 'ROYAL TITLE' };
+
+  if (nameEl) nameEl.textContent = cleanArmoryItemName(item.name);
+  if (catEl) catEl.textContent = catNames[tab] || tab.toUpperCase();
+  if (rarityEl) {
+    if (reqLv > 0) {
+      rarityEl.textContent = `LV ${reqLv} EXCLUSIVE`;
+      rarityEl.className = 'armory-rarity-tag tier-legendary';
+    } else {
+      rarityEl.textContent = rarity.label;
+      rarityEl.className = `armory-rarity-tag ${rarity.cls}`.trim();
+    }
+  }
+
+  // Render BIG live preview inside the pinned stage
+  stageVisual.innerHTML = '';
+  const openFullDemo = () => {
+    if (tab === 'dice') openDicePreviewModal(item.id);
+    else if (tab === 'pawn') openPawnPreviewModal(item.id);
+    else if (tab === 'board') openBoardPreviewModal(item.id);
+  };
+
+  if (tab === 'frame') {
+    stageVisual.innerHTML = typeof getPlayerAvatarHtml === 'function'
+      ? getPlayerAvatarHtml(prof.avatarId || 'sultan', prof.photoURL || '', 58, item.id)
+      : getRoyalAvatarSvg(prof.avatarId || 'sultan', 58);
+    stageVisual.onclick = null;
+    if (fullBtn) fullBtn.style.display = 'none';
+  } else if (tab === 'title') {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:4px;';
+    const avHtml = typeof getPlayerAvatarHtml === 'function'
+      ? getPlayerAvatarHtml(prof.avatarId || 'sultan', prof.photoURL || '', 38, prof.equipped?.frame || 'none')
+      : getRoyalAvatarSvg(prof.avatarId || 'sultan', 38);
+    const badgeHtml = (item.id !== 'none' && typeof getRoyalTitleBadgeHtml === 'function')
+      ? getRoyalTitleBadgeHtml(item.id, false)
+      : '<span style="padding:3px 7px;border-radius:6px;background:rgba(15,23,42,0.9);border:1px solid #475569;color:#94a3b8;font-size:8.5px;font-weight:900;">NO TITLE</span>';
+    wrap.innerHTML = avHtml + badgeHtml;
+    stageVisual.appendChild(wrap);
+    stageVisual.onclick = null;
+    if (fullBtn) fullBtn.style.display = 'none';
+  } else if (tab === 'dice') {
+    const cv = document.createElement('canvas');
+    cv.width = 168; cv.height = 168;
+    cv.style.width = '84px'; cv.style.height = '84px';
+    const dctx = cv.getContext('2d');
+    stageVisual.appendChild(cv);
+    let tick = 0;
+    const animateDice = () => {
+      const modal = document.getElementById('modal-armory');
+      if (!modal || (tick > 2 && !modal.classList.contains('open')) || activeArmoryTab !== 'dice' || selectedArmoryPreviewId.dice !== item.id) {
+        _armoryInlineAnimId = null; return;
       }
-      previewEl = preview;
+      tick++;
+      dctx.clearRect(0, 0, 168, 168);
+      dctx.save();
+      const bob = Math.sin(tick * 0.06) * 4;
+      const tilt = Math.sin(tick * 0.035) * 0.07;
+      dctx.translate(84, 84 + bob);
+      dctx.rotate(tilt);
+      dctx.scale(2.85, 2.85);
+      dctx.translate(-36, -27);
+      drawArmoryDiceThumb(dctx, item);
+      dctx.restore();
+      _armoryInlineAnimId = requestAnimationFrame(animateDice);
+    };
+    animateDice();
+    stageVisual.onclick = openFullDemo;
+    if (fullBtn) {
+      fullBtn.style.display = 'inline-flex';
+      if (fullLabel) fullLabel.textContent = 'Roll 6';
+      fullBtn.onclick = openFullDemo;
+    }
+  } else if (tab === 'pawn') {
+    const cv = document.createElement('canvas');
+    cv.width = 168; cv.height = 168;
+    cv.style.width = '84px'; cv.style.height = '84px';
+    const pctx = cv.getContext('2d');
+    stageVisual.appendChild(cv);
+    let tick = 0;
+    const animatePawn = () => {
+      const modal = document.getElementById('modal-armory');
+      if (!modal || (tick > 2 && !modal.classList.contains('open')) || activeArmoryTab !== 'pawn' || selectedArmoryPreviewId.pawn !== item.id) {
+        _armoryInlineAnimId = null; return;
+      }
+      tick++;
+      pctx.clearRect(0, 0, 168, 168);
+      const hop = Math.abs(Math.sin(tick * 0.055)) * 10;
+      pctx.save();
+      pctx.beginPath();
+      pctx.ellipse(84, 134, 42, 11, 0, 0, Math.PI * 2);
+      pctx.fillStyle = 'rgba(245, 185, 50, 0.16)';
+      pctx.fill();
+      pctx.strokeStyle = 'rgba(253, 224, 71, 0.48)';
+      pctx.lineWidth = 2;
+      pctx.stroke();
+      pctx.restore();
+      drawArmoryPawnThumb(pctx, item, 84, 96 - hop, 130, 34, tick);
+      _armoryInlineAnimId = requestAnimationFrame(animatePawn);
+    };
+    animatePawn();
+    stageVisual.onclick = openFullDemo;
+    if (fullBtn) {
+      fullBtn.style.display = 'inline-flex';
+      if (fullLabel) fullLabel.textContent = 'Kill FX';
+      fullBtn.onclick = openFullDemo;
+    }
+  } else if (tab === 'board') {
+    const cv = document.createElement('canvas');
+    cv.width = 168; cv.height = 168;
+    cv.style.width = '82px'; cv.style.height = '82px';
+    cv.style.borderRadius = '8px';
+    const bctx = cv.getContext('2d');
+    const thumb = (typeof getRealBoardThumbnailCanvas === 'function') ? getRealBoardThumbnailCanvas(item.id) : null;
+    if (thumb) bctx.drawImage(thumb, 0, 0, 168, 168);
+    else drawMiniatureBoardPreview(bctx, item, 168, 168);
+    stageVisual.appendChild(cv);
+    stageVisual.onclick = openFullDemo;
+    if (fullBtn) {
+      fullBtn.style.display = 'inline-flex';
+      if (fullLabel) fullLabel.textContent = 'Full';
+      fullBtn.onclick = openFullDemo;
+    }
+  }
+
+  if (buyBtn) {
+    buyBtn.className = 'armory-stage-buy-btn';
+    if (isEquipped) {
+      buyBtn.classList.add('is-equipped');
+      buyBtn.innerHTML = '<span>✓ EQUIPPED</span>';
+      buyBtn.onclick = null;
+    } else if (isUnlocked) {
+      buyBtn.classList.add('is-equip');
+      buyBtn.innerHTML = '<span>EQUIP NOW</span>';
+      buyBtn.onclick = () => handleArmoryBuyOrEquip(tab, item);
+    } else if (isLevelLocked) {
+      buyBtn.classList.add('is-level-locked');
+      buyBtn.innerHTML = `<span>🔒 UNLOCKS AT LV ${reqLv}</span>`;
+      buyBtn.onclick = () => openLevelRewardsScreen();
+    } else {
+      buyBtn.innerHTML = `<span class="armory-coin-dot">$</span><span>BUY ${item.price.toLocaleString()}</span>`;
+      buyBtn.onclick = () => handleArmoryBuyOrEquip(tab, item);
+    }
+  }
+}
+
+function renderArmoryShop() {
+  document.querySelectorAll('.armory-tab').forEach(btn => {
+    btn.setAttribute('data-btn-style', btn.getAttribute('data-tab') === activeArmoryTab ? 'gold' : 'slate');
+  });
+
+  const grid = document.getElementById('armory-items-grid');
+  if (!grid) return;
+  grid.setAttribute('data-armory-tab', activeArmoryTab);
+  grid.innerHTML = '';
+
+  const sectionLabel = document.getElementById('armory-section-label');
+  const sectionNames = { dice: 'Dice', pawn: 'Pawns', board: 'Theme', frame: 'Frames', title: 'Titles' };
+  if (sectionLabel) sectionLabel.textContent = sectionNames[activeArmoryTab] || activeArmoryTab;
+
+  const prof = getActiveProfile();
+  if (!prof.unlocked) prof.unlocked = { dice: ['ivory'], pawn: ['royal'], board: ['marble'], frame: ['none'], title: ['none'] };
+  if (!prof.equipped) prof.equipped = { dice: 'ivory', pawn: 'royal', board: 'marble', frame: 'none', title: 'none' };
+  if (!Array.isArray(prof.unlocked[activeArmoryTab])) {
+    prof.unlocked[activeArmoryTab] = [activeArmoryTab === 'frame' || activeArmoryTab === 'title' ? 'none' : (activeArmoryTab === 'board' ? 'marble' : (activeArmoryTab === 'pawn' ? 'royal' : 'ivory'))];
+  }
+  const items = ARMORY_CATALOG[activeArmoryTab] || [];
+
+  // Default selected preview item = currently equipped item (or first item)
+  let selId = selectedArmoryPreviewId[activeArmoryTab];
+  if (!selId || !items.some(i => i.id === selId)) {
+    const eqId = prof.equipped[activeArmoryTab];
+    selId = items.some(i => i.id === eqId) ? eqId : (items[0] ? items[0].id : null);
+    selectedArmoryPreviewId[activeArmoryTab] = selId;
+  }
+
+  const curLv = (typeof getLevelInfoFromXp === 'function') ? getLevelInfoFromXp(prof.xp || 0).level : 1;
+  // Exact column count per row matching screenshots: Dice/Pawns/Frames = 4, Boards/Titles = 3
+  const colsPerRow = (activeArmoryTab === 'board' || activeArmoryTab === 'title') ? 3 : 4;
+
+  items.forEach((item, idx) => {
+    const reqLv = Number(item.unlockLevel) || 0;
+    const isUnlocked = prof.unlocked[activeArmoryTab].includes(item.id) || (reqLv > 0 && curLv >= reqLv);
+    const isLevelLocked = reqLv > 0 && !isUnlocked;
+    const isEquipped = prof.equipped[activeArmoryTab] === item.id;
+    const isSelected = selId === item.id;
+    const rarity = getArmoryItemRarity(activeArmoryTab, item);
+    const isAnim = Boolean(item.animated || /\[ANIM\]/i.test(item.name || '') || item.isLegendary);
+
+    const card = document.createElement('div');
+    card.className = `armory-item ${rarity.cls} ${isEquipped ? 'equipped' : ''} ${isSelected ? 'is-selected' : ''} ${isLevelLocked ? 'is-level-locked-card' : ''}`.trim();
+    card.setAttribute('data-item-id', item.id);
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+
+    if (reqLv > 0) {
+      const lvTag = document.createElement('span');
+      lvTag.className = 'armory-fx-tag is-level-tag';
+      lvTag.textContent = `LV ${reqLv}`;
+      card.appendChild(lvTag);
+    } else if (isAnim) {
+      const fxTag = document.createElement('span');
+      fxTag.className = 'armory-fx-tag';
+      fxTag.textContent = item.isLegendary ? 'MYTHIC' : 'FX';
+      card.appendChild(fxTag);
     }
 
     const title = document.createElement('div');
-    title.style.fontSize = '11px';
-    title.style.fontWeight = '800';
-    title.textContent = item.name;
-
-    const actionBtn = document.createElement('button');
-    actionBtn.className = 'canvas-btn btn-xs';
-    actionBtn.style.width = '100%';
-
-    if (isEquipped) {
-      actionBtn.setAttribute('data-btn-style', 'emerald');
-      actionBtn.innerHTML = '<span class="btn-content">EQUIPPED</span>';
-    } else if (isUnlocked) {
-      actionBtn.setAttribute('data-btn-style', 'navy');
-      actionBtn.innerHTML = '<span class="btn-content">EQUIP</span>';
-      actionBtn.addEventListener('click', () => {
-        prof.equipped[activeArmoryTab] = item.id;
-        saveProfileStore();
-        updateLobbyUI();
-        renderArmoryShop();
-      });
-    } else {
-      actionBtn.setAttribute('data-btn-style', 'gold');
-      actionBtn.innerHTML = `<span class="btn-content">${item.price.toLocaleString()}</span>`;
-      actionBtn.addEventListener('click', () => {
-        if (prof.coins >= item.price) {
-          prof.coins -= item.price;
-          prof.unlocked[activeArmoryTab].push(item.id);
-          prof.equipped[activeArmoryTab] = item.id;
-          sfx.coinClink(1);
-          saveProfileStore();
-          const totalUnlocked = (prof.unlocked.dice?.length || 0) + (prof.unlocked.pawn?.length || 0) + (prof.unlocked.board?.length || 0) + (prof.unlocked.frame?.length || 0) + (prof.unlocked.title?.length || 0);
-          if (totalUnlocked >= 6) unlockAchievement('ach_architect');
-          updateLobbyUI();
-          renderArmoryShop();
-        } else {
-          if (typeof window.showRoyalAlert === 'function') {
-            window.showRoyalAlert({
-              type: 'coins',
-              title: 'Insufficient Coins',
-              message: `You need ${item.price.toLocaleString()} coins to unlock ${item.name}. Visit the Treasury to earn more coins.`,
-              primaryLabel: 'Open Treasury',
-              onPrimary: () => window.openScreen?.('modal-treasury'),
-              secondaryLabel: 'Close'
-            });
-          } else {
-            title.textContent = 'Need More Coins!';
-            setTimeout(() => { title.textContent = item.name; }, 1100);
-          }
-        }
-      });
-    }
-
-    if (previewEl) card.appendChild(previewEl);
+    title.className = 'armory-card-title';
+    title.textContent = cleanArmoryItemName(item.name);
     card.appendChild(title);
 
-    if (activeArmoryTab === 'dice' || activeArmoryTab === 'board' || activeArmoryTab === 'pawn') {
-      const actionsRow = document.createElement('div');
-      actionsRow.className = 'armory-card-actions';
+    const mediaWrap = document.createElement('div');
+    mediaWrap.className = 'armory-card-media';
 
-      const previewBtn = document.createElement('button');
-      previewBtn.className = 'canvas-btn btn-xs';
-      previewBtn.setAttribute('data-btn-style', 'navy');
-      previewBtn.innerHTML = `<span class="btn-content">${activeArmoryTab === 'dice' ? 'Preview 6' : 'Preview'}</span>`;
-      previewBtn.addEventListener('click', () => {
-        if (activeArmoryTab === 'dice') openDicePreviewModal(item.id);
-        else if (activeArmoryTab === 'board') openBoardPreviewModal(item.id);
-        else openPawnPreviewModal(item.id);
-      });
-
-      actionsRow.appendChild(previewBtn);
-      actionsRow.appendChild(actionBtn);
-      card.appendChild(actionsRow);
+    if (activeArmoryTab === 'frame') {
+      mediaWrap.innerHTML = typeof getPlayerAvatarHtml === 'function'
+        ? getPlayerAvatarHtml(prof.avatarId || 'sultan', prof.photoURL || '', 42, item.id)
+        : getRoyalAvatarSvg(prof.avatarId || 'sultan', 42);
+    } else if (activeArmoryTab === 'title') {
+      if (item.id !== 'none' && typeof getRoyalTitleBadgeHtml === 'function') {
+        mediaWrap.innerHTML = getRoyalTitleBadgeHtml(item.id, false);
+      } else {
+        mediaWrap.innerHTML = '<span style="padding:4px 7px;border-radius:6px;background:rgba(15,23,42,0.86);border:1px solid #475569;color:#94a3b8;font-size:8.5px;font-weight:900;letter-spacing:0.4px;">NO TITLE</span>';
+      }
+    } else if (activeArmoryTab === 'board') {
+      const preview = document.createElement('canvas');
+      preview.width = 180;
+      preview.height = 180;
+      const pctx = preview.getContext('2d');
+      const thumb = (typeof getRealBoardThumbnailCanvas === 'function') ? getRealBoardThumbnailCanvas(item.id) : null;
+      if (thumb) pctx.drawImage(thumb, 0, 0, 180, 180);
+      else drawMiniatureBoardPreview(pctx, item, 180, 180);
+      mediaWrap.appendChild(preview);
     } else {
-      card.appendChild(actionBtn);
+      const preview = document.createElement('canvas');
+      preview.width = 144;
+      preview.height = 108;
+      preview.style.width = '66px';
+      preview.style.height = '50px';
+      const pctx = preview.getContext('2d');
+      pctx.scale(2, 2);
+      if (activeArmoryTab === 'dice') {
+        drawArmoryDiceThumb(pctx, item);
+      } else {
+        drawArmoryPawnThumb(pctx, item, 36, 33, 45, 15, 14);
+      }
+      mediaWrap.appendChild(preview);
     }
+    card.appendChild(mediaWrap);
+
+    if (isEquipped) {
+      const checkBadge = document.createElement('span');
+      checkBadge.className = 'armory-check-badge';
+      checkBadge.setAttribute('aria-label', 'Equipped');
+      checkBadge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+      card.appendChild(checkBadge);
+    }
+
+    const actionBtn = document.createElement('button');
+    actionBtn.type = 'button';
+    actionBtn.className = 'armory-card-buy-btn';
+    if (isEquipped) {
+      actionBtn.classList.add('is-equipped');
+      actionBtn.textContent = 'EQUIPPED';
+    } else if (isUnlocked) {
+      actionBtn.classList.add('is-equip');
+      actionBtn.textContent = 'EQUIP';
+    } else if (isLevelLocked) {
+      actionBtn.classList.add('is-level-locked');
+      actionBtn.innerHTML = `<svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>LV ${reqLv}</span>`;
+    } else {
+      actionBtn.innerHTML = `<span class="armory-coin-dot">$</span><span>${item.price.toLocaleString()}</span>`;
+    }
+    actionBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectedArmoryPreviewId[activeArmoryTab] = item.id;
+      handleArmoryBuyOrEquip(activeArmoryTab, item);
+    });
+    card.appendChild(actionBtn);
+
+    // Tap ANY card to instantly auto-preview it at the top stage!
+    const onSelectCard = () => {
+      selectedArmoryPreviewId[activeArmoryTab] = item.id;
+      grid.querySelectorAll('.armory-item.is-selected').forEach(el => el.classList.remove('is-selected'));
+      card.classList.add('is-selected');
+      sfx.buttonClick && sfx.buttonClick();
+      updateArmoryLivePreviewStage(activeArmoryTab, item);
+      // Also scroll the top preview stage cleanly into view if scrolled far down
+      const body = document.querySelector('#modal-armory .subscreen-body');
+      if (body && body.scrollTop > 120) {
+        // Keep user scroll position — sticky preview stays visible right at top!
+      }
+    };
+    card.addEventListener('click', onSelectCard);
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onSelectCard();
+      }
+    });
+
     grid.appendChild(card);
+
+    // Add sleek horizontal shelf ledge divider after every full row
+    if ((idx + 1) % colsPerRow === 0 || idx === items.length - 1) {
+      const shelf = document.createElement('div');
+      shelf.className = 'armory-shelf-divider';
+      shelf.setAttribute('aria-hidden', 'true');
+      grid.appendChild(shelf);
+    }
   });
 
+  const activePreviewItem = items.find(i => i.id === selId) || items[0];
+  if (activePreviewItem) {
+    updateArmoryLivePreviewStage(activeArmoryTab, activePreviewItem);
+  }
   refreshAllCanvasButtons();
 }
 
@@ -2536,8 +2896,10 @@ function refreshPreviewModalActionBtn() {
   const prof = getActiveProfile();
   const item = (ARMORY_CATALOG.dice || []).find((d) => d.id === previewModalThemeId);
   if (!item) return;
+  const curLv = (typeof getLevelInfoFromXp === 'function') ? getLevelInfoFromXp(prof.xp || 0).level : 1;
+  const reqLv = Number(item.unlockLevel) || 0;
   const unlockedList = Array.isArray(prof.unlocked?.dice) ? prof.unlocked.dice : ['ivory'];
-  const isUnlocked = unlockedList.includes(item.id);
+  const isUnlocked = unlockedList.includes(item.id) || (reqLv > 0 && curLv >= reqLv);
   const isEquipped = prof.equipped?.dice === item.id;
 
   if (isEquipped) {
@@ -2548,30 +2910,27 @@ function refreshPreviewModalActionBtn() {
     actBtn.setAttribute('data-btn-style', 'navy');
     actBtn.innerHTML = '<span class="btn-content">EQUIP THIS DICE</span>';
     actBtn.onclick = () => {
+      if (!prof.unlocked.dice.includes(item.id)) prof.unlocked.dice.push(item.id);
       prof.equipped.dice = item.id;
       saveProfileStore();
       updateLobbyUI();
       renderArmoryShop();
       refreshPreviewModalActionBtn();
     };
+  } else if (reqLv > 0) {
+    actBtn.setAttribute('data-btn-style', 'slate');
+    actBtn.innerHTML = `<span class="btn-content">🔒 LOCKED • LEVEL ${reqLv}</span>`;
+    actBtn.onclick = () => {
+      document.getElementById('modal-dice-preview')?.classList.remove('open');
+      window.stopDicePreviewAnim?.();
+      openLevelRewardsScreen();
+    };
   } else {
     actBtn.setAttribute('data-btn-style', 'gold');
-    actBtn.innerHTML = `<span class="btn-content">UNLOCK FOR ${item.price.toLocaleString()}</span>`;
+    actBtn.innerHTML = `<span class="btn-content">BUY • ${item.price.toLocaleString()} COINS</span>`;
     actBtn.onclick = () => {
-      if (prof.coins >= item.price) {
-        prof.coins -= item.price;
-        if (!Array.isArray(prof.unlocked.dice)) prof.unlocked.dice = ['ivory'];
-        prof.unlocked.dice.push(item.id);
-        prof.equipped.dice = item.id;
-        sfx.coinClink(1);
-        saveProfileStore();
-        updateLobbyUI();
-        renderArmoryShop();
-        refreshPreviewModalActionBtn();
-      } else {
-        const resEl = document.getElementById('dice-preview-result');
-        if (resEl) resEl.textContent = 'NEED MORE COINS TO UNLOCK!';
-      }
+      handleArmoryBuyOrEquip('dice', item);
+      refreshPreviewModalActionBtn();
     };
   }
   if (typeof refreshAllCanvasButtons === 'function') refreshAllCanvasButtons();
@@ -2722,22 +3081,10 @@ function refreshBoardPreviewActionBtn() {
     };
   } else {
     actBtn.setAttribute('data-btn-style', 'gold');
-    actBtn.innerHTML = `<span class="btn-content">UNLOCK ${item.price.toLocaleString()}</span>`;
+    actBtn.innerHTML = `<span class="btn-content">BUY • ${item.price.toLocaleString()} COINS</span>`;
     actBtn.onclick = () => {
-      if (prof.coins >= item.price) {
-        prof.coins -= item.price;
-        if (!Array.isArray(prof.unlocked.board)) prof.unlocked.board = ['marble'];
-        prof.unlocked.board.push(item.id);
-        prof.equipped.board = item.id;
-        sfx.coinClink(1);
-        saveProfileStore();
-        updateLobbyUI();
-        renderArmoryShop();
-        refreshBoardPreviewActionBtn();
-      } else {
-        const subEl = document.getElementById('board-preview-subtitle');
-        if (subEl) subEl.textContent = 'NEED MORE COINS TO UNLOCK!';
-      }
+      handleArmoryBuyOrEquip('board', item);
+      refreshBoardPreviewActionBtn();
     };
   }
   if (typeof refreshAllCanvasButtons === 'function') refreshAllCanvasButtons();
@@ -2804,8 +3151,10 @@ function refreshPawnPreviewActionBtn() {
   const prof = getActiveProfile();
   const item = (ARMORY_CATALOG.pawn || []).find((p) => p.id === previewPawnId);
   if (!item) return;
+  const curLv = (typeof getLevelInfoFromXp === 'function') ? getLevelInfoFromXp(prof.xp || 0).level : 1;
+  const reqLv = Number(item.unlockLevel) || 0;
   const unlockedList = Array.isArray(prof.unlocked?.pawn) ? prof.unlocked.pawn : ['royal'];
-  const isUnlocked = unlockedList.includes(item.id);
+  const isUnlocked = unlockedList.includes(item.id) || (reqLv > 0 && curLv >= reqLv);
   const isEquipped = prof.equipped?.pawn === item.id;
 
   if (isEquipped) {
@@ -2816,30 +3165,27 @@ function refreshPawnPreviewActionBtn() {
     actBtn.setAttribute('data-btn-style', 'navy');
     actBtn.innerHTML = '<span class="btn-content">EQUIP THIS PAWN</span>';
     actBtn.onclick = () => {
+      if (!prof.unlocked.pawn.includes(item.id)) prof.unlocked.pawn.push(item.id);
       prof.equipped.pawn = item.id;
       saveProfileStore();
       updateLobbyUI();
       renderArmoryShop();
       refreshPawnPreviewActionBtn();
     };
+  } else if (reqLv > 0) {
+    actBtn.setAttribute('data-btn-style', 'slate');
+    actBtn.innerHTML = `<span class="btn-content">🔒 LOCKED • LEVEL ${reqLv}</span>`;
+    actBtn.onclick = () => {
+      document.getElementById('modal-pawn-preview')?.classList.remove('open');
+      window.stopPawnPreviewAnim?.();
+      openLevelRewardsScreen();
+    };
   } else {
     actBtn.setAttribute('data-btn-style', 'gold');
-    actBtn.innerHTML = `<span class="btn-content">UNLOCK FOR ${item.price.toLocaleString()}</span>`;
+    actBtn.innerHTML = `<span class="btn-content">BUY • ${item.price.toLocaleString()} COINS</span>`;
     actBtn.onclick = () => {
-      if (prof.coins >= item.price) {
-        prof.coins -= item.price;
-        if (!Array.isArray(prof.unlocked.pawn)) prof.unlocked.pawn = ['royal'];
-        prof.unlocked.pawn.push(item.id);
-        prof.equipped.pawn = item.id;
-        sfx.coinClink(1);
-        saveProfileStore();
-        updateLobbyUI();
-        renderArmoryShop();
-        refreshPawnPreviewActionBtn();
-      } else {
-        const badge = document.getElementById('pawn-preview-result');
-        if (badge) badge.textContent = 'NEED MORE COINS TO UNLOCK!';
-      }
+      handleArmoryBuyOrEquip('pawn', item);
+      refreshPawnPreviewActionBtn();
     };
   }
   if (typeof refreshAllCanvasButtons === 'function') refreshAllCanvasButtons();
@@ -3018,7 +3364,8 @@ function spinFortuneWheel() {
       wheelSpinning = false;
       const wonCoins = WHEEL_PRIZES[currentSlice];
       prof.coins += wonCoins;
-      prof.xp += 50;
+      if (typeof grantPlayerXp === 'function') grantPlayerXp(50, 'Fortune Wheel', true);
+      else prof.xp = (prof.xp || 0) + 50;
       prof.lastWheelDate = today;
       saveProfileStore();
       updateLobbyUI();
@@ -3525,6 +3872,214 @@ window.openPlayerProfileModal = async function (uid, fallbackObj = {}) {
     }
   }
 };
+
+// ==================== LEVEL 1–100 REWARDS ROAD ====================
+let activeLevelFilter = 'all';
+
+function getNextLevelExclusiveSkin(curLv) {
+  const candidates = [];
+  if (typeof ARMORY_CATALOG !== 'undefined') {
+    ['dice', 'pawn'].forEach(cat => {
+      (ARMORY_CATALOG[cat] || []).forEach(item => {
+        if (item.unlockLevel && item.unlockLevel > curLv) {
+          candidates.push({ category: cat, id: item.id, name: cleanArmoryItemName(item.name), level: item.unlockLevel });
+        }
+      });
+    });
+  }
+  candidates.sort((a, b) => a.level - b.level);
+  return candidates[0] || null;
+}
+
+function renderLevelRewardsScreen() {
+  const prof = getActiveProfile();
+  if (typeof syncLevelExclusiveUnlocks === 'function') syncLevelExclusiveUnlocks(prof);
+  const info = (typeof getLevelInfoFromXp === 'function')
+    ? getLevelInfoFromXp(prof.xp || 0)
+    : { level: 1, maxLevel: 100, xpIntoLevel: 0, xpNeeded: 156, xpPct: 0, isMax: false };
+  const claimedSet = new Set(typeof getClaimedLevelRewards === 'function' ? getClaimedLevelRewards(prof) : []);
+  const unclaimedCount = typeof getUnclaimedLevelRewardsCount === 'function' ? getUnclaimedLevelRewardsCount(prof) : 0;
+
+  const numEl = document.getElementById('lvl-hero-num');
+  const titleEl = document.getElementById('lvl-hero-title');
+  const xpTextEl = document.getElementById('lvl-hero-xp-text');
+  const barFillEl = document.getElementById('lvl-hero-bar-fill');
+  const claimAllBtn = document.getElementById('btn-claim-all-levels');
+  const nextSkinEl = document.getElementById('lvl-hero-next-skin');
+  const listEl = document.getElementById('lvl-road-list');
+
+  if (numEl) numEl.textContent = String(info.level);
+  if (titleEl) titleEl.textContent = info.isMax ? 'MAX LEVEL 100' : `Level ${info.level} / 100`;
+  if (xpTextEl) {
+    xpTextEl.textContent = info.isMax
+      ? 'Maximum Prestige Reached!'
+      : `${info.xpIntoLevel.toLocaleString()} / ${info.xpNeeded.toLocaleString()} XP to Level ${info.level + 1}`;
+  }
+  if (barFillEl) {
+    barFillEl.style.width = `${info.isMax ? 100 : Math.max(info.xpIntoLevel > 0 ? 4 : 0, info.xpPct)}%`;
+  }
+  if (claimAllBtn) {
+    if (unclaimedCount > 0) {
+      claimAllBtn.style.display = 'inline-flex';
+      claimAllBtn.style.alignItems = 'center';
+      claimAllBtn.textContent = `CLAIM ALL (${unclaimedCount})`;
+    } else {
+      claimAllBtn.style.display = 'none';
+    }
+  }
+  if (nextSkinEl) {
+    const nextSk = getNextLevelExclusiveSkin(info.level);
+    if (nextSk) {
+      const levelsLeft = nextSk.level - info.level;
+      nextSkinEl.style.display = 'flex';
+      nextSkinEl.innerHTML = `<span>Next Exclusive ${nextSk.category === 'dice' ? 'Dice' : 'Pawn'}: <strong style="color:#fde047;">${nextSk.name}</strong></span><span style="color:#c4b5fd;white-space:nowrap;">LV ${nextSk.level} (${levelsLeft} left)</span>`;
+    } else {
+      nextSkinEl.style.display = 'flex';
+      nextSkinEl.innerHTML = `<span style="color:#86efac;">All 10 Exclusive Level Skins Unlocked!</span><span style="color:#fde047;">100/100</span>`;
+    }
+  }
+
+  document.querySelectorAll('.lvl-filter-btn').forEach(btn => {
+    btn.classList.toggle('active', (btn.getAttribute('data-lfilter') || 'all') === activeLevelFilter);
+  });
+
+  if (!listEl) return;
+  listEl.innerHTML = '';
+
+  const maxLv = (typeof MAX_PLAYER_LEVEL === 'number') ? MAX_PLAYER_LEVEL : 100;
+  let rendered = 0;
+  const frag = document.createDocumentFragment();
+
+  for (let lv = 2; lv <= maxLv; lv++) {
+    const def = (typeof getLevelRewardDef === 'function')
+      ? getLevelRewardDef(lv)
+      : { level: lv, coins: 250 + lv * 75, skins: [], isMilestone: lv % 10 === 0 };
+    const isClaimed = claimedSet.has(lv);
+    const isReached = info.level >= lv;
+    const isReady = isReached && !isClaimed;
+
+    if (activeLevelFilter === 'skins' && def.skins.length === 0) continue;
+    if (activeLevelFilter === 'claimable' && !isReady) continue;
+
+    rendered++;
+    const row = document.createElement('div');
+    row.className = `lvl-reward-row ${def.isMilestone ? 'is-milestone' : ''} ${isReady ? 'is-ready' : ''} ${isClaimed ? 'is-claimed' : ''}`.trim();
+
+    const badge = document.createElement('div');
+    badge.className = 'lvl-row-badge';
+    badge.innerHTML = `<span>LVL</span><span>${lv}</span>`;
+    row.appendChild(badge);
+
+    const meta = document.createElement('div');
+    meta.className = 'lvl-row-info';
+
+    const rTitle = document.createElement('div');
+    rTitle.className = 'lvl-row-title';
+    rTitle.textContent = lv === 100
+      ? `GRAND MASTER • +${def.coins.toLocaleString()} Coins`
+      : (def.skins.length > 0 ? `Exclusive Unlock • +${def.coins.toLocaleString()} Coins` : `+${def.coins.toLocaleString()} Coins`);
+    meta.appendChild(rTitle);
+
+    const reqStepXp = (typeof getXpNeededForLevel === 'function') ? getXpNeededForLevel(lv - 1) : 250;
+    const rSub = document.createElement('div');
+    rSub.className = 'lvl-row-sub';
+    rSub.textContent = `${reqStepXp.toLocaleString()} XP needed for Lv ${lv}${lv % 10 === 0 ? ' • Milestone Bonus' : ''}`;
+    meta.appendChild(rSub);
+
+    if (def.skins.length > 0) {
+      const skinRow = document.createElement('div');
+      skinRow.className = 'lvl-row-skins';
+      def.skins.forEach(sk => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'lvl-skin-chip';
+        chip.title = `Preview ${cleanArmoryItemName(sk.name)} in Armory`;
+
+        const cv = document.createElement('canvas');
+        cv.width = 72;
+        cv.height = 54;
+        const cctx = cv.getContext('2d');
+        const catalogItem = (ARMORY_CATALOG[sk.category] || []).find(i => i.id === sk.id);
+        if (catalogItem) {
+          if (sk.category === 'dice' && typeof drawArmoryDiceThumb === 'function') {
+            drawArmoryDiceThumb(cctx, catalogItem);
+          } else if (sk.category === 'pawn' && typeof drawArmoryPawnThumb === 'function') {
+            drawArmoryPawnThumb(cctx, catalogItem, 36, 33, 45, 15, 14);
+          }
+        }
+        chip.appendChild(cv);
+
+        const lbl = document.createElement('span');
+        lbl.textContent = `${sk.category === 'dice' ? 'Dice' : 'Pawn'}: ${cleanArmoryItemName(sk.name)}`;
+        chip.appendChild(lbl);
+
+        chip.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+          activeArmoryTab = sk.category;
+          selectedArmoryPreviewId[sk.category] = sk.id;
+          renderArmoryShop();
+          window.openScreen?.('modal-armory');
+        });
+        skinRow.appendChild(chip);
+      });
+      meta.appendChild(skinRow);
+    }
+
+    row.appendChild(meta);
+
+    const act = document.createElement('div');
+    act.className = 'lvl-row-action';
+    if (isClaimed) {
+      const pill = document.createElement('span');
+      pill.className = 'lvl-status-pill claimed';
+      pill.textContent = 'CLAIMED';
+      act.appendChild(pill);
+    } else if (isReady) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'lvl-claim-btn';
+      btn.textContent = 'CLAIM';
+      btn.addEventListener('click', () => {
+        if (typeof claimLevelReward === 'function') claimLevelReward(lv);
+      });
+      act.appendChild(btn);
+    } else {
+      const pill = document.createElement('span');
+      pill.className = 'lvl-status-pill';
+      pill.textContent = `LV ${lv}`;
+      act.appendChild(pill);
+    }
+    row.appendChild(act);
+    frag.appendChild(row);
+  }
+
+  if (rendered === 0) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'text-align:center;padding:28px 16px;color:#94a3b8;font-size:12px;font-weight:700;';
+    empty.textContent = activeLevelFilter === 'claimable'
+      ? 'No unclaimed level rewards yet. Play matches to earn XP and level up!'
+      : 'No rewards match this filter.';
+    frag.appendChild(empty);
+  }
+
+  listEl.appendChild(frag);
+}
+
+function openLevelRewardsScreen() {
+  renderLevelRewardsScreen();
+  window.openScreen?.('modal-levels');
+  // Smooth scroll to the first unclaimed row or current next level
+  setTimeout(() => {
+    const listEl = document.getElementById('lvl-road-list');
+    if (!listEl) return;
+    const target = listEl.querySelector('.lvl-reward-row.is-ready') || listEl.querySelector('.lvl-reward-row:not(.is-claimed)');
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 180);
+}
+
+window.renderLevelRewardsScreen = renderLevelRewardsScreen;
+window.openLevelRewardsScreen = openLevelRewardsScreen;
 
 // ==================== 3-STEP WELCOME TOUR CONTROLLER ====================
 const WELCOME_TOUR_STEPS = [

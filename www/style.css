@@ -1782,13 +1782,234 @@ canvas#ludo-board {
   letter-spacing: 0.45px;
 }
 
-.armory-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
+.armory-shop-box {
+  gap: 10px;
+  padding: 10px 8px 18px;
+  max-width: 540px;
+  width: 100%;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 
-.armory-item, .quest-card, .profile-row {
+/* Pinned Live Preview Stage at Top of Shop */
+.armory-live-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(16, 38, 78, 0.96) 0%, rgba(8, 18, 42, 0.98) 65%, rgba(28, 19, 58, 0.96) 100%);
+  border: 1.5px solid rgba(245, 185, 50, 0.58);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 240, 170, 0.18);
+  position: sticky;
+  top: 0;
+  z-index: 12;
+}
+
+.armory-live-preview-visual {
+  width: 88px;
+  height: 88px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 42%, rgba(56, 189, 248, 0.24) 0%, rgba(5, 12, 30, 0.92) 78%);
+  border: 1.5px solid rgba(125, 211, 252, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.14s ease;
+}
+.armory-live-preview-visual:active {
+  transform: scale(0.95);
+}
+.armory-live-preview-visual canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.armory-live-preview-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.armory-live-preview-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.armory-rarity-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  background: rgba(56, 189, 248, 0.22);
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  color: #bae6fd;
+}
+.armory-rarity-tag.tier-rare {
+  background: rgba(37, 99, 235, 0.28);
+  border-color: #60a5fa;
+  color: #dbeafe;
+}
+.armory-rarity-tag.tier-legendary {
+  background: linear-gradient(90deg, rgba(147, 51, 234, 0.5), rgba(217, 119, 6, 0.45));
+  border-color: #fde047;
+  color: #fef08a;
+}
+
+.armory-live-preview-cat {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+
+.armory-live-preview-name {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 900;
+  color: #fff6cc;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.armory-live-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.armory-stage-buy-btn {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid #fff3b0;
+  background: linear-gradient(180deg, #ffe066 0%, #f59e0b 55%, #b45309 100%);
+  color: #2c1300;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 900;
+  letter-spacing: 0.35px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #78350f, 0 6px 14px rgba(245, 158, 11, 0.36);
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+.armory-stage-buy-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #78350f;
+}
+.armory-stage-buy-btn.is-equip {
+  border-color: #93c5fd;
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 60%, #075985 100%);
+  color: #ffffff;
+  box-shadow: 0 3px 0 #0c4a6e, 0 6px 12px rgba(2, 132, 199, 0.32);
+}
+.armory-stage-buy-btn.is-equipped {
+  border-color: #86efac;
+  background: linear-gradient(180deg, #34d399 0%, #059669 65%, #065f46 100%);
+  color: #ffffff;
+  box-shadow: 0 3px 0 #064e3b;
+  cursor: default;
+}
+
+.armory-stage-full-btn {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(148, 163, 184, 0.55);
+  background: linear-gradient(180deg, rgba(30, 58, 110, 0.96), rgba(15, 30, 62, 0.98));
+  color: #e2e8f0;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 3px 0 #091124;
+}
+.armory-stage-full-btn svg {
+  width: 13px;
+  height: 13px;
+}
+.armory-stage-full-btn:active {
+  transform: translateY(2px);
+}
+
+/* Category Shelf Ribbon (matching reference sequence header) */
+.armory-section-ribbon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  margin: 2px auto 0;
+  width: 100%;
+  max-width: 240px;
+  background: linear-gradient(180deg, rgba(245, 185, 50, 0.25), rgba(15, 34, 72, 0.95));
+  border: 1.5px solid rgba(245, 185, 50, 0.6);
+  border-radius: 8px;
+  color: #fff3b0;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+}
+
+/* EXACT SCREENSHOT ROW SEQUENCES: Dice/Pawns/Frames = 4 per row, Boards/Titles = 3 per row */
+.armory-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 6px;
+  width: 100%;
+  padding-top: 2px;
+}
+.armory-grid[data-armory-tab="dice"],
+.armory-grid[data-armory-tab="pawn"],
+.armory-grid[data-armory-tab="frame"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.armory-grid[data-armory-tab="board"],
+.armory-grid[data-armory-tab="title"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 8px;
+}
+
+.armory-shelf-divider {
+  grid-column: 1 / -1;
+  height: 5px;
+  margin: 0 -2px 2px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(245, 185, 50, 0.32) 0%, rgba(15, 36, 74, 0.92) 55%, rgba(0, 0, 0, 0.48) 100%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.quest-card, .profile-row {
   background: rgba(7, 13, 30, 0.8);
   border: 1.5px solid rgba(255, 255, 255, 0.14);
   border-radius: 13px;
@@ -1796,16 +2017,192 @@ canvas#ludo-board {
 }
 
 .armory-item {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 5px 4px 6px;
+  border-radius: 11px;
   text-align: center;
+  cursor: pointer;
+  background: linear-gradient(180deg, #1f557d 0%, #143658 58%, #0e2440 100%);
+  border: 1.5px solid rgba(125, 211, 252, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 10px rgba(0, 0, 0, 0.38);
+  transition: transform 0.12s ease, border-color 0.15s ease;
+  min-width: 0;
+  overflow: visible;
+}
+.armory-item:active {
+  transform: scale(0.96);
+}
+.armory-item.tier-rare {
+  background: linear-gradient(180deg, #2b4a8c 0%, #1b3163 58%, #101f44 100%);
+  border-color: rgba(96, 165, 250, 0.56);
+}
+.armory-item.tier-legendary {
+  background: linear-gradient(180deg, #5d328f 0%, #3a2066 56%, #1f133e 100%);
+  border-color: rgba(245, 185, 50, 0.65);
 }
 
-.armory-item.equipped, .profile-row.active-prof {
+.armory-item.is-selected {
+  border-color: #fde047;
+  box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.55), 0 6px 14px rgba(0, 0, 0, 0.5);
+}
+
+.armory-item.equipped {
+  border-color: #67e8f9;
+  box-shadow: 0 0 0 2px rgba(103, 232, 249, 0.52), 0 0 14px rgba(56, 189, 248, 0.38);
+}
+.armory-item.equipped.is-selected {
+  border-color: #fde047;
+  box-shadow: 0 0 0 2px #67e8f9, 0 0 0 3.5px rgba(253, 224, 71, 0.65);
+}
+
+.profile-row.active-prof {
   border-color: var(--gold-mid);
   box-shadow: 0 0 12px rgba(245, 185, 50, 0.35);
+}
+
+.armory-fx-tag {
+  position: absolute;
+  top: -5px;
+  left: 4px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #f59e0b, #ec4899);
+  color: #ffffff;
+  font-size: 7.5px;
+  font-weight: 900;
+  letter-spacing: 0.35px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.armory-check-badge {
+  position: absolute;
+  right: -5px;
+  bottom: 24px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  border: 2px solid #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.55);
+  z-index: 4;
+  pointer-events: none;
+}
+.armory-check-badge svg {
+  width: 11px;
+  height: 11px;
+}
+
+.armory-card-title {
+  width: 100%;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #f8fafc;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 1px;
+}
+.armory-grid[data-armory-tab="board"] .armory-card-title {
+  font-size: 10.5px;
+}
+
+.armory-card-media {
+  width: 100%;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: rgba(5, 12, 28, 0.34);
+  overflow: visible;
+  padding: 2px;
+}
+.armory-grid[data-armory-tab="board"] .armory-card-media {
+  height: 92px;
+  padding: 3px;
+  overflow: hidden;
+}
+.armory-card-media canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 6px;
+}
+.armory-grid[data-armory-tab="board"] .armory-card-media canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 7px;
+}
+
+.armory-card-buy-btn {
+  width: 100%;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 7px;
+  border: 1.2px solid #fff3b0;
+  background: linear-gradient(180deg, #ffe066 0%, #f59e0b 60%, #b45309 100%);
+  color: #2c1300;
+  font-family: var(--font-sans);
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #78350f;
+  white-space: nowrap;
+}
+.armory-card-buy-btn:active {
+  transform: translateY(1.5px);
+  box-shadow: none;
+}
+.armory-card-buy-btn.is-equip {
+  border-color: #93c5fd;
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 68%, #075985 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 0 #0c4a6e;
+}
+.armory-card-buy-btn.is-equipped {
+  border-color: #86efac;
+  background: linear-gradient(180deg, #34d399 0%, #059669 70%, #065f46 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 0 #064e3b;
+}
+.armory-grid[data-armory-tab="board"] .armory-card-buy-btn,
+.armory-grid[data-armory-tab="title"] .armory-card-buy-btn {
+  height: 27px;
+  font-size: 10.5px;
+}
+.armory-coin-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 35% 30%, #fff7b8, #f59e0b 65%, #92400e 100%);
+  border: 1px solid #78350f;
+  color: #78350f;
+  font-size: 7px;
+  font-weight: 900;
+  line-height: 1;
+  flex-shrink: 0;
 }
 
 .quest-card {
@@ -3925,10 +4322,13 @@ body.in-active-game .imperial-bottom-nav {
   border: 1.5px solid rgba(245, 184, 46, 0.42);
 }
 
-/* Full-screen Armory grid feels spacious on tablets & phones */
+/* Keep exact row sequence across phones & tablets (Dice/Pawns/Frames: 4, Boards/Titles: 3) */
 @media (min-width: 560px) {
+  #modal-armory.sub-screen .armory-shop-box {
+    padding: 12px 14px 20px;
+  }
   #modal-armory.sub-screen .armory-grid {
-    grid-template-columns: repeat(3, 1fr);
+    gap: 10px 8px;
   }
 }
 
@@ -3999,4 +4399,340 @@ body.in-active-game .imperial-bottom-nav {
 
 .royal-alert-actions .canvas-btn {
   flex: 1;
+}
+
+
+/* ==================== LEVEL 1-100 REWARDS ROAD & LEVEL-LOCKED SKINS ==================== */
+.lvl-tag {
+  cursor: pointer;
+}
+.xp-row {
+  cursor: pointer;
+}
+.lvl-notif-dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ef4444, #b91c1c);
+  border: 1.5px solid #ffffff;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  z-index: 6;
+  pointer-events: none;
+}
+
+.armory-fx-tag.is-level-tag {
+  background: linear-gradient(90deg, #7c3aed, #2563eb);
+  border: 1px solid rgba(253, 224, 71, 0.72);
+  color: #fef08a;
+}
+
+.armory-card-buy-btn.is-level-locked,
+.armory-stage-buy-btn.is-level-locked {
+  border-color: rgba(196, 181, 253, 0.72);
+  background: linear-gradient(180deg, #5b21b6 0%, #3b0764 70%, #240440 100%);
+  color: #fef08a;
+  box-shadow: 0 2px 0 #1a032e;
+}
+
+.lvl-road-box {
+  max-width: 540px;
+  width: 100%;
+  gap: 10px;
+  padding: 10px 10px 24px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.lvl-hero-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 14px 12px;
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(22, 48, 96, 0.96) 0%, rgba(12, 24, 54, 0.98) 65%, rgba(48, 22, 86, 0.96) 100%);
+  border: 1.5px solid rgba(245, 185, 50, 0.65);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 244, 184, 0.22);
+}
+
+.lvl-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lvl-hero-badge {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 900;
+  color: #2d1400;
+  background: linear-gradient(180deg, #fff3b0 0%, #f59e0b 58%, #b45309 100%);
+  border: 2px solid #fffbeb;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.45);
+}
+
+.lvl-hero-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.lvl-hero-eyebrow {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.7px;
+  color: #fde68a;
+  opacity: 0.9;
+}
+
+.lvl-hero-title {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.15;
+}
+
+.lvl-hero-xp-text {
+  font-size: 11px;
+  font-weight: 800;
+  color: #93c5fd;
+  margin-top: 2px;
+}
+
+.lvl-claim-all-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid #fff3b0;
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 70%, #14532d 100%);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 3px 0 #052e16;
+  white-space: nowrap;
+}
+.lvl-claim-all-btn:active {
+  transform: translateY(1.5px);
+}
+
+.lvl-hero-bar-track {
+  width: 100%;
+  height: 11px;
+  border-radius: 999px;
+  background: rgba(5, 12, 28, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.lvl-hero-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8 0%, #f59e0b 65%, #fde047 100%);
+  transition: width 0.35s ease;
+}
+
+.lvl-hero-next-skin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: rgba(7, 15, 34, 0.72);
+  border: 1px solid rgba(196, 181, 253, 0.32);
+  font-size: 11px;
+  font-weight: 800;
+  color: #e9d5ff;
+}
+
+.lvl-filter-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.lvl-filter-btn {
+  height: 32px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(148, 163, 184, 0.38);
+  background: rgba(12, 26, 56, 0.88);
+  color: #cbd5e1;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.lvl-filter-btn.active {
+  border-color: #fde047;
+  background: linear-gradient(180deg, #f5b932, #b45309);
+  color: #2d1400;
+  font-weight: 900;
+}
+
+.lvl-road-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.lvl-reward-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(14, 30, 62, 0.92), rgba(8, 18, 38, 0.96));
+  border: 1.5px solid rgba(148, 163, 184, 0.22);
+}
+.lvl-reward-row.is-milestone {
+  background: linear-gradient(135deg, rgba(58, 28, 102, 0.92), rgba(18, 28, 62, 0.96));
+  border-color: rgba(245, 185, 50, 0.56);
+}
+.lvl-reward-row.is-ready {
+  border-color: #4ade80;
+  box-shadow: 0 0 14px rgba(74, 222, 128, 0.24);
+}
+.lvl-reward-row.is-claimed {
+  opacity: 0.72;
+}
+
+.lvl-row-badge {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 36, 74, 0.96);
+  border: 1.5px solid rgba(125, 211, 252, 0.45);
+  color: #e0f2fe;
+  font-weight: 900;
+  line-height: 1;
+}
+.lvl-row-badge span:first-child {
+  font-size: 7.5px;
+  letter-spacing: 0.5px;
+  opacity: 0.8;
+}
+.lvl-row-badge span:last-child {
+  font-size: 15px;
+  margin-top: 2px;
+}
+.lvl-reward-row.is-milestone .lvl-row-badge {
+  background: linear-gradient(180deg, #fde047, #b45309);
+  border-color: #fffbeb;
+  color: #2d1400;
+}
+
+.lvl-row-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lvl-row-title {
+  font-size: 12px;
+  font-weight: 900;
+  color: #fff6cc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lvl-row-sub {
+  font-size: 10px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.lvl-row-skins {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.lvl-skin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px 2px 3px;
+  border-radius: 7px;
+  background: rgba(91, 33, 182, 0.55);
+  border: 1px solid rgba(253, 224, 71, 0.55);
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #fef08a;
+  cursor: pointer;
+}
+.lvl-skin-chip canvas {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+.lvl-row-action {
+  flex-shrink: 0;
+}
+.lvl-claim-btn {
+  min-width: 68px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1.5px solid #bbf7d0;
+  background: linear-gradient(180deg, #4ade80, #16a34a);
+  color: #052e16;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #052e16;
+}
+.lvl-claim-btn:active {
+  transform: translateY(1.5px);
+}
+.lvl-status-pill {
+  min-width: 68px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #94a3b8;
+}
+.lvl-status-pill.claimed {
+  background: rgba(6, 78, 59, 0.55);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #86efac;
 }

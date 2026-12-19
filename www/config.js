@@ -94,6 +94,77 @@ const RANK_TIERS = [
 function getRankTier(trophies = 0) {
   const t = Number(trophies) || 0;
   return RANK_TIERS.find(r => t >= r.min) || RANK_TIERS[RANK_TIERS.length - 1];
+}
+
+const MAX_PLAYER_LEVEL = 100;
+
+// Smooth escalating XP curve: every level gradually takes longer (Lv 1->2: 156 XP ... Lv 99->100: 38,572 XP)
+function getXpNeededForLevel(level) {
+  const lv = Math.max(1, Math.min(MAX_PLAYER_LEVEL - 1, Math.floor(Number(level) || 1)));
+  return Math.round(120 + lv * 32 + Math.pow(lv, 2) * 3.6);
+}
+
+function getTotalXpForLevel(targetLevel) {
+  const target = Math.max(1, Math.min(MAX_PLAYER_LEVEL, Math.floor(Number(targetLevel) || 1)));
+  let total = 0;
+  for (let lv = 1; lv < target; lv++) total += getXpNeededForLevel(lv);
+  return total;
+}
+
+function getLevelInfoFromXp(totalXp) {
+  const xp = Math.max(0, Math.floor(Number(totalXp) || 0));
+  let level = 1;
+  let remaining = xp;
+  while (level < MAX_PLAYER_LEVEL) {
+    const need = getXpNeededForLevel(level);
+    if (remaining < need) {
+      return {
+        level,
+        maxLevel: MAX_PLAYER_LEVEL,
+        xpIntoLevel: remaining,
+        xpNeeded: need,
+        xpPct: Math.min(100, Math.round((remaining / need) * 100)),
+        totalXp: xp,
+        isMax: false
+      };
+    }
+    remaining -= need;
+    level++;
+  }
+  return {
+    level: MAX_PLAYER_LEVEL,
+    maxLevel: MAX_PLAYER_LEVEL,
+    xpIntoLevel: 0,
+    xpNeeded: 0,
+    xpPct: 100,
+    totalXp: xp,
+    isMax: true
+  };
+}
+
+function getLevelRewardDef(level) {
+  const lv = Math.max(2, Math.min(MAX_PLAYER_LEVEL, Math.floor(Number(level) || 2)));
+  let coins = 250 + lv * 75;
+  if (lv % 10 === 0) coins += 1500;
+  else if (lv % 5 === 0) coins += 500;
+  if (lv === 100) coins = 25000;
+
+  const skins = [];
+  if (typeof ARMORY_CATALOG !== 'undefined') {
+    ['dice', 'pawn'].forEach(cat => {
+      (ARMORY_CATALOG[cat] || []).forEach(item => {
+        if (item.unlockLevel === lv) {
+          skins.push({ category: cat, id: item.id, name: item.name });
+        }
+      });
+    });
+  }
+  return {
+    level: lv,
+    coins,
+    skins,
+    isMilestone: skins.length > 0 || lv % 10 === 0
+  };
 }
 
 const ARMORY_CATALOG = {
@@ -102,7 +173,7 @@ const ARMORY_CATALOG = {
     { id: 'obsidian', name: 'Obsidian Gold', price: 1200, bg: '#0f172a', pip: '#f5b932', aura: '#f5b932', spark: '#fff0a6' },
     { id: 'jade', name: 'Emerald Jade', price: 2500, bg: '#065f46', pip: '#fffbeb', aura: '#34d399', spark: '#a7f3d0' },
     { id: 'crimson', name: 'Imperial Ruby', price: 100, bg: '#991b1b', pip: '#fff3b0', aura: '#f87171', spark: '#fecaca' },
-    { id: 'plasma', name: 'Dragon Plasma [ANIM]', price: 100, bg: '#2e1065', pip: '#f0abfc', aura: '#d946ef', spark: '#f5d0fe' },
+    { id: 'plasma', name: 'Dragon Plasma [ANIM]', price: 0, unlockLevel: 10, bg: '#2e1065', pip: '#f0abfc', aura: '#d946ef', spark: '#f5d0fe' },
     { id: 'neon', name: 'Cyber Neon [ANIM]', price: 100, bg: '#042f2e', pip: '#22d3ee', aura: '#06b6d4', spark: '#a5f3fc' },
     { id: 'inferno', name: 'Solar Inferno [ANIM]', price: 100, bg: '#7c2d12', pip: '#fef08a', aura: '#f97316', spark: '#fde047' },
     { id: 'frost', name: 'Celestial Frost [ANIM]', price: 100, bg: '#0c4a6e', pip: '#ffffff', aura: '#38bdf8', spark: '#e0f2fe' },
@@ -119,13 +190,13 @@ const ARMORY_CATALOG = {
     { id: 'thunder_zeus', name: 'Thunder Zeus', price: 4500, bg: '#fde047', pip: '#1e1b4b', aura: '#fef08a', spark: '#38bdf8', isLegendary: true },
     { id: 'shadow_samurai', name: 'Shadow Samurai', price: 4800, bg: '#e11d48', pip: '#1f0409', aura: '#fb7185', spark: '#e11d48', isLegendary: true },
     { id: 'royal_diamond', name: 'Royal Diamond', price: 5200, bg: '#bae6fd', pip: '#1e3a8a', aura: '#ffffff', spark: '#7dd3fc', isLegendary: true },
-    { id: 'emerald_cobra', name: 'Emerald Cobra', price: 4600, bg: '#22c55e', pip: '#052e16', aura: '#bef264', spark: '#22c55e', isLegendary: true },
-    { id: 'cosmic_nebula', name: 'Cosmic Nebula', price: 5000, bg: '#a855f7', pip: '#2e1065', aura: '#e879f9', spark: '#38bdf8', isLegendary: true },
+    { id: 'emerald_cobra', name: 'Emerald Cobra', price: 0, unlockLevel: 25, bg: '#22c55e', pip: '#052e16', aura: '#bef264', spark: '#22c55e', isLegendary: true },
+    { id: 'cosmic_nebula', name: 'Cosmic Nebula', price: 0, unlockLevel: 45, bg: '#a855f7', pip: '#2e1065', aura: '#e879f9', spark: '#38bdf8', isLegendary: true },
     { id: 'pharaoh_scarab', name: 'Pharaoh Scarab', price: 5000, bg: '#eab308', pip: '#134e4a', aura: '#facc15', spark: '#2dd4bf', isLegendary: true },
     { id: 'sakura_kitsune', name: 'Sakura Kitsune', price: 5400, bg: '#fbcfe8', pip: '#9d174d', aura: '#fbcfe8', spark: '#f472b6', isLegendary: true },
     { id: 'artist_paint', name: 'Artist Paint', price: 4800, bg: '#ffe6f7', pip: '#ff1e56', aura: '#ff2e93', spark: '#00f2fe', isLegendary: true },
-    { id: 'glacial_wolf', name: 'Glacial Wolf', price: 5200, bg: '#7dd3fc', pip: '#0c4a6e', aura: '#67e8f9', spark: '#38bdf8', isLegendary: true },
-    { id: 'imperial_lion', name: 'Imperial Lion', price: 6000, bg: '#f59e0b', pip: '#7c2d12', aura: '#ffd700', spark: '#ff7700', isLegendary: true },
+    { id: 'glacial_wolf', name: 'Glacial Wolf', price: 0, unlockLevel: 70, bg: '#7dd3fc', pip: '#0c4a6e', aura: '#67e8f9', spark: '#38bdf8', isLegendary: true },
+    { id: 'imperial_lion', name: 'Imperial Lion', price: 0, unlockLevel: 100, bg: '#f59e0b', pip: '#7c2d12', aura: '#ffd700', spark: '#ff7700', isLegendary: true },
     { id: 'cyber_mecha', name: 'Cyber Mecha', price: 5600, bg: '#10b981', pip: '#022c22', aura: '#34d399', spark: '#10b981', isLegendary: true }
   ],
   pawn: [
@@ -133,20 +204,20 @@ const ARMORY_CATALOG = {
     { id: 'gem', name: 'Crown Diamond', price: 1500 },
     { id: 'knight', name: 'Heraldic Star', price: 3000 },
     { id: 'classic_pawn', name: 'Imperial Classic Pawn', price: 2200 },
-    { id: 'astral_pawn', name: 'Astral Zodiac Pawn', price: 2600 },
+    { id: 'astral_pawn', name: 'Astral Zodiac Pawn', price: 0, unlockLevel: 15 },
     { id: 'cyber_pawn', name: 'Cybernetic Mech Pawn', price: 2900 },
     { id: 'ocean_pawn', name: 'Atlantis Ocean Pawn', price: 3100 },
     { id: 'phoenix_pawn', name: 'Solar Phoenix [ANIM]', price: 4200, diceId: 'solar_phoenix', isLegendary: true },
     { id: 'zeus_pawn', name: 'Thunder Zeus [ANIM]', price: 4200, diceId: 'thunder_zeus', isLegendary: true },
     { id: 'samurai_pawn', name: 'Shadow Samurai [ANIM]', price: 4500, diceId: 'shadow_samurai', isLegendary: true },
     { id: 'diamond_pawn', name: 'Royal Diamond [ANIM]', price: 4800, diceId: 'royal_diamond', isLegendary: true },
-    { id: 'cobra_pawn', name: 'Emerald Cobra [ANIM]', price: 4400, diceId: 'emerald_cobra', isLegendary: true },
-    { id: 'nebula_pawn', name: 'Cosmic Nebula [ANIM]', price: 4600, diceId: 'cosmic_nebula', isLegendary: true },
+    { id: 'cobra_pawn', name: 'Emerald Cobra [ANIM]', price: 0, unlockLevel: 30, diceId: 'emerald_cobra', isLegendary: true },
+    { id: 'nebula_pawn', name: 'Cosmic Nebula [ANIM]', price: 0, unlockLevel: 50, diceId: 'cosmic_nebula', isLegendary: true },
     { id: 'scarab_pawn', name: 'Pharaoh Scarab [ANIM]', price: 4600, diceId: 'pharaoh_scarab', isLegendary: true },
     { id: 'kitsune_pawn', name: 'Sakura Kitsune [ANIM]', price: 5000, diceId: 'sakura_kitsune', isLegendary: true },
     { id: 'artist_pawn', name: 'Artist Paint [ANIM]', price: 4500, diceId: 'artist_paint', isLegendary: true },
-    { id: 'wolf_pawn', name: 'Glacial Wolf [ANIM]', price: 4800, diceId: 'glacial_wolf', isLegendary: true },
-    { id: 'lion_pawn', name: 'Imperial Lion [ANIM]', price: 5500, diceId: 'imperial_lion', isLegendary: true },
+    { id: 'wolf_pawn', name: 'Glacial Wolf [ANIM]', price: 0, unlockLevel: 75, diceId: 'glacial_wolf', isLegendary: true },
+    { id: 'lion_pawn', name: 'Imperial Lion [ANIM]', price: 0, unlockLevel: 100, diceId: 'imperial_lion', isLegendary: true },
     { id: 'mecha_pawn', name: 'Cyber Mecha [ANIM]', price: 5200, diceId: 'cyber_mecha', isLegendary: true }
   ],
   board: [

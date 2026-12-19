@@ -743,7 +743,8 @@
                 <path d="M11 11.5L10 6.5L14.5 9L18 5.5L21.5 9L26 6.5L25 11.5H11Z" fill="#ffd447" stroke="#92400e" stroke-width="1"/>
               </svg>
             </div>
-            <span class="lvl-tag" id="pill-level">LVL 1</span>
+            <span class="lvl-tag" id="pill-level" role="button" tabindex="0" title="Level Rewards (Lv 1–100)">LVL 1</span>
+            <span class="lvl-notif-dot" id="level-notif-dot" style="display:none;">0</span>
           </div>
 
           <div class="profile-ribbon-box">
@@ -1772,9 +1773,14 @@
       <div class="modal-box">
         <div class="modal-header">
           <span class="modal-title">Bounties, Season &amp; Vault</span>
-          <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-quests">
-            <span class="btn-content">Close</span>
-          </button>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button type="button" class="canvas-btn btn-xs" data-btn-style="gold" id="btn-open-levels-from-quests">
+              <span class="btn-content">Levels 100</span>
+            </button>
+            <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-quests">
+              <span class="btn-content">Close</span>
+            </button>
+          </div>
         </div>
         <div class="btn-row-3">
           <button class="canvas-btn btn-sm quest-tab" data-btn-style="gold" data-qtab="quests">
@@ -1788,6 +1794,46 @@
           </button>
         </div>
         <div id="quests-vault-container" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LEVEL 1-100 REWARDS ROAD FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-levels">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">LEVEL REWARDS</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
+      </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box lvl-road-box">
+        <section class="lvl-hero-card" id="lvl-hero-card">
+          <div class="lvl-hero-top">
+            <div class="lvl-hero-badge" id="lvl-hero-num">1</div>
+            <div class="lvl-hero-meta">
+              <div class="lvl-hero-eyebrow">ROYAL LEVEL PROGRESS • MAX 100</div>
+              <div class="lvl-hero-title" id="lvl-hero-title">Level 1 / 100</div>
+              <div class="lvl-hero-xp-text" id="lvl-hero-xp-text">0 / 156 XP</div>
+            </div>
+            <button type="button" class="lvl-claim-all-btn" id="btn-claim-all-levels" style="display:none;">CLAIM ALL</button>
+          </div>
+          <div class="lvl-hero-bar-track">
+            <div class="lvl-hero-bar-fill" id="lvl-hero-bar-fill" style="width:0%;"></div>
+          </div>
+          <div class="lvl-hero-next-skin" id="lvl-hero-next-skin"></div>
+        </section>
+
+        <div class="lvl-filter-row">
+          <button type="button" class="lvl-filter-btn active" data-lfilter="all">All (2–100)</button>
+          <button type="button" class="lvl-filter-btn" data-lfilter="skins">Exclusive Skins</button>
+          <button type="button" class="lvl-filter-btn" data-lfilter="claimable">Ready to Claim</button>
+        </div>
+
+        <div class="lvl-road-list" id="lvl-road-list"></div>
       </div>
     </div>
   </div>
@@ -1964,13 +2010,7 @@
       </button>
     </header>
     <div class="subscreen-body">
-      <div class="modal-box">
-        <div class="modal-header">
-          <span class="modal-title">Royal Armory &amp; Skins</span>
-          <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-armory">
-            <span class="btn-content">Done</span>
-          </button>
-        </div>
+      <div class="modal-box armory-shop-box">
         <div class="armory-tabs-row">
           <button class="canvas-btn btn-xs armory-tab" data-btn-style="gold" data-tab="dice">
             <span class="btn-content">Dice</span>
@@ -1988,7 +2028,33 @@
             <span class="btn-content">Titles</span>
           </button>
         </div>
-        <div class="armory-grid" id="armory-items-grid"></div>
+
+        <!-- Pinned Live Auto-Preview Stage (updates instantly when any skin card is tapped) -->
+        <section class="armory-live-preview" id="armory-live-preview" aria-label="Selected skin preview">
+          <div class="armory-live-preview-visual" id="armory-live-preview-visual" title="Tap for full-screen showcase"></div>
+          <div class="armory-live-preview-info">
+            <div class="armory-live-preview-meta">
+              <span class="armory-rarity-tag" id="armory-preview-rarity">CLASSIC</span>
+              <span class="armory-live-preview-cat" id="armory-preview-cat">DICE</span>
+            </div>
+            <div class="armory-live-preview-name" id="armory-preview-name">Royal Ivory</div>
+            <div class="armory-live-preview-actions">
+              <button type="button" class="armory-stage-buy-btn" id="armory-preview-buy-btn">BUY</button>
+              <button type="button" class="armory-stage-full-btn" id="armory-preview-full-btn" title="Open full showcase">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+                </svg>
+                <span id="armory-preview-full-label">Demo</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <div class="armory-section-ribbon" id="armory-section-ribbon">
+          <span id="armory-section-label">Dice</span>
+        </div>
+
+        <div class="armory-grid" id="armory-items-grid" data-armory-tab="dice"></div>
       </div>
     </div>
   </div>
