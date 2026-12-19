@@ -973,8 +973,7 @@ canvas#ambient-backdrop {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(3, 8, 22, 0.84);
-  backdrop-filter: blur(2px);
+  background: rgba(3, 8, 22, 0.88);
   z-index: 50;
   display: none;
   align-items: flex-end;
@@ -1029,6 +1028,11 @@ canvas#ambient-backdrop {
 .pill-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.pill-row.pill-row-3 {
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
 
@@ -1452,36 +1456,9 @@ canvas#ludo-board {
   cursor: pointer;
 }
 
-.turn-banner {
-  position: absolute;
-  top: -11px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 24;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 12px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(16, 36, 74, 0.96), rgba(7, 15, 34, 0.99));
-  border: 1.5px solid rgba(245, 185, 50, 0.72);
-  color: #fff3b0;
-  font-size: 10.5px;
-  font-weight: 900;
-  letter-spacing: 0.35px;
-  white-space: nowrap;
-  max-width: 92%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.72);
-  pointer-events: none;
-  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
-}
-
+.turn-banner,
 .turn-banner.is-my-turn {
-  background: linear-gradient(180deg, rgba(6, 78, 59, 0.96), rgba(4, 47, 46, 0.99));
-  border-color: #34d399;
-  color: #a7f3d0;
+  display: none !important;
 }
 
 /* Stacked Dice Queue Badges (Pod + Board HUD) */
@@ -1760,8 +1737,7 @@ canvas#ludo-board {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(4, 8, 20, 0.87);
-  backdrop-filter: blur(2px);
+  background: rgba(4, 8, 20, 0.9);
   z-index: 60;
   display: none;
   align-items: center;
@@ -3625,4 +3601,402 @@ canvas#confetti-canvas {
   border-radius: 10px;
   display: block;
 }
-
+
+/* =========================================================================
+   FULL-SCREEN ANDROID-STYLE SPA SUB-SCREENS & ROYAL HEADER SYSTEM
+   ========================================================================= */
+body.has-subscreen #lobby-screen,
+body.in-active-game #lobby-screen {
+  visibility: hidden !important;
+  pointer-events: none !important;
+  opacity: 0 !important;
+}
+
+body.has-subscreen .imperial-bottom-nav,
+body.in-active-game .imperial-bottom-nav {
+  display: none !important;
+}
+
+.modal-overlay.sub-screen,
+.modal-backdrop.sub-screen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0;
+  margin: 0;
+  display: none;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  background:
+    radial-gradient(circle at 50% 10%, rgba(30, 68, 138, 0.55) 0%, transparent 52%),
+    linear-gradient(180deg, #0d2247 0%, #071326 52%, #050d1d 100%);
+  overflow: hidden;
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 190ms ease-out;
+  z-index: 60;
+}
+
+.modal-overlay.sub-screen.open,
+.modal-backdrop.sub-screen.open {
+  display: flex;
+}
+
+.modal-overlay.sub-screen.is-entering,
+.modal-backdrop.sub-screen.is-entering {
+  transform: translate3d(32px, 0, 0);
+  opacity: 0;
+}
+
+.modal-overlay.sub-screen.is-entering-back,
+.modal-backdrop.sub-screen.is-entering-back {
+  transform: translate3d(-18px, 0, 0);
+  opacity: 0.72;
+}
+
+.modal-overlay.sub-screen.is-leaving,
+.modal-backdrop.sub-screen.is-leaving {
+  transform: translate3d(42px, 0, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.modal-overlay.sub-screen.is-covered,
+.modal-backdrop.sub-screen.is-covered {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay.sub-screen,
+  .modal-backdrop.sub-screen {
+    transition: none !important;
+  }
+}
+
+/* Disable popup card animation inside full-screen pages */
+.sub-screen.open .modal-box,
+.sub-screen.open .setup-sheet {
+  animation: none !important;
+}
+
+/* Consistent Royal Navy & Gold Top Bar for All Sub-Screens */
+.subscreen-header {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  min-height: 56px;
+  padding: max(8px, env(safe-area-inset-top)) 12px 8px;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(180deg, #132c59 0%, #091733 100%);
+  border-bottom: 2px solid #d99b1e;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 244, 184, 0.25);
+  z-index: 4;
+}
+
+.subscreen-back-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(245, 184, 46, 0.65);
+  border-bottom: 3px solid #593500;
+  background: linear-gradient(180deg, #1d3f7a 0%, #0d2147 100%);
+  color: #ffe484;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.08s ease, filter 0.12s ease;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 243, 168, 0.25);
+}
+
+.subscreen-back-btn:hover {
+  filter: brightness(1.08);
+}
+
+.subscreen-back-btn:active {
+  transform: translateY(1.5px) scale(0.96);
+  border-bottom-width: 1.5px;
+}
+
+.subscreen-back-btn:focus-visible {
+  outline: 2px solid #ffe484;
+  outline-offset: 2px;
+}
+
+.subscreen-title {
+  font-family: var(--font-display);
+  font-size: clamp(14px, 4vw, 17px);
+  font-weight: 900;
+  letter-spacing: 0.9px;
+  color: #fff4b8;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.subscreen-currency-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1.5px solid #c98f1e;
+  background: linear-gradient(180deg, #102447 0%, #071226 100%);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 243, 168, 0.22);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.subscreen-currency-pill:active {
+  transform: scale(0.96);
+}
+
+.subscreen-currency-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.subscreen-currency-item .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.subscreen-currency-sep {
+  width: 1px;
+  height: 13px;
+  background: rgba(245, 184, 46, 0.35);
+}
+
+/* Full-Screen Scrollable Body Wrapper */
+.subscreen-body {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 12px max(22px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.sub-screen .modal-box,
+.sub-screen .setup-sheet {
+  width: 100%;
+  max-width: 520px;
+  max-height: none;
+  overflow: visible;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+/* Override specific legacy inline #modal-quests box card styling */
+#modal-quests.sub-screen .modal-box {
+  max-width: 520px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Hide legacy inner modal-header inside converted full-screen pages */
+.sub-screen .modal-box > .modal-header,
+.sub-screen .setup-sheet > .sheet-header {
+  display: none !important;
+}
+
+/* Expand lists comfortably on full-screen pages instead of cramped inner scroll boxes */
+.sub-screen #quests-vault-container,
+.sub-screen #friends-list-container,
+.sub-screen #inbox-list-container,
+.sub-screen .rules-list {
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+.sub-screen .dm-chat-messages {
+  flex: 1;
+  min-height: 46vh;
+  max-height: none;
+}
+
+/* Give friend chat subscreen a pinned-bottom message composer layout */
+#modal-friend-chat.sub-screen .subscreen-body {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+#modal-friend-chat.sub-screen .modal-box {
+  flex: 1;
+  min-height: 100%;
+}
+
+.dm-friend-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 13px;
+  background: rgba(11, 24, 52, 0.92);
+  border: 1.5px solid rgba(245, 184, 46, 0.35);
+}
+
+/* Arena Setup Full-Screen Action Row */
+.arena-setup-card {
+  background: rgba(10, 22, 48, 0.88);
+  border: 1.5px solid rgba(245, 184, 46, 0.34);
+  border-radius: 15px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.arena-quick-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 2px;
+}
+
+.arena-quick-btn {
+  width: 100%;
+  height: 46px;
+  border-radius: 14px;
+  border: 1.5px solid #6ee7b7;
+  border-bottom: 4px solid #064e3b;
+  background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+  color: #ecfdf5;
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 900;
+  letter-spacing: 0.9px;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.arena-quick-btn:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+/* Lucky Spin Full-Screen Center Stage */
+#modal-wheel.sub-screen .modal-box {
+  align-items: center;
+  text-align: center;
+  justify-content: center;
+  min-height: calc(100vh - 110px);
+  gap: 18px;
+}
+
+.wheel-stage-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 16px;
+  width: 100%;
+  border-radius: 20px;
+  background: radial-gradient(circle at 50% 40%, rgba(245, 184, 46, 0.16) 0%, rgba(10, 22, 48, 0.95) 75%);
+  border: 1.5px solid rgba(245, 184, 46, 0.42);
+}
+
+/* Full-screen Armory grid feels spacious on tablets & phones */
+@media (min-width: 560px) {
+  #modal-armory.sub-screen .armory-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Small Centered Alert Popup (Reward Claimed / Insufficient Coins / Status) */
+#modal-royal-alert {
+  z-index: 90;
+}
+
+.royal-alert-box {
+  max-width: 340px;
+  text-align: center;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 16px 16px;
+}
+
+.royal-alert-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 35%, rgba(245, 184, 46, 0.3), rgba(15, 32, 68, 0.95));
+  border: 2px solid #f5b82e;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+.royal-alert-icon .svg-icon {
+  width: 30px;
+  height: 30px;
+}
+
+#modal-royal-alert[data-alert-type="reward"] .royal-alert-icon {
+  border-color: #34d399;
+  background: radial-gradient(circle at 50% 35%, rgba(52, 211, 153, 0.32), rgba(6, 78, 59, 0.9));
+}
+
+.royal-alert-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 900;
+  color: #fff4b8;
+  letter-spacing: 0.4px;
+}
+
+.royal-alert-amount {
+  font-size: 22px;
+  font-weight: 900;
+  color: #34d399;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.3px;
+}
+
+.royal-alert-message {
+  font-size: 13px;
+  font-weight: 600;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+
+.royal-alert-actions {
+  width: 100%;
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.royal-alert-actions .canvas-btn {
+  flex: 1;
+}

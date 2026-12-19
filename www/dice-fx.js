@@ -965,7 +965,7 @@ function playDiceSixShowcase(themeId, canvasEl, opts = {}) {
   const prevRaf = _SHOWCASE_ANIMATIONS.get(canvasEl);
   if (prevRaf) cancelAnimationFrame(prevRaf);
 
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(window.innerWidth <= 900 ? 1.5 : 2, window.devicePixelRatio || 1);
   const rect = canvasEl.getBoundingClientRect();
   const w = Math.max(220, Math.round((rect.width || canvasEl.width || 320) * dpr));
   const h = Math.max(220, Math.round((rect.height || canvasEl.height || 320) * dpr));
@@ -1455,7 +1455,7 @@ function playPawnKillFX(pawnStyle, normX = 0.5, normY = 0.5, canvasEl, opts = {}
   const prevRaf = _SHOWCASE_ANIMATIONS.get(canvasEl);
   if (prevRaf) cancelAnimationFrame(prevRaf);
 
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(window.innerWidth <= 900 ? 1.5 : 2, window.devicePixelRatio || 1);
   const rect = canvasEl.getBoundingClientRect();
   const w = Math.max(200, Math.round((rect.width || canvasEl.width || 320) * dpr));
   const h = Math.max(200, Math.round((rect.height || canvasEl.height || 320) * dpr));

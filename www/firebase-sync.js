@@ -54,6 +54,7 @@ let currentUser = null;
 let authReady = false;
 let cloudSyncTimer = null;
 let isApplyingCloudProfile = false;
+let cloudProfileLoadedUid = null;
 
 // Live Room & Real-Time Matchmaking state (NO BOTS)
 let activeRoomUnsub = null;
@@ -233,7 +234,7 @@ function buildSanitizedProfilePayload(prof, includeCreatedAt = false) {
     weeklyTrophies: (typeof getCurrentWeeklyKey === 'function' && prof.weeklyKey === getCurrentWeeklyKey())
       ? Math.max(0, Math.min(10000000, Math.floor(Number(prof.weeklyTrophies) || 0)))
       : 0,
-    weeklyKey: String((typeof getCurrentWeeklyKey === 'function' ? getCurrentWeeklyKey() : prof.weeklyKey) || '').slice(0, 20),
+    weeklyKey: String((typeof getCurrentWeeklyKey === 'function' ? getCurrentWeeklyKey() : prof.weeklyKey) || '').slice(0, 16),
     xp: Math.max(0, Math.min(100000000, Math.floor(Number(prof.xp) || 0))),
     totalSixes: Math.max(0, Math.min(10000000, Math.floor(Number(prof.totalSixes) || 0))),
     loginStreak: Math.max(0, Math.min(10000, Math.floor(Number(prof.loginStreak) || 1))),
@@ -340,6 +341,7 @@ window.setCloudOnlineStatus = setCloudOnlineStatus;
 
 async function syncProfileToCloudNow() {
   if (!db || !currentUser || isApplyingCloudProfile) return;
+  if (cloudProfileLoadedUid !== currentUser.uid) return;
   const prof = getActiveProfile();
   const userPath = `users/${currentUser.uid}`;
   const lbPath = `leaderboard/${currentUser.uid}`;
@@ -349,9 +351,24 @@ async function syncProfileToCloudNow() {
     const userRef = doc(db, 'users', currentUser.uid);
     const snap = await getDoc(userRef);
     if (!snap.exists()) {
-      await setDoc(userRef, buildSanitizedProfilePayload(prof, true));
+      const createPayload = buildSanitizedProfilePayload(prof, true);
+      createPayload.coins = Math.min(25000, createPayload.coins);
+      createPayload.trophies = Math.min(100, createPayload.trophies);
+      await setDoc(userRef, createPayload);
     } else {
+      const existingData = snap.data() || {};
+      if (Object.prototype.hasOwnProperty.call(existingData, 'uid') && existingData.uid !== currentUser.uid) {
+        return;
+      }
       const updatePayload = buildSanitizedProfilePayload(prof, false);
+      const exCoins = Number(existingData.coins);
+      const exTrophies = Number(existingData.trophies);
+      if (Number.isFinite(exCoins) && updatePayload.coins > exCoins + 60000) {
+        updatePayload.coins = exCoins + 60000;
+      }
+      if (Number.isFinite(exTrophies) && updatePayload.trophies > exTrophies + 500) {
+        updatePayload.trophies = exTrophies + 500;
+      }
       await updateDoc(userRef, updatePayload);
     }
   } catch (error) {
@@ -375,7 +392,7 @@ async function syncProfileToCloudNow() {
   const cleanWeeklyTrophies = (wk && prof.weeklyKey === wk)
     ? Math.max(0, Math.min(10000000, Math.floor(Number(prof.weeklyTrophies) || 0)))
     : 0;
-  const cleanWeeklyKey = String(wk || '').slice(0, 20);
+  const cleanWeeklyKey = String(wk || '').slice(0, 16);
 
   const safeLbPhoto = (typeof isSafeAvatarPhotoUrl === 'function' && isSafeAvatarPhotoUrl(prof.photoURL)) ? prof.photoURL : '';
   const cleanFrame = String(prof.equipped?.frame || 'none').slice(0, 40);
@@ -573,6 +590,7 @@ async function loadOrInitCloudProfile(user) {
     profileStore.activeId = cloudId;
     saveProfileStore();
     isApplyingCloudProfile = false;
+    cloudProfileLoadedUid = user.uid;
     if (typeof updateLobbyUI === 'function') updateLobbyUI();
     syncProfileToCloudNow().catch(() => {});
   } else {
@@ -583,13 +601,14 @@ async function loadOrInitCloudProfile(user) {
     profileStore.activeId = cloudId;
     saveProfileStore();
     isApplyingCloudProfile = false;
+    cloudProfileLoadedUid = user.uid;
     if (typeof updateLobbyUI === 'function') updateLobbyUI();
     await syncProfileToCloudNow();
   }
 }
 
 window.onProfileStoreSaved = function () {
-  if (!currentUser || isApplyingCloudProfile) return;
+  if (!currentUser || isApplyingCloudProfile || cloudProfileLoadedUid !== currentUser.uid) return;
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer = setTimeout(() => {
     syncProfileToCloudNow().catch(() => {});
@@ -4655,6 +4674,7 @@ async function initFirebase() {
         hideBootSplash();
         checkPendingReconnectRoom(user);
       } else {
+        cloudProfileLoadedUid = null;
         teardownSocialCloudListeners();
         clearActiveLiveRoom();
         setEntryStatus('Ready. Sign in with Email & Password or play offline.');

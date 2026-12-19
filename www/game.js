@@ -411,17 +411,17 @@ function activateBoostCard(pid, isRemoteReplay = false) {
     state.validMoves = computeValidMovesForQueue(pid, state.diceQueue);
     updateDiceQueueUI();
     if (state.validMoves.length === 0) {
-      if (turnBanner) turnBanner.textContent = `Boosted to ${boostedVal} — No valid moves!`;
       state.diceQueue = [];
       state.rollsRemaining = 0;
       state.consecutiveSixes = 0;
       updateDiceQueueUI();
-      setTimeout(() => { if (state.inMatch) beginTurn(getNextActivePlayer(pid)); }, 750);
-    } else {
-      if (turnBanner) turnBanner.textContent = `Boosted Queue [${state.diceQueue.join(', ')}] — Tap a pawn`;
+      const bSeq = state.turnSeq || 0;
+      if (state.moveTimeoutId) clearTimeout(state.moveTimeoutId);
+      state.moveTimeoutId = setTimeout(() => {
+        state.moveTimeoutId = null;
+        if (state.inMatch && (state.turnSeq || 0) === bSeq) beginTurn(getNextActivePlayer(pid));
+      }, 700);
     }
-  } else {
-    if (turnBanner) turnBanner.textContent = `${state.seats[pid].name} primed +2 Wind Boost! Roll Dice!`;
   }
   updatePowerCardUI();
   if (!isRemoteReplay && state.liveRoomActive && isLocalControllerForSeat(pid) && typeof window.liveRoomPublishCard === 'function') {
@@ -540,8 +540,17 @@ function startMatch(liveConfig = null) {
   const activeSeats = [0, 1, 2, 3].filter(i => state.seats[i].active);
   if (state.stake > 0 && !skipStakeDeduction) {
     if (prof.coins < state.stake) {
+      const needed = state.stake;
       state.stake = 0;
       updateLobbyUI();
+      if (typeof window.showRoyalAlert === 'function') {
+        window.showRoyalAlert({
+          type: 'coins',
+          title: 'Insufficient Coins',
+          message: `You needed ${needed.toLocaleString()} coins for that stake. Switched to a free Practice match.`,
+          primaryLabel: 'Got It'
+        });
+      }
     } else {
       prof.coins -= state.stake;
       saveProfileStore();
@@ -900,25 +909,39 @@ function updatePlayerHomeCount(pid) {
 function clearTurnTimers() {
   if (state.turnTimerId) { clearInterval(state.turnTimerId); state.turnTimerId = null; }
   if (state.aiTimeoutId) { clearTimeout(state.aiTimeoutId); state.aiTimeoutId = null; }
+  if (state.rollTimeoutId) { clearTimeout(state.rollTimeoutId); state.rollTimeoutId = null; }
+  if (state.moveTimeoutId) { clearTimeout(state.moveTimeoutId); state.moveTimeoutId = null; }
+  if (state.hopRafId) { cancelAnimationFrame(state.hopRafId); state.hopRafId = null; }
+  if (state.hopFailsafeId) { clearTimeout(state.hopFailsafeId); state.hopFailsafeId = null; }
+  if (Array.isArray(state.tokens)) {
+    for (let i = 0; i < state.tokens.length; i++) state.tokens[i]._isMoving = false;
+  }
   [0, 1, 2, 3].forEach(i => document.getElementById(`pod-${i}`)?.classList.remove('pod-urgent'));
 }
 
+const _ringCanvasCache = [null, null, null, null];
+const _ringCtxCache = [null, null, null, null];
 function renderAvatarTimerRings() {
   const micLvl = sfx.sampleMicLevel(state.animPulse);
   const localSeat = findLocalHumanSeat();
 
   for (let i = 0; i < 4; i++) {
-    const rc = document.getElementById(`ring-${i}`);
-    if (!rc) continue;
+    let rc = _ringCanvasCache[i];
+    if (!rc) {
+      rc = document.getElementById(`ring-${i}`);
+      _ringCanvasCache[i] = rc;
+      _ringCtxCache[i] = rc ? rc.getContext('2d') : null;
+    }
+    const rctx = _ringCtxCache[i];
+    if (!rc || !rctx) continue;
     if (!state.seats[i].active) {
       if (!rc._ringEmpty) {
-        rc.getContext('2d').clearRect(0, 0, 84, 84);
+        rctx.clearRect(0, 0, 84, 84);
         rc._ringEmpty = true;
       }
       continue;
     }
     rc._ringEmpty = false;
-    const rctx = rc.getContext('2d');
     rctx.clearRect(0, 0, 84, 84);
 
     const cx = 42, cy = 42, rad = 36;
@@ -940,10 +963,20 @@ function renderAvatarTimerRings() {
 
     if (state.currentTurn === i && state.inMatch && state.phase !== 'GAMEOVER') {
       const frac = Math.max(0, state.turnTimeLeft / 100);
+      const pulseGlow = 0.55 + Math.sin(state.animPulse * 0.16) * 0.35;
+      rctx.save();
+      rctx.beginPath();
+      rctx.arc(cx, cy, rad + 1.5, 0, Math.PI * 2);
+      rctx.strokeStyle = frac > 0.35
+        ? `rgba(253, 224, 71, ${(pulseGlow * 0.45).toFixed(2)})`
+        : `rgba(239, 51, 64, ${(pulseGlow * 0.72).toFixed(2)})`;
+      rctx.lineWidth = frac > 0.35 ? 6 : 7.5;
+      rctx.stroke();
+      rctx.restore();
       rctx.beginPath();
       rctx.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
       rctx.strokeStyle = frac > 0.35 ? '#fff3b0' : '#ef3340';
-      rctx.lineWidth = 3.8;
+      rctx.lineWidth = 4;
       rctx.lineCap = 'round';
       rctx.stroke();
     }
@@ -959,7 +992,9 @@ function startTurnCountdown(pid) {
   const isController = isLocalControllerForSeat(pid);
 
   state.turnTimeLeft = 100;
-  document.getElementById(`pod-timer-${pid}`).style.width = '100%';
+  const activeTimerBar = document.getElementById(`pod-timer-${pid}`);
+  const activePod = document.getElementById(`pod-${pid}`);
+  if (activeTimerBar) activeTimerBar.style.width = '100%';
 
   const turnPill = document.getElementById('turn-timer-pill');
   const turnDurationMs = isAI ? 4200 : 18000;
@@ -973,7 +1008,6 @@ function startTurnCountdown(pid) {
       turnPill.textContent = `${secsLeft}s`;
       turnPill.classList.toggle('is-urgent', !isAI && secsLeft <= 5);
     }
-    const activePod = document.getElementById(`pod-${pid}`);
     if (activePod) {
       activePod.classList.toggle('pod-urgent', isUrgent);
     }
@@ -991,8 +1025,27 @@ function startTurnCountdown(pid) {
     if (!state.inMatch || state.phase === 'GAMEOVER') { clearTurnTimers(); return; }
     const elapsed = Date.now() - turnStartedAt;
     state.turnTimeLeft = Math.max(0, 100 - (elapsed / turnDurationMs) * 100);
-    document.getElementById(`pod-timer-${pid}`).style.width = `${state.turnTimeLeft}%`;
+    if (activeTimerBar) activeTimerBar.style.width = `${state.turnTimeLeft}%`;
     updateTimerReadout(state.turnTimeLeft);
+
+    // Lightweight deadlock watchdog: never let a match freeze in an invalid phase
+    if (state.phase === 'SELECT' && (!Array.isArray(state.validMoves) || state.validMoves.length === 0)) {
+      const recomputed = computeValidMovesForQueue(pid, state.diceQueue);
+      if (recomputed.length > 0) {
+        state.validMoves = recomputed;
+      } else if (isController) {
+        clearTurnTimers();
+        state.diceQueue = [];
+        state.rollsRemaining = 0;
+        state.consecutiveSixes = 0;
+        const nextPid = getNextActivePlayer(pid);
+        if (state.liveRoomActive && typeof window.liveRoomSyncBoardState === 'function') {
+          window.liveRoomSyncBoardState(nextPid, true, 'ROLL');
+        }
+        beginTurn(nextPid);
+        return;
+      }
+    }
 
     if (state.liveRoomActive && !isController) {
       const idleMs = Date.now() - (window.liveLastRemoteActivityAt || turnStartedAt);
@@ -1065,6 +1118,8 @@ window.startTurnCountdown = startTurnCountdown;
 
 function beginTurn(pid, opts = {}) {
   if (!state.inMatch) return;
+  state.turnSeq = (state.turnSeq || 0) + 1;
+  const thisTurnSeq = state.turnSeq;
   clearTurnTimers();
   closePawnDiceSelector();
 
@@ -1108,22 +1163,7 @@ function beginTurn(pid, opts = {}) {
     if (p) p.classList.toggle('can-roll', idx === pid && canControl && canRollNow);
   });
 
-  if (turnBanner) {
-    turnBanner.classList.toggle('is-my-turn', canControl);
-    if (state.phase === 'SELECT') {
-      turnBanner.textContent = canControl
-        ? `Queue [${state.diceQueue.join(', ')}] — Tap a glowing pawn`
-        : `${state.seats[pid].name} choosing move [${state.diceQueue.join(', ')}]`;
-    } else if (keepQueue && state.diceQueue.length > 0) {
-      turnBanner.textContent = canControl
-        ? `Bonus Roll! Queue [${state.diceQueue.join(', ')}] — Tap Dice`
-        : `${state.seats[pid].name} rolling bonus [${state.diceQueue.join(', ')}]`;
-    } else {
-      turnBanner.textContent = canControl
-        ? `Your Turn — Tap or Flick Dice`
-        : (isAI ? `${state.seats[pid].name} is thinking...` : `${state.seats[pid].name}'s Turn (Live)`);
-    }
-  }
+
 
   updateDiceQueueUI();
   updatePowerCardUI();
@@ -1135,7 +1175,7 @@ function beginTurn(pid, opts = {}) {
 
   if (isAI && isController) {
     state.aiTimeoutId = setTimeout(() => {
-      if (!state.inMatch) return;
+      if (!state.inMatch || (state.turnSeq || 0) !== thisTurnSeq) return;
       if (state.phase === 'ROLL' && state.rollsRemaining > 0) {
         if (state.variant === 'POWER') {
           const threatenedPawn = state.tokens.find(t => t.playerId === pid && isTokenThreatened(t));
@@ -1276,12 +1316,15 @@ function executeTokenMove(playerId, tokenIdx, chosenDiceVal = null, isRemoteRepl
   dicePedestals.forEach(p => { if (p) p.classList.remove('can-roll'); });
   clearTurnTimers();
   updatePowerCardUI();
+  const moveTurnSeq = state.turnSeq || 0;
+  tok._isMoving = true;
 
   if (tok.step === -1) {
     tok.step = 0;
     tok.hopHeight = 1.0;
+    tok._isMoving = false;
     const [gx, gy] = getTokenGridPos(tok);
-    spawnBoardParticles(gx, gy, PLAYERS_META[playerId].primary, 16);
+    spawnBoardParticles(gx, gy, PLAYERS_META[playerId].primary, 14);
     spawnShockwave(gx, gy, PLAYERS_META[playerId].light, 2.2);
     spawnCallout(gx, gy - 0.5, 'DEPLOYED!', '#fff0a6');
     sfx.safeChime();
@@ -1289,22 +1332,55 @@ function executeTokenMove(playerId, tokenIdx, chosenDiceVal = null, isRemoteRepl
     return;
   }
 
-  let remaining = dice;
-  let hopCount = 0;
-  const hopInterval = setInterval(() => {
-    if (!state.inMatch) { clearInterval(hopInterval); return; }
-    const [prevGx, prevGy] = getTokenGridPos(tok);
-    state.cometTrails.push({ x: prevGx, y: prevGy, color: PLAYERS_META[playerId].primary, life: 1.0 });
-    tok.step++;
-    tok.hopHeight = 1.0;
-    sfx.stepPop(hopCount++);
-    remaining--;
+  const totalSteps = Math.max(1, dice);
+  const startStep = tok.step;
+  const targetStep = Math.min(56, startStep + totalSteps);
+  const stepDurationMs = 108;
+  const moveStartedAt = performance.now();
+  let completedSteps = 0;
+  let moveFinished = false;
 
-    if (remaining <= 0) {
-      clearInterval(hopInterval);
-      finishMoveResolution(playerId, tok);
+  const finalizeHopMove = () => {
+    if (moveFinished) return;
+    moveFinished = true;
+    if (state.hopRafId) { cancelAnimationFrame(state.hopRafId); state.hopRafId = null; }
+    if (state.hopFailsafeId) { clearTimeout(state.hopFailsafeId); state.hopFailsafeId = null; }
+    tok._isMoving = false;
+    if (!state.inMatch || (state.turnSeq || 0) !== moveTurnSeq) return;
+    if (tok.step !== targetStep) tok.step = targetStep;
+    finishMoveResolution(playerId, tok);
+  };
+
+  const stepHopLoop = (now) => {
+    if (moveFinished) return;
+    if (!state.inMatch || (state.turnSeq || 0) !== moveTurnSeq) {
+      moveFinished = true;
+      tok._isMoving = false;
+      state.hopRafId = null;
+      if (state.hopFailsafeId) { clearTimeout(state.hopFailsafeId); state.hopFailsafeId = null; }
+      return;
     }
-  }, 110);
+    const shouldHaveDone = Math.min(totalSteps, Math.floor((now - moveStartedAt) / stepDurationMs) + 1);
+    while (completedSteps < shouldHaveDone && tok.step < targetStep) {
+      const [prevGx, prevGy] = getTokenGridPos(tok);
+      if (state.cometTrails.length < 24) {
+        state.cometTrails.push({ x: prevGx, y: prevGy, color: PLAYERS_META[playerId].primary, life: 0.9 });
+      }
+      tok.step++;
+      tok.hopHeight = 1.0;
+      sfx.stepPop(completedSteps);
+      completedSteps++;
+    }
+    if (completedSteps >= totalSteps || tok.step >= targetStep) {
+      finalizeHopMove();
+      return;
+    }
+    state.hopRafId = requestAnimationFrame(stepHopLoop);
+  };
+
+  state.hopRafId = requestAnimationFrame(stepHopLoop);
+  // Hard failsafe in case mobile OS throttles rAF during move
+  state.hopFailsafeId = setTimeout(finalizeHopMove, totalSteps * stepDurationMs + 950);
 }
 
 function finishMoveResolution(playerId, movedToken) {
@@ -1359,7 +1435,11 @@ function finishMoveResolution(playerId, movedToken) {
         const pawnKillCfg = (typeof LEGENDARY_PAWN_CONFIG !== 'undefined') ? LEGENDARY_PAWN_CONFIG[attackerPawnStyle] : null;
         if (typeof sfx.playPawnKillSound === 'function') sfx.playPawnKillSound(attackerPawnStyle);
         else sfx.captureBlast();
-        triggerScreenShake(11);
+        triggerScreenShake(13);
+        state.hitStopFrames = 4;
+        state.captureFlash = 1.0;
+        state.captureFlashX = gx;
+        state.captureFlashY = gy;
         triggerKillCam(gx, gy, 1.35, 70);
         spawnBoardParticles(gx, gy, pawnKillCfg ? pawnKillCfg.accent : PLAYERS_META[victims[0].playerId].primary, 32);
         spawnShockwave(gx, gy, pawnKillCfg ? pawnKillCfg.glow : '#ef3340', 3.8);
@@ -1399,7 +1479,7 @@ function finishMoveResolution(playerId, movedToken) {
           if (state.stats[playerId].captures >= 3) unlockAchievement('ach_hat_trick');
         }
         earnedBonusRoll = true;
-        if (turnBanner) turnBanner.textContent = `${state.seats[playerId].name} captured! +1 Bonus Roll`;
+
       } else if (samePairFormed) {
         sfx.safeChime();
         spawnShockwave(gx, gy, '#38bdf8', 2.0);
@@ -1410,8 +1490,11 @@ function finishMoveResolution(playerId, movedToken) {
 
   if (checkVictoryCondition(playerId)) return;
 
-  setTimeout(() => {
-    if (!state.inMatch) return;
+  const resTurnSeq = state.turnSeq || 0;
+  if (state.moveTimeoutId) clearTimeout(state.moveTimeoutId);
+  state.moveTimeoutId = setTimeout(() => {
+    state.moveTimeoutId = null;
+    if (!state.inMatch || (state.turnSeq || 0) !== resTurnSeq) return;
     let nextPid = playerId;
     let nextPhase = 'ROLL';
     let keepQueue = false;
@@ -1440,7 +1523,7 @@ function finishMoveResolution(playerId, movedToken) {
         state.rollsRemaining = 0;
         state.consecutiveSixes = 0;
         updateDiceQueueUI();
-        if (turnBanner) turnBanner.textContent = `No moves for remaining dice — Turn passed`;
+
         nextPid = getNextActivePlayer(playerId);
         nextPhase = 'ROLL';
         keepQueue = false;
@@ -1489,6 +1572,7 @@ function checkVictoryCondition(playerId) {
 }
 
 function endMatch(finalOrder) {
+  state.turnSeq = (state.turnSeq || 0) + 1;
   state.phase = 'GAMEOVER';
   state.liveTurnAuthorityOverride = -1;
   state.diceQueue = [];
@@ -1616,9 +1700,8 @@ function endMatch(finalOrder) {
     ? 'ROYAL VICTORY!'
     : `${state.seats[winnerId].name.toUpperCase()} WINS!`;
 
-  document.getElementById('victory-reward-banner').textContent = humanWon
-    ? `+${rewardCoins.toLocaleString()} Win Coins & +${rewardXP} XP Awarded!`
-    : `+${rewardCoins.toLocaleString()} Match Coins & +${rewardXP} XP Earned`;
+  document.getElementById('victory-reward-banner').textContent =
+    `+${rewardCoins.toLocaleString()} Coins • +${rewardXP} XP`;
 
   const podiumList = document.getElementById('victory-podium-list');
   podiumList.innerHTML = '';
@@ -1949,13 +2032,13 @@ function bindEvents() {
   document.getElementById('btn-hall-game').addEventListener('click', toggleHall);
 
   document.getElementById('btn-rules-open').addEventListener('click', () => {
-    document.getElementById('modal-rules').classList.add('open');
+    window.openScreen?.('modal-rules');
     refreshAllCanvasButtons();
   });
 
   document.getElementById('btn-open-profiles').addEventListener('click', () => {
     renderProfilesModal();
-    document.getElementById('modal-profiles').classList.add('open');
+    window.openScreen?.('modal-profiles');
   });
 
   document.getElementById('btn-create-profile').addEventListener('click', () => {
@@ -1971,9 +2054,9 @@ function bindEvents() {
     renderProfilesModal();
   });
 
-  document.getElementById('btn-open-quests').addEventListener('click', () => {
+  document.getElementById('btn-open-quests')?.addEventListener('click', () => {
     renderProQuestsVault();
-    document.getElementById('modal-quests').classList.add('open');
+    window.openScreen?.('modal-quests');
   });
 
   document.querySelectorAll('.quest-tab').forEach(btn => {
@@ -1983,20 +2066,20 @@ function bindEvents() {
     });
   });
 
-  document.getElementById('btn-open-room').addEventListener('click', () => {
+  document.getElementById('btn-open-room')?.addEventListener('click', () => {
     if (window.firebaseLiveRoomsEnabled) return;
     document.getElementById('room-code-display').textContent = roomCode;
-    document.getElementById('modal-room').classList.add('open');
+    window.openScreen?.('modal-room');
     refreshAllCanvasButtons();
   });
 
-  document.getElementById('btn-regen-room').addEventListener('click', () => {
+  document.getElementById('btn-regen-room')?.addEventListener('click', () => {
     if (window.firebaseLiveRoomsEnabled) return;
     connectRoomChannel(String(Math.floor(100000 + Math.random() * 900000)));
     document.getElementById('room-status-banner').textContent = `Generated New Royal Room ${roomCode}`;
   });
 
-  document.getElementById('btn-join-room').addEventListener('click', () => {
+  document.getElementById('btn-join-room')?.addEventListener('click', () => {
     if (window.firebaseLiveRoomsEnabled) return;
     const code = document.getElementById('join-room-input').value.trim();
     if (code.length === 6) {
@@ -2005,9 +2088,9 @@ function bindEvents() {
     }
   });
 
-  document.getElementById('btn-open-armory').addEventListener('click', () => {
+  document.getElementById('btn-open-armory')?.addEventListener('click', () => {
     renderArmoryShop();
-    document.getElementById('modal-armory').classList.add('open');
+    window.openScreen?.('modal-armory');
   });
 
   document.querySelectorAll('.armory-tab').forEach(btn => {
@@ -2017,9 +2100,9 @@ function bindEvents() {
     });
   });
 
-  document.getElementById('btn-open-wheel').addEventListener('click', () => {
+  document.getElementById('btn-open-wheel')?.addEventListener('click', () => {
     drawFortuneWheel();
-    document.getElementById('modal-wheel').classList.add('open');
+    window.openScreen?.('modal-wheel');
     refreshAllCanvasButtons();
   });
 
@@ -2038,6 +2121,7 @@ function bindEvents() {
     document.getElementById('live-afk-forfeit-bar')?.classList.remove('show');
     document.querySelectorAll('.presence-dot').forEach(d => d.classList.remove('visible', 'away'));
     state.inMatch = false;
+    state.turnSeq = (state.turnSeq || 0) + 1;
     state.liveTurnAuthorityOverride = -1;
     state.diceQueue = [];
     state.rollsRemaining = 0;
@@ -2058,8 +2142,12 @@ function bindEvents() {
       window.liveRoomLeaveMatch();
     }
     state.liveRoomActive = false;
-    gameScreen.classList.remove('active');
-    lobbyScreen.classList.add('active');
+    if (typeof window.openScreen === 'function') {
+      window.openScreen('lobby-screen');
+    } else {
+      gameScreen.classList.remove('active');
+      lobbyScreen.classList.add('active');
+    }
     afkBanner.classList.remove('show');
     chatDrawer.classList.remove('open');
     const qEmoteStrip = document.getElementById('quick-emote-strip');
@@ -2212,8 +2300,12 @@ function bindEvents() {
       window.liveRoomLeaveMatch();
     }
     state.liveRoomActive = false;
-    gameScreen.classList.remove('active');
-    lobbyScreen.classList.add('active');
+    if (typeof window.openScreen === 'function') {
+      window.openScreen('lobby-screen');
+    } else {
+      gameScreen.classList.remove('active');
+      lobbyScreen.classList.add('active');
+    }
     const qEmoteStrip = document.getElementById('quick-emote-strip');
     if (qEmoteStrip) qEmoteStrip.style.display = 'none';
     const netOverlay = document.getElementById('live-network-overlay');
@@ -2240,8 +2332,12 @@ function bindEvents() {
       if (window.royalNative && typeof window.royalNative.releaseMatchWakeLock === 'function') {
         window.royalNative.releaseMatchWakeLock();
       }
-      gameScreen.classList.remove('active');
-      lobbyScreen.classList.add('active');
+      if (typeof window.openScreen === 'function') {
+        window.openScreen('lobby-screen');
+      } else {
+        gameScreen.classList.remove('active');
+        lobbyScreen.classList.add('active');
+      }
       updateLobbyUI();
       if (typeof window.liveRoomRequestRematch === 'function' && prevCode) {
         window.liveRoomRequestRematch(prevCode, prevMode, prevVariant, prevStake);
@@ -2273,11 +2369,29 @@ function bindEvents() {
 }
 
 let _cachedSheenBtns = null;
-// Main 60 FPS Loop
-function mainLoop() {
-  state.animPulse += 1;
+let _mainLoopRafId = null;
+let _mainLoopPaused = false;
+let _lastFrameTime = 0;
+let _lastBgPulse = -1;
+
+// Main 60 FPS Loop (delta-normalized, pauses automatically in background)
+function mainLoop(now) {
+  _mainLoopRafId = null;
+  if (_mainLoopPaused || document.hidden) return;
+
+  const ts = typeof now === 'number' ? now : performance.now();
+  const rawDt = _lastFrameTime > 0 ? (ts - _lastFrameTime) : 16.67;
+  _lastFrameTime = ts;
+  const dtScale = Math.max(0.5, Math.min(2.2, rawDt / 16.67));
+
+  state.animPulse += dtScale;
+  const pulseInt = Math.floor(state.animPulse);
   const inMatchView = gameScreen.classList.contains('active');
-  if (!inMatchView || (state.animPulse & 1) === 0) {
+
+  if (!inMatchView) {
+    if ((pulseInt & 1) === 0) renderAmbientBackdrop();
+  } else if (pulseInt !== _lastBgPulse && (pulseInt % 6) === 0) {
+    _lastBgPulse = pulseInt;
     renderAmbientBackdrop();
   }
 
@@ -2285,35 +2399,83 @@ function mainLoop() {
     const sx = (Math.random() - 0.5) * state.screenShake;
     const sy = (Math.random() - 0.5) * state.screenShake;
     boardContainer.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
-    state.screenShake *= 0.85;
+    state.screenShake *= Math.pow(0.85, dtScale);
   } else if (state.screenShake > 0) {
     state.screenShake = 0;
     boardContainer.style.transform = '';
   }
 
-  const sheenMod = state.animPulse % 180;
-  if (sheenMod <= 36) {
-    if (!_cachedSheenBtns) {
-      _cachedSheenBtns = Array.from(document.querySelectorAll('.canvas-btn[data-btn-sheen="true"]'));
-    }
-    const sheenPhase = sheenMod < 36 ? sheenMod / 36 : -1;
-    for (let i = 0; i < _cachedSheenBtns.length; i++) {
-      const btn = _cachedSheenBtns[i];
-      const hostModal = btn.closest('.modal-overlay');
-      if (!hostModal || hostModal.classList.contains('open')) {
-        renderCanvasButton(btn, sheenPhase);
+  if (!inMatchView) {
+    const sheenMod = pulseInt % 180;
+    if (sheenMod <= 36) {
+      if (!_cachedSheenBtns) {
+        _cachedSheenBtns = Array.from(document.querySelectorAll('.canvas-btn[data-btn-sheen="true"]'));
+      }
+      const sheenPhase = sheenMod < 36 ? sheenMod / 36 : -1;
+      for (let i = 0; i < _cachedSheenBtns.length; i++) {
+        const btn = _cachedSheenBtns[i];
+        const hostModal = btn.closest('.modal-overlay');
+        if (!hostModal || hostModal.classList.contains('open')) {
+          renderCanvasButton(btn, sheenPhase);
+        }
       }
     }
   }
 
   if (inMatchView) {
-    renderBoard();
-    renderAvatarTimerRings();
-    renderDiceRunicAura();
+    if (state.inMatch && (state.phase === 'ROLLING' || state.phase === 'MOVING')) {
+      if (!state._phaseEnteredAt || state._lastWatchedPhase !== state.phase) {
+        state._lastWatchedPhase = state.phase;
+        state._phaseEnteredAt = ts;
+      } else if (ts - state._phaseEnteredAt > 6500) {
+        // Hard deadlock recovery if OS paused/dropped a roll or hop callback
+        state._phaseEnteredAt = ts;
+        const curPid = state.currentTurn;
+        if (Array.isArray(state.tokens)) state.tokens.forEach(t => { t._isMoving = false; });
+        if (typeof diceCubes !== 'undefined' && diceCubes[curPid]) diceCubes[curPid].classList.remove('rolling');
+        if (typeof diceBounceWraps !== 'undefined' && diceBounceWraps[curPid]) diceBounceWraps[curPid].classList.remove('bouncing');
+        const canRecover = (typeof isLocalControllerForSeat === 'function' ? isLocalControllerForSeat(curPid) : true);
+        if (canRecover && state.phase !== 'GAMEOVER') {
+          if (state.diceQueue && state.diceQueue.length > 0 && state.rollsRemaining <= 0) {
+            beginTurn(curPid, { keepQueue: true, phase: 'SELECT' });
+          } else {
+            beginTurn(curPid, { keepQueue: (state.rollsRemaining || 0) > 0, phase: 'ROLL' });
+          }
+        }
+      }
+    } else {
+      state._lastWatchedPhase = state.phase;
+      state._phaseEnteredAt = 0;
+    }
+    if (state.hitStopFrames && state.hitStopFrames > 0) {
+      state.hitStopFrames = Math.max(0, state.hitStopFrames - dtScale);
+      renderAvatarTimerRings();
+    } else {
+      renderBoard(dtScale);
+      renderAvatarTimerRings();
+      renderDiceRunicAura();
+    }
   }
   updateConfetti();
-  requestAnimationFrame(mainLoop);
+  _mainLoopRafId = requestAnimationFrame(mainLoop);
 }
+
+window.pauseMainLoop = function () {
+  _mainLoopPaused = true;
+  if (_mainLoopRafId !== null) {
+    cancelAnimationFrame(_mainLoopRafId);
+    _mainLoopRafId = null;
+  }
+};
+
+window.resumeMainLoop = function () {
+  if (document.hidden) return;
+  _mainLoopPaused = false;
+  _lastFrameTime = 0;
+  if (_mainLoopRafId === null) {
+    _mainLoopRafId = requestAnimationFrame(mainLoop);
+  }
+};
 
 // Boot Initialization
 populateStaticVectors();

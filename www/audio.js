@@ -34,6 +34,8 @@ class SoundEngine {
     this.micStream = null;
     this.peerLevels = [0, 0, 0, 0];
     this.voiceDucking = false;
+    this._bgSuspended = false;
+    this._wasHallPlayingBeforeBg = false;
   }
 
   saveAudioPrefs() {
@@ -46,6 +48,7 @@ class SoundEngine {
   }
 
   ensureCtx() {
+    if (this._bgSuspended) return;
     if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     }
@@ -93,9 +96,9 @@ class SoundEngine {
 
   // Rich tone with pitch sweep & soft attack/release envelope
   playTone(freq, type = 'sine', dur = 0.14, gainVal = 0.14, delay = 0, endFreq = null, dest = null) {
-    if (this.muted) return;
+    if (this.muted || this._bgSuspended) return;
     this.ensureCtx();
-    if (!this.ctx) return;
+    if (!this.ctx || this.ctx.state !== 'running') return;
     try {
       const now = this.ctx.currentTime + delay;
       const osc = this.ctx.createOscillator();
@@ -119,9 +122,9 @@ class SoundEngine {
 
   // Warm plucked harp / oud note routed through the musicBus with soft lowpass
   playMusicNote(freq, dur = 0.75, gainVal = 0.045, type = 'triangle', filterCutoff = 1800, delay = 0) {
-    if (this.muted || !this.hallEnabled) return;
+    if (this.muted || !this.hallEnabled || this._bgSuspended) return;
     this.ensureCtx();
-    if (!this.ctx || !this.musicBus) return;
+    if (!this.ctx || !this.musicBus || this.ctx.state !== 'running') return;
     try {
       const now = this.ctx.currentTime + delay;
       const osc = this.ctx.createOscillator();
@@ -161,9 +164,9 @@ class SoundEngine {
 
   // Filtered noise burst for realistic wooden clicks, dice rattle & capture whooshes
   playNoiseBurst(dur = 0.06, filterFreq = 1200, filterType = 'bandpass', q = 2.5, gainVal = 0.15, delay = 0, dest = null) {
-    if (this.muted) return;
+    if (this.muted || this._bgSuspended) return;
     this.ensureCtx();
-    if (!this.ctx || !this.noiseBuffer) return;
+    if (!this.ctx || !this.noiseBuffer || this.ctx.state !== 'running') return;
     try {
       const now = this.ctx.currentTime + delay;
       const src = this.ctx.createBufferSource();
@@ -228,8 +231,54 @@ class SoundEngine {
     }
   }
 
+  suspendForBackground() {
+    if (this._bgSuspended) return;
+    this._bgSuspended = true;
+    this._wasHallPlayingBeforeBg = Boolean(this.hallEnabled && !this.muted);
+    this.stopRoyalMusicLoop();
+    if (this.masterGain && this.ctx) {
+      try {
+        this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.masterGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+      } catch (_e) {}
+    }
+    if (this.hallNodes && this.ctx) {
+      try {
+        this.hallNodes.gain.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.hallNodes.gain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+      } catch (_e) {}
+    }
+    if (this.ctx && typeof this.ctx.suspend === 'function' && this.ctx.state === 'running') {
+      try { this.ctx.suspend().catch(() => {}); } catch (_e) {}
+    }
+  }
+
+  resumeFromBackground() {
+    if (!this._bgSuspended) return;
+    this._bgSuspended = false;
+    if (this.muted) return;
+    if (this.ctx && this.ctx.state === 'suspended') {
+      try {
+        this.ctx.resume().then(() => {
+          if (this._bgSuspended || this.muted) return;
+          if (this.masterGain && this.ctx) {
+            try { this.masterGain.gain.setValueAtTime(0.92, this.ctx.currentTime); } catch (_e) {}
+          }
+          if (this._wasHallPlayingBeforeBg && this.hallEnabled) {
+            this.syncHallAmbience();
+          }
+        }).catch(() => {});
+      } catch (_e) {}
+    } else if (this.ctx && this.masterGain) {
+      try { this.masterGain.gain.setValueAtTime(0.92, this.ctx.currentTime); } catch (_e) {}
+      if (this._wasHallPlayingBeforeBg && this.hallEnabled) {
+        this.syncHallAmbience();
+      }
+    }
+  }
+
   startRoyalMusicLoop() {
-    if (this.musicTimer) return;
+    if (this.musicTimer || this._bgSuspended) return;
     // 32-step (4 bars x 8 eighth-notes) progressions per theme
     const themes = {
       palace: {
@@ -324,7 +373,7 @@ class SoundEngine {
   }
 
   syncHallAmbience() {
-    if (!this.hallEnabled || this.muted) {
+    if (!this.hallEnabled || this.muted || this._bgSuspended) {
       this.stopRoyalMusicLoop();
       if (this.hallNodes && this.ctx) {
         try {
@@ -769,6 +818,25 @@ class SoundEngine {
     } else {
       if (this.sixFanfare) this.sixFanfare();
     }
+  }
+
+  uiPop() {
+    if (this.muted) return;
+    this.unlock();
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(520, t);
+    o.frequency.exponentialRampToValueAtTime(760, t + 0.055);
+    g.gain.setValueAtTime(0.06, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.start(t);
+    o.stop(t + 0.08);
   }
 }
 

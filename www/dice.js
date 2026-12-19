@@ -18,6 +18,7 @@ function setDiceCubeOrientation(val, pid = state.currentTurn) {
 }
 
 function spawnDicePedestalSparks(count, color) {
+  if (state.diceSparks.length > 48) state.diceSparks.splice(0, state.diceSparks.length - 36);
   for (let i = 0; i < count; i++) {
     const ang = Math.random() * Math.PI * 2;
     const spd = 1.2 + Math.random() * 2.6;
@@ -61,7 +62,7 @@ function renderDiceRunicAura() {
   const isActiveHuman = state.inMatch && state.phase === 'ROLL' && !isSeatControlledByAI(pid);
 
   // Ambient continuous sparks for animated dice skins
-  if (isAnimatedSkin && state.animPulse % 4 === 0) {
+  if (isAnimatedSkin && state.animPulse % 5 === 0 && state.diceSparks.length < 40) {
     const ang = Math.random() * Math.PI * 2;
     const rad = 52 + Math.random() * 14;
     state.diceSparks.push({
@@ -76,7 +77,7 @@ function renderDiceRunicAura() {
   }
 
   // Rolling burst sparks
-  if (state.phase === 'ROLLING' && state.animPulse % 2 === 0) {
+  if (state.phase === 'ROLLING' && state.animPulse % 3 === 0) {
     spawnDicePedestalSparks(3, diceSkin.spark);
   }
 
@@ -178,8 +179,15 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
     window.liveRoomPublishRoll(pid, rawRoll, highVelocity, totalSteps, projectedQueue, projectedRolls);
   }
 
-  setTimeout(() => {
-    if (!state.inMatch) return;
+  const rollTurnSeq = state.turnSeq || 0;
+  if (state.rollTimeoutId) { clearTimeout(state.rollTimeoutId); state.rollTimeoutId = null; }
+  state.rollTimeoutId = setTimeout(() => {
+    state.rollTimeoutId = null;
+    if (!state.inMatch || (state.turnSeq || 0) !== rollTurnSeq) {
+      if (activeCube) activeCube.classList.remove('rolling');
+      if (activeBounce) activeBounce.classList.remove('bouncing');
+      return;
+    }
     if (activeCube) activeCube.classList.remove('rolling');
     if (activeBounce) activeBounce.classList.remove('bouncing');
     if (activeShadow) {
@@ -228,10 +236,11 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
       state.validMoves = [];
       if (typeof updateDiceQueueUI === 'function') updateDiceQueueUI();
       if (typeof closePawnDiceSelector === 'function') closePawnDiceSelector();
-      if (turnBanner) turnBanner.textContent = `${state.seats[pid].name} rolled three 6s! Turn voided.`;
       state.phase = 'MOVING';
-      setTimeout(() => {
-        if (!state.inMatch) return;
+      if (state.moveTimeoutId) clearTimeout(state.moveTimeoutId);
+      state.moveTimeoutId = setTimeout(() => {
+        state.moveTimeoutId = null;
+        if (!state.inMatch || (state.turnSeq || 0) !== rollTurnSeq) return;
         const nextPid = getNextActivePlayer(pid);
         if (state.liveRoomActive && hasLiveAuthority && typeof window.liveRoomSyncBoardState === 'function') {
           window.liveRoomSyncBoardState(nextPid, true, 'ROLL');
@@ -270,16 +279,11 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
         if (state.phase !== 'ROLL') return;
       }
 
-      if (turnBanner) {
-        turnBanner.classList.toggle('is-my-turn', canControl);
-        turnBanner.textContent = canControl
-          ? `Rolled ${rawRoll}! Queue [${state.diceQueue.join(', ')}] — Roll Again`
-          : `${state.seats[pid].name} stacked ${rawRoll}! Rolling again...`;
-      }
+
 
       if ((isAI || (state.liveRoomActive && state.liveTurnAuthorityOverride === pid)) && hasLiveAuthority) {
         state.aiTimeoutId = setTimeout(() => {
-          if (state.inMatch && state.phase === 'ROLL' && state.rollsRemaining > 0) {
+          if (state.inMatch && state.phase === 'ROLL' && state.rollsRemaining > 0 && (state.turnSeq || 0) === rollTurnSeq) {
             triggerDiceRoll(false);
           }
         }, 460);
@@ -300,10 +304,11 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
       state.validMoves = [];
       if (typeof updateDiceQueueUI === 'function') updateDiceQueueUI();
       if (typeof closePawnDiceSelector === 'function') closePawnDiceSelector();
-      if (turnBanner) turnBanner.textContent = `No valid moves for ${state.seats[pid].name}`;
       state.phase = 'MOVING';
-      setTimeout(() => {
-        if (!state.inMatch) return;
+      if (state.moveTimeoutId) clearTimeout(state.moveTimeoutId);
+      state.moveTimeoutId = setTimeout(() => {
+        state.moveTimeoutId = null;
+        if (!state.inMatch || (state.turnSeq || 0) !== rollTurnSeq) return;
         const nextPid = getNextActivePlayer(pid);
         if (state.liveRoomActive && hasLiveAuthority && typeof window.liveRoomSyncBoardState === 'function') {
           window.liveRoomSyncBoardState(nextPid, true, 'ROLL');
@@ -332,9 +337,8 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
       : [totalSteps];
 
     if ((isAI || (state.liveRoomActive && state.liveTurnAuthorityOverride === pid)) && hasLiveAuthority) {
-      if (turnBanner) turnBanner.textContent = `${state.seats[pid].name} moving...`;
       state.aiTimeoutId = setTimeout(() => {
-        if (state.inMatch && state.phase === 'SELECT') {
+        if (state.inMatch && state.phase === 'SELECT' && (state.turnSeq || 0) === rollTurnSeq) {
           if (typeof chooseBestAIMovePair === 'function') {
             const pair = chooseBestAIMovePair(pid);
             if (pair) executeTokenMove(pid, pair.tokenIdx, pair.diceVal);
@@ -344,24 +348,11 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
         }
       }, 380);
     } else if (autoMoveOn && isController && !state.spectating && singleQueueDie && (moves.length === 1 || allInYard) && firstChoices.length === 1) {
-      if (turnBanner) turnBanner.textContent = `Moving ${state.seats[pid].name}'s pawn...`;
-      setTimeout(() => {
-        if (state.inMatch && state.phase === 'SELECT') {
+      state.aiTimeoutId = setTimeout(() => {
+        if (state.inMatch && state.phase === 'SELECT' && (state.turnSeq || 0) === rollTurnSeq) {
           executeTokenMove(pid, moves[0], firstChoices[0]);
         }
       }, 230);
-    } else if (canControl) {
-      if (turnBanner) {
-        turnBanner.classList.toggle('is-my-turn', true);
-        turnBanner.textContent = state.diceQueue.length > 1
-          ? `Queue [${state.diceQueue.join(', ')}] — Tap a glowing pawn`
-          : `Tap a glowing pawn to advance ${state.diceQueue[0]}`;
-      }
-    } else {
-      if (turnBanner) {
-        turnBanner.classList.toggle('is-my-turn', false);
-        turnBanner.textContent = `${state.seats[pid].name} choosing move [${state.diceQueue.join(', ')}]`;
-      }
     }
   }, highVelocity ? 330 : 420);
 }

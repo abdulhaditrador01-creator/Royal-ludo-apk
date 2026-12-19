@@ -16,7 +16,8 @@ function resizeBoardCanvas() {
     cssSize = Math.round(cRect.width - padX);
   }
   cssSize = Math.max(220, cssSize);
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const maxDpr = window.innerWidth <= 900 ? 1.5 : 2;
+  const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
   canvas.width = Math.round(cssSize * dpr);
   canvas.height = Math.round(cssSize * dpr);
   canvas._boardDpr = dpr;
@@ -925,12 +926,15 @@ function drawThemeArtLayer(themeId, S, c) {
       ctx.save();
       ctx.strokeStyle = cd.col;
       ctx.lineWidth = c * 0.12;
-      ctx.shadowColor = cd.col;
-      ctx.shadowBlur = 8;
       ctx.beginPath();
       ctx.moveTo(cd.x1 * c, cd.y1 * c);
       ctx.lineTo(cd.x2 * c, cd.y2 * c);
       ctx.lineTo(cd.x3 * c, cd.y3 * c);
+      ctx.globalAlpha = 0.3;
+      ctx.lineWidth = c * 0.24;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = c * 0.12;
       ctx.stroke();
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = c * 0.04;
@@ -2532,21 +2536,27 @@ function renderRealBoardToCanvas(targetCanvas, boardThemeId, cssSize, opts = {})
   }
 }
 
-function renderBoard() {
+let _cachedPotBadge = null;
+function renderBoard(dtScale = 1) {
   ctx = mainBoardCtx;
   const S = boardPixelSize;
   const c = cellSize;
-  const dpr = canvas._boardDpr || Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = canvas._boardDpr || Math.min(window.devicePixelRatio || 1, 1.5);
   ctx.clearRect(0, 0, S, S);
 
+  const dt = Math.max(0.4, Math.min(2.2, dtScale || 1));
+  const camFocusEase = 1 - Math.pow(1 - 0.08, dt);
+  const camZoomEase = 1 - Math.pow(1 - 0.12, dt);
+  const tokLerpEase = 1 - Math.pow(1 - 0.44, dt);
+
   if (state.camHoldFrames > 0) {
-    state.camHoldFrames--;
+    state.camHoldFrames = Math.max(0, state.camHoldFrames - dt);
   } else {
     state.camTargetZoom = 1.0;
-    state.camFocusX += (7.5 - state.camFocusX) * 0.08;
-    state.camFocusY += (7.5 - state.camFocusY) * 0.08;
+    state.camFocusX += (7.5 - state.camFocusX) * camFocusEase;
+    state.camFocusY += (7.5 - state.camFocusY) * camFocusEase;
   }
-  state.camZoom += (state.camTargetZoom - state.camZoom) * 0.12;
+  state.camZoom += (state.camTargetZoom - state.camZoom) * camZoomEase;
 
   ctx.save();
   if (state.camZoom > 1.003) {
@@ -2595,8 +2605,8 @@ function renderBoard() {
 
   for (let i = state.cometTrails.length - 1; i >= 0; i--) {
     const tr = state.cometTrails[i];
-    tr.life -= 0.06;
-    if (tr.life <= 0) { state.cometTrails.splice(i, 1); continue; }
+    tr.life -= 0.085 * dt;
+    if (!Number.isFinite(tr.life) || tr.life <= 0) { state.cometTrails.splice(i, 1); continue; }
     ctx.globalAlpha = tr.life * 0.52;
     ctx.beginPath();
     ctx.arc(tr.x * c, tr.y * c, c * 0.3 * tr.life, 0, Math.PI * 2);
@@ -2642,17 +2652,51 @@ function renderBoard() {
         scale = 0.65;
       }
 
-      if (tok.visualX === null) {
+      if (tok.visualX === null || tok.visualY === null) {
         tok.visualX = targetGx; tok.visualY = targetGy;
       } else {
-        tok.visualX += (targetGx - tok.visualX) * 0.38;
-        tok.visualY += (targetGy - tok.visualY) * 0.38;
+        tok.visualX += (targetGx - tok.visualX) * tokLerpEase;
+        tok.visualY += (targetGy - tok.visualY) * tokLerpEase;
+        if (Math.abs(targetGx - tok.visualX) < 0.008) tok.visualX = targetGx;
+        if (Math.abs(targetGy - tok.visualY) < 0.008) tok.visualY = targetGy;
       }
 
-      if (tok.hopHeight > 0) tok.hopHeight = Math.max(0, tok.hopHeight - 0.13);
+      if (tok.hopHeight > 0) {
+        const prevHop = tok.hopHeight;
+        tok.hopHeight = Math.max(0, tok.hopHeight - 0.14 * dt);
+        if (prevHop > 0.02 && tok.hopHeight === 0 && !tok._landingSuppress) {
+          if (state.shockwaves.length < 14) {
+            state.shockwaves.push({
+              x: targetGx,
+              y: targetGy,
+              r: 0.18,
+              maxR: 0.62,
+              life: 0.52,
+              decay: 0.065,
+              color: 'rgba(255, 243, 176, 0.72)'
+            });
+          }
+          if (state.boardParticles.length < 96) {
+            for (let dp = 0; dp < 3; dp++) {
+              const ang = (Math.PI * 2 * dp) / 3 + Math.random() * 0.5;
+              state.boardParticles.push({
+                x: targetGx,
+                y: targetGy,
+                vx: Math.cos(ang) * 0.028,
+                vy: Math.sin(ang) * 0.028,
+                size: 1.7 + Math.random() * 1.2,
+                life: 0.55,
+                decay: 0.055,
+                color: '#fef3c7'
+              });
+            }
+          }
+        }
+      }
 
       const isSelectable = (
         canQueueMovePhase &&
+        !tok._isMoving &&
         tok.playerId === state.currentTurn &&
         state.validMoves.includes(tok.tokenIdx)
       );
@@ -2676,7 +2720,7 @@ function renderBoard() {
         safePairCount = getSameColorCountAtGlobal(tok.playerId, safePairGlobal);
       }
 
-      if (safePairCount >= 2) {
+      if (safePairCount >= 2 && !tok._isMoving) {
         ctx.save();
         ctx.beginPath();
         ctx.arc(px, py, r + 3.2, 0, Math.PI * 2);
@@ -2716,12 +2760,12 @@ function renderBoard() {
 
       drawSculpted3DPawn(px, py, baseY, r, meta, pawnStyle, tok.hopHeight, stretchX, stretchY);
 
-      if (safePairCount >= 2 && safePairGlobal >= 0) {
+      if (safePairCount >= 2 && safePairGlobal >= 0 && !tok._isMoving) {
         const pairKey = `${tok.playerId}_${safePairGlobal}`;
         if (!drawnSafePairBadges.has(pairKey)) {
           drawnSafePairBadges.add(pairKey);
-          const bx = baseGx * c;
-          const by = baseGy * c - c * 0.42;
+          const bx = px;
+          const by = baseY - c * 0.42;
           const bw = c * 0.7;
           const bh = c * 0.34;
           ctx.save();
@@ -2823,9 +2867,9 @@ function renderBoard() {
 
   for (let i = state.shockwaves.length - 1; i >= 0; i--) {
     const sw = state.shockwaves[i];
-    sw.r += (sw.maxR - sw.r) * 0.14;
-    sw.life -= 0.04;
-    if (sw.life <= 0) { state.shockwaves.splice(i, 1); continue; }
+    sw.r += (sw.maxR - sw.r) * (1 - Math.pow(1 - 0.14, dt));
+    sw.life -= (sw.decay || 0.042) * dt;
+    if (!Number.isFinite(sw.life) || sw.life <= 0) { state.shockwaves.splice(i, 1); continue; }
     ctx.save();
     ctx.globalAlpha = Math.max(0, sw.life * 0.88);
     ctx.beginPath();
@@ -2854,9 +2898,11 @@ function renderBoard() {
     if (fc.progress < 0) continue;
     if (fc.progress >= 1) {
       state.flyingCoins.splice(i, 1);
-      const potBadge = document.getElementById('match-pot-badge');
-      potBadge.classList.add('pot-pulse');
-      setTimeout(() => potBadge.classList.remove('pot-pulse'), 160);
+      if (!_cachedPotBadge) _cachedPotBadge = document.getElementById('match-pot-badge');
+      if (_cachedPotBadge) {
+        _cachedPotBadge.classList.add('pot-pulse');
+        setTimeout(() => _cachedPotBadge.classList.remove('pot-pulse'), 160);
+      }
       continue;
     }
     const ease = 1 - Math.pow(1 - fc.progress, 3);
@@ -2873,8 +2919,8 @@ function renderBoard() {
 
   for (let i = state.boardParticles.length - 1; i >= 0; i--) {
     const p = state.boardParticles[i];
-    p.x += p.vx; p.y += p.vy; p.life -= p.decay;
-    if (p.life <= 0) { state.boardParticles.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= (p.decay || 0.04) * dt;
+    if (!Number.isFinite(p.life) || p.life <= 0) { state.boardParticles.splice(i, 1); continue; }
     ctx.globalAlpha = Math.max(0, p.life);
     ctx.beginPath();
     ctx.arc(p.x * c, p.y * c, p.size, 0, Math.PI * 2);
@@ -2910,6 +2956,22 @@ function renderBoard() {
     ctx.fillStyle = fc.color;
     ctx.fillText(fc.text, fc.x * c, fc.y * c);
     ctx.restore();
+  }
+
+  if (state.captureFlash && state.captureFlash > 0.02) {
+    const fx = (state.captureFlashX !== undefined ? state.captureFlashX : 7.5) * c;
+    const fy = (state.captureFlashY !== undefined ? state.captureFlashY : 7.5) * c;
+    const rad = canvas.width * 0.58;
+    const fGrad = ctx.createRadialGradient(fx, fy, c * 0.1, fx, fy, rad);
+    fGrad.addColorStop(0, `rgba(255, 247, 194, ${(state.captureFlash * 0.58).toFixed(3)})`);
+    fGrad.addColorStop(0.38, `rgba(245, 158, 11, ${(state.captureFlash * 0.24).toFixed(3)})`);
+    fGrad.addColorStop(1, 'rgba(239, 51, 64, 0)');
+    ctx.save();
+    ctx.fillStyle = fGrad;
+    ctx.fillRect(0, 0, S, S);
+    ctx.restore();
+    state.captureFlash *= 0.86;
+    if (state.captureFlash < 0.02) state.captureFlash = 0;
   }
 
   ctx.restore();
@@ -3758,7 +3820,8 @@ function spawnBoardParticles(gx, gy, color, count = 18) {
 }
 
 function spawnShockwave(gx, gy, color = '#fff0a6', maxR = 2.6) {
-  state.shockwaves.push({ x: gx, y: gy, r: 0.25, maxR, color, life: 1.0 });
+  if (state.shockwaves.length >= 16) state.shockwaves.shift();
+  state.shockwaves.push({ x: gx, y: gy, r: 0.25, maxR, color, life: 1.0, decay: 0.042 });
 }
 
 function spawnFireworkBurst(gx, gy) {

@@ -11,12 +11,17 @@ function populateStaticVectors() {
   const crownR = document.getElementById('hero-crown-right');
   if (crownR) crownR.innerHTML = SVG_ICONS.crown;
 
-  document.getElementById('icon-rules-lobby').innerHTML = SVG_ICONS.book;
+  const rulesIcon = document.getElementById('icon-rules-lobby');
+  if (rulesIcon) rulesIcon.innerHTML = SVG_ICONS.book;
   const inboxIcon = document.getElementById('icon-inbox-lobby');
   if (inboxIcon) inboxIcon.innerHTML = SVG_ICONS.mail;
 
+  const setHtmlIfExists = (id, html) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  };
   // Custom 3D Illustrated Feature Card Icons (Lucky Spin, Armory, Royal Quests, Live Rooms)
-  document.getElementById('label-wheel-btn').innerHTML = `
+  setHtmlIfExists('label-wheel-btn', `
     <svg class="feature-art-svg" viewBox="0 0 64 58" fill="none">
       <path d="M24 52L32 42L40 52H24Z" fill="#d97706" stroke="#fff3a8" stroke-width="1.5"/>
       <circle cx="32" cy="27" r="21" fill="#f5b82e" stroke="#fff6b3" stroke-width="2.5"/>
@@ -30,9 +35,9 @@ function populateStaticVectors() {
       <polygon points="32,2 28,10 36,10" fill="#fff6b3" stroke="#78350f" stroke-width="1.2"/>
     </svg>
     <span>LUCKY SPIN</span>
-  `;
+  `);
 
-  document.getElementById('label-armory-btn').innerHTML = `
+  setHtmlIfExists('label-armory-btn', `
     <svg class="feature-art-svg" viewBox="0 0 64 58" fill="none">
       <!-- Chest Lid -->
       <path d="M12 24C12 15 20 10 32 10C44 10 52 15 52 24L48 30H16L12 24Z" fill="#7e22ce" stroke="#f5b82e" stroke-width="2"/>
@@ -52,9 +57,9 @@ function populateStaticVectors() {
       <circle cx="32" cy="38" r="1.5" fill="#3b1d00"/>
     </svg>
     <span>ARMORY</span>
-  `;
+  `);
 
-  document.getElementById('label-quests-btn').innerHTML = `
+  setHtmlIfExists('label-quests-btn', `
     <svg class="feature-art-svg" viewBox="0 0 64 58" fill="none">
       <!-- Parchment Scroll -->
       <path d="M18 12H46C49 12 51 14 51 17V44C51 47 48 49 45 49H17C14 49 12 47 12 44V17C12 14 15 12 18 12Z" fill="#f7e3b5" stroke="#92400e" stroke-width="2"/>
@@ -67,9 +72,9 @@ function populateStaticVectors() {
       <circle cx="43" cy="41" r="3" fill="#fbbf24"/>
     </svg>
     <span>ROYAL QUESTS</span>
-  `;
+  `);
 
-  document.getElementById('label-room-btn').innerHTML = `
+  setHtmlIfExists('label-room-btn', `
     <svg class="feature-art-svg" viewBox="0 0 64 58" fill="none">
       <!-- Golden Radio Waves -->
       <path d="M21 15C16 20 16 28 21 33" stroke="#fde047" stroke-width="2.4" stroke-linecap="round"/>
@@ -83,16 +88,15 @@ function populateStaticVectors() {
       <rect x="17" y="48" width="30" height="5" rx="2" fill="#d97706" stroke="#fff3a8" stroke-width="1"/>
     </svg>
     <span>LIVE ROOMS</span>
-  `;
-
-  document.getElementById('label-start-btn').innerHTML = `<span>START BATTLE</span>`;
-  document.getElementById('pot-coin-icon').innerHTML = SVG_ICONS.coin;
-  document.getElementById('label-chat-btn').innerHTML = `${SVG_ICONS.chat}<span>React</span>`;
-  document.getElementById('label-mic-btn').innerHTML = `${SVG_ICONS.mic}<span>Mic</span>`;
-  document.getElementById('label-card-shield').innerHTML = `${SVG_ICONS.shield}<span>SHIELD</span>`;
-  document.getElementById('label-card-boost').innerHTML = `${SVG_ICONS.bolt}<span>BOOST +2</span>`;
-  document.getElementById('label-card-swap').innerHTML = `${SVG_ICONS.swap}<span>SWAP</span>`;
-  document.getElementById('label-watch-replay').innerHTML = `${SVG_ICONS.star}<span>Watch Best Capture Replay</span>`;
+  `);
+  setHtmlIfExists('label-start-btn', `<span>START BATTLE</span>`);
+  setHtmlIfExists('pot-coin-icon', SVG_ICONS.coin);
+  setHtmlIfExists('label-chat-btn', `${SVG_ICONS.chat}<span>React</span>`);
+  setHtmlIfExists('label-mic-btn', `${SVG_ICONS.mic}<span>Mic</span>`);
+  setHtmlIfExists('label-card-shield', `${SVG_ICONS.shield}<span>SHIELD</span>`);
+  setHtmlIfExists('label-card-boost', `${SVG_ICONS.bolt}<span>BOOST +2</span>`);
+  setHtmlIfExists('label-card-swap', `${SVG_ICONS.swap}<span>SWAP</span>`);
+  setHtmlIfExists('label-watch-replay', `${SVG_ICONS.star}<span>Watch Best Capture Replay</span>`);
 
   for (let i = 0; i < 4; i++) {
     const seatIconEl = document.getElementById(`seat-icon-${i}`);
@@ -116,14 +120,14 @@ function populateStaticVectors() {
     podAv.appendChild(dot);
   }
 
-  // Wire Gear Settings Button -> Opens Profiles Modal
+  // Wire Gear Settings Button -> Opens Profiles Full-Screen View
   const gearBtn = document.getElementById('btn-open-profiles-gear');
   const profModal = document.getElementById('modal-profiles');
   if (gearBtn && profModal) {
     gearBtn.addEventListener('click', () => {
       if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
       renderProfilesModal();
-      profModal.classList.add('open');
+      window.openScreen?.('modal-profiles');
     });
   }
 
@@ -139,7 +143,7 @@ function populateStaticVectors() {
       if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
       setActiveNav('nav-btn-shop');
       renderArmoryShop();
-      document.getElementById('modal-armory').classList.add('open');
+      window.openScreen?.('modal-armory');
     });
   }
 
@@ -149,7 +153,7 @@ function populateStaticVectors() {
       if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
       setActiveNav('nav-btn-events');
       renderProQuestsVault();
-      document.getElementById('modal-quests').classList.add('open');
+      window.openScreen?.('modal-quests');
     });
   }
 
@@ -158,7 +162,7 @@ function populateStaticVectors() {
     navArena.addEventListener('click', () => {
       if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
       setActiveNav('nav-btn-arena');
-      document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('open'));
+      window.royalRouter?.closeAllSubScreens?.();
     });
   }
 
@@ -169,7 +173,7 @@ function populateStaticVectors() {
       setActiveNav('nav-btn-leaderboard');
       renderImperialLeaderboard();
       if (typeof window.refreshCloudLeaderboard === 'function') window.refreshCloudLeaderboard();
-      document.getElementById('modal-leaderboard').classList.add('open');
+      window.openScreen?.('modal-leaderboard');
     });
   }
 
@@ -184,7 +188,7 @@ function populateStaticVectors() {
         window.refreshFriendsPresence();
       }
       setActiveFriendsModalTab('friends');
-      document.getElementById('modal-friends').classList.add('open');
+      window.openScreen?.('modal-friends');
       refreshAllCanvasButtons();
     });
   }
@@ -193,14 +197,13 @@ function populateStaticVectors() {
   if (btnOpenInbox) {
     btnOpenInbox.addEventListener('click', () => {
       if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
-      setActiveNav('nav-btn-friends');
       const sr = document.getElementById('friends-search-results');
       if (sr) sr.style.display = 'none';
       if (typeof window.refreshFriendsPresence === 'function') {
         window.refreshFriendsPresence();
       }
       setActiveFriendsModalTab('inbox');
-      document.getElementById('modal-friends')?.classList.add('open');
+      window.openScreen?.('modal-inbox');
       refreshAllCanvasButtons();
     });
   }
@@ -212,6 +215,7 @@ function populateStaticVectors() {
   document.getElementById('tab-social-inbox')?.addEventListener('click', () => {
     if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
     setActiveFriendsModalTab('inbox');
+    window.openScreen?.('modal-inbox');
   });
 
   const pillCoins = document.getElementById('pill-coins');
@@ -219,7 +223,7 @@ function populateStaticVectors() {
     const openTreasury = () => {
       if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
       renderTreasuryModal();
-      document.getElementById('modal-treasury').classList.add('open');
+      window.openScreen?.('modal-treasury');
       refreshAllCanvasButtons();
     };
     pillCoins.addEventListener('click', openTreasury);
@@ -252,10 +256,14 @@ function populateStaticVectors() {
   });
 
   document.getElementById('btn-back-to-friends')?.addEventListener('click', () => {
-    if (typeof window.closeFriendDmChat === 'function') window.closeFriendDmChat();
-    document.getElementById('modal-friend-chat')?.classList.remove('open');
-    setActiveFriendsModalTab(activeFriendsModalTab);
-    document.getElementById('modal-friends')?.classList.add('open');
+    if (typeof window.goBack === 'function') {
+      window.goBack();
+    } else {
+      if (typeof window.closeFriendDmChat === 'function') window.closeFriendDmChat();
+      document.getElementById('modal-friend-chat')?.classList.remove('open');
+      setActiveFriendsModalTab(activeFriendsModalTab);
+      document.getElementById('modal-friends')?.classList.add('open');
+    }
     refreshAllCanvasButtons();
   });
 
@@ -363,12 +371,12 @@ function populateStaticVectors() {
   });
 
   document.getElementById('btn-replay-welcome-tour')?.addEventListener('click', () => {
-    document.getElementById('modal-profiles')?.classList.remove('open');
+    window.goBack?.();
     window.openWelcomeTour?.();
   });
 
   document.getElementById('btn-rules-replay-tour')?.addEventListener('click', () => {
-    document.getElementById('modal-rules')?.classList.remove('open');
+    window.goBack?.();
     window.openWelcomeTour?.();
   });
 
@@ -428,11 +436,11 @@ function populateStaticVectors() {
   bindRoomChatForm('room-live-chat-form', 'room-live-chat-input', 'btn-room-chat-send');
 
   document.getElementById('btn-open-privacy')?.addEventListener('click', () => {
-    document.getElementById('modal-privacy').classList.add('open');
+    window.openScreen?.('modal-privacy');
     refreshAllCanvasButtons();
   });
   document.getElementById('btn-entry-privacy')?.addEventListener('click', () => {
-    document.getElementById('modal-privacy').classList.add('open');
+    window.openScreen?.('modal-privacy');
     refreshAllCanvasButtons();
   });
 
@@ -456,31 +464,54 @@ function populateStaticVectors() {
     });
   });
 
-  // Wire Setup Drawer open/close
+  // Wire Setup Full-Screen View open/close & Quick Match
   const setupModal = document.getElementById('setup-modal');
   const btnOpenSetup = document.getElementById('btn-open-setup');
   const btnCloseSetup = document.getElementById('btn-close-setup');
   if (btnOpenSetup && setupModal) {
     btnOpenSetup.addEventListener('click', () => {
       if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
-      setupModal.classList.add('open');
+      window.openScreen?.('setup-modal');
     });
   }
   if (btnCloseSetup && setupModal) {
     btnCloseSetup.addEventListener('click', () => {
       if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
-      setupModal.classList.remove('open');
-    });
-  }
-  if (setupModal) {
-    setupModal.addEventListener('click', (e) => {
-      if (e.target === setupModal) setupModal.classList.remove('open');
+      window.goBack?.();
     });
   }
   const btnStartMatch = document.getElementById('btn-start-match');
   if (btnStartMatch && setupModal) {
     btnStartMatch.addEventListener('click', () => {
-      setupModal.classList.remove('open');
+      window.royalRouter?.closeAllSubScreens?.();
+    });
+  }
+  const btnQuickMatch = document.getElementById('btn-quick-match');
+  if (btnQuickMatch) {
+    btnQuickMatch.addEventListener('click', () => {
+      if (typeof sfx !== 'undefined' && sfx.buttonClick) sfx.buttonClick();
+      const prof = getActiveProfile();
+      if (state.stake > 0 && prof.coins < state.stake) {
+        if (typeof window.showRoyalAlert === 'function') {
+          window.showRoyalAlert({
+            type: 'coins',
+            title: 'Insufficient Coins',
+            message: `You need ${state.stake.toLocaleString()} coins for this table. Visit the Treasury or play a free Practice match.`,
+            primaryLabel: 'Open Treasury',
+            onPrimary: () => window.openScreen?.('modal-treasury'),
+            secondaryLabel: 'Play Free',
+            onSecondary: () => {
+              state.stake = 0;
+              updateLobbyUI();
+              window.royalRouter?.closeAllSubScreens?.();
+              if (typeof startMatch === 'function') startMatch(null);
+            }
+          });
+        }
+        return;
+      }
+      window.royalRouter?.closeAllSubScreens?.();
+      if (typeof startMatch === 'function') startMatch(null);
     });
   }
 
@@ -757,9 +788,17 @@ function updateLobbyUI() {
     rankChip.style.border = `1px solid ${tier.border}`;
   }
 
-  document.getElementById('pill-coins').innerHTML = `${SVG_ICONS.coin}<span>${prof.coins.toLocaleString()}</span><span class="plus-chip">+</span>`;
-  document.getElementById('pill-trophies').innerHTML = `${SVG_ICONS.trophy}<span>${prof.trophies}</span>`;
-  document.getElementById('pill-level').textContent = `LVL ${lvl}`;
+  const coinsEl = document.getElementById('pill-coins');
+  if (coinsEl) {
+    coinsEl.innerHTML = `${SVG_ICONS.coin}<span>${prof.coins.toLocaleString()}</span><span class="plus-chip">+</span>`;
+  }
+  window.syncSubScreenCurrencies?.();
+  const trophiesEl = document.getElementById('pill-trophies');
+  if (trophiesEl) {
+    trophiesEl.innerHTML = `${SVG_ICONS.trophy}<span>${Number(prof.trophies || 0).toLocaleString()}</span>`;
+  }
+  const lvlEl = document.getElementById('pill-level');
+  if (lvlEl) lvlEl.textContent = `LVL ${lvl}`;
   const xpFill = document.getElementById('xp-bar-fill');
   if (xpFill) xpFill.style.width = `${Math.max(18, xpPct)}%`;
 
@@ -776,8 +815,10 @@ function updateLobbyUI() {
   }
 
   const soundIcon = sfx.muted ? SVG_ICONS.soundOff : SVG_ICONS.soundOn;
-  document.getElementById('icon-sound-lobby').innerHTML = soundIcon;
-  document.getElementById('icon-sound-game').innerHTML = soundIcon;
+  const lobbySoundIconEl = document.getElementById('icon-sound-lobby');
+  if (lobbySoundIconEl) lobbySoundIconEl.innerHTML = soundIcon;
+  const gameSoundIconEl = document.getElementById('icon-sound-game');
+  if (gameSoundIconEl) gameSoundIconEl.innerHTML = soundIcon;
   ['btn-sound-lobby', 'btn-sound-game'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -788,8 +829,10 @@ function updateLobbyUI() {
 
   const musicActive = sfx.hallEnabled && !sfx.muted;
   const hallIcon = musicActive ? SVG_ICONS.hallOn : SVG_ICONS.hallOff;
-  document.getElementById('icon-hall-lobby').innerHTML = hallIcon;
-  document.getElementById('icon-hall-game').innerHTML = hallIcon;
+  const lobbyHallIconEl = document.getElementById('icon-hall-lobby');
+  if (lobbyHallIconEl) lobbyHallIconEl.innerHTML = hallIcon;
+  const gameHallIconEl = document.getElementById('icon-hall-game');
+  if (gameHallIconEl) gameHallIconEl.innerHTML = hallIcon;
   ['btn-hall-lobby', 'btn-hall-game'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -812,7 +855,8 @@ function updateLobbyUI() {
     btn.setAttribute('data-btn-style', isMatch ? 'gold' : 'slate');
   });
   const vLabels = { CLASSIC: 'CLASSIC ARENA', RUSH: 'QUICK RUSH', POWER: 'POWER-UP CARDS' };
-  document.getElementById('variant-tag').textContent = vLabels[state.variant] || 'CLASSIC ARENA';
+  const vTag = document.getElementById('variant-tag');
+  if (vTag) vTag.textContent = vLabels[state.variant] || 'CLASSIC ARENA';
 
   document.querySelectorAll('.stake-btn').forEach(btn => {
     const isMatch = Number(btn.getAttribute('data-stake')) === state.stake;
@@ -1213,6 +1257,15 @@ function claimTreasuryChest() {
     setTimeout(() => sfx.coinClink(1), 90);
   }
   showRoyalToast(`Claimed +${TREASURY_CHEST_REWARD} Tribute Coins!`, SVG_ICONS.coin);
+  if (typeof window.showRoyalAlert === 'function') {
+    window.showRoyalAlert({
+      type: 'reward',
+      title: 'Reward Claimed!',
+      amount: `+${TREASURY_CHEST_REWARD.toLocaleString()} Coins`,
+      message: 'Your 4-Hour Tribute Chest has been added to your Treasury.',
+      primaryLabel: 'Collect'
+    });
+  }
   updateLobbyUI();
   renderTreasuryModal();
 }
@@ -1430,8 +1483,9 @@ function setActiveFriendsModalTab(tab) {
 
   if (friendsBtn) friendsBtn.setAttribute('data-btn-style', activeFriendsModalTab === 'friends' ? 'gold' : 'slate');
   if (inboxBtn) inboxBtn.setAttribute('data-btn-style', activeFriendsModalTab === 'inbox' ? 'gold' : 'slate');
-  if (friendsPanel) friendsPanel.style.display = activeFriendsModalTab === 'friends' ? 'flex' : 'none';
-  if (inboxPanel) inboxPanel.style.display = activeFriendsModalTab === 'inbox' ? 'flex' : 'none';
+  // Keep each panel visible inside its dedicated full-screen page (#modal-friends / #modal-inbox)
+  if (friendsPanel) friendsPanel.style.display = 'flex';
+  if (inboxPanel) inboxPanel.style.display = 'flex';
 
   if (activeFriendsModalTab === 'inbox') {
     renderSocialInbox();
@@ -2409,8 +2463,19 @@ function renderArmoryShop() {
           updateLobbyUI();
           renderArmoryShop();
         } else {
-          title.textContent = 'Need More Coins!';
-          setTimeout(() => { title.textContent = item.name; }, 1100);
+          if (typeof window.showRoyalAlert === 'function') {
+            window.showRoyalAlert({
+              type: 'coins',
+              title: 'Insufficient Coins',
+              message: `You need ${item.price.toLocaleString()} coins to unlock ${item.name}. Visit the Treasury to earn more coins.`,
+              primaryLabel: 'Open Treasury',
+              onPrimary: () => window.openScreen?.('modal-treasury'),
+              secondaryLabel: 'Close'
+            });
+          } else {
+            title.textContent = 'Need More Coins!';
+            setTimeout(() => { title.textContent = item.name; }, 1100);
+          }
         }
       });
     }
@@ -2446,6 +2511,24 @@ function renderArmoryShop() {
 
 let previewModalThemeId = 'solar_phoenix';
 let previewRollAnimId = null;
+window.stopDicePreviewAnim = () => {
+  if (previewRollAnimId) {
+    cancelAnimationFrame(previewRollAnimId);
+    previewRollAnimId = null;
+  }
+};
+window.stopBoardPreviewAnim = () => {
+  if (previewBoardAnimId) {
+    cancelAnimationFrame(previewBoardAnimId);
+    previewBoardAnimId = null;
+  }
+};
+window.stopPawnPreviewAnim = () => {
+  if (previewPawnAnimId) {
+    cancelAnimationFrame(previewPawnAnimId);
+    previewPawnAnimId = null;
+  }
+};
 
 function refreshPreviewModalActionBtn() {
   const actBtn = document.getElementById('btn-preview-armory-action');
@@ -2941,6 +3024,15 @@ function spinFortuneWheel() {
       updateLobbyUI();
       sfx.victoryFanfare();
       document.getElementById('wheel-status-text').textContent = `Congratulations! You won ${wonCoins.toLocaleString()} Coins!`;
+      if (typeof window.showRoyalAlert === 'function') {
+        window.showRoyalAlert({
+          type: 'reward',
+          title: 'Lucky Spin Reward!',
+          amount: `+${wonCoins.toLocaleString()} Coins`,
+          message: 'Your prize and +50 XP have been credited to your account.',
+          primaryLabel: 'Awesome'
+        });
+      }
     }
   };
   requestAnimationFrame(stepWheel);

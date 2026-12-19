@@ -101,6 +101,9 @@ function getActiveProfile() {
 
 function saveProfileStore() {
   try { localStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(profileStore)); } catch (e) {}
+  if (typeof window.syncSubScreenCurrencies === 'function') {
+    window.syncSubScreenCurrencies();
+  }
   if (typeof window.onProfileStoreSaved === 'function') {
     window.onProfileStoreSaved();
   }
@@ -167,6 +170,15 @@ function claimDailyQuestReward(questId) {
     setTimeout(() => sfx.coinClink(1), 90);
   }
   showRoyalToast(`Claimed +${def.reward.toLocaleString()} Coins!`, SVG_ICONS.coin);
+  if (typeof window.showRoyalAlert === 'function') {
+    window.showRoyalAlert({
+      type: 'reward',
+      title: 'Reward Claimed!',
+      amount: `+${def.reward.toLocaleString()} Coins`,
+      message: `${def.title || 'Daily Bounty'} completed (+60 XP).`,
+      primaryLabel: 'Collect'
+    });
+  }
   if (typeof updateLobbyUI === 'function') updateLobbyUI();
   renderProQuestsVault();
   return true;
@@ -197,6 +209,15 @@ function claimSeasonMilestone(milestoneId) {
     sfx.victoryFanfare();
   }
   showRoyalToast(`Season Milestone Claimed: +${ms.reward.toLocaleString()} Coins!`, SVG_ICONS.trophy);
+  if (typeof window.showRoyalAlert === 'function') {
+    window.showRoyalAlert({
+      type: 'reward',
+      title: 'Season Milestone!',
+      amount: `+${ms.reward.toLocaleString()} Coins`,
+      message: `Milestone reward claimed (+100 XP).`,
+      primaryLabel: 'Collect'
+    });
+  }
   if (typeof updateLobbyUI === 'function') updateLobbyUI();
   renderProQuestsVault();
   return true;

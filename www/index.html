@@ -861,7 +861,7 @@
           <svg class="bottom-scrollwork" viewBox="0 0 120 22" fill="none">
             <path d="M60 3C52 3 48 12 40 12C33 12 31 6 36 4M60 3C68 3 72 12 80 12C87 12 89 6 84 4M60 3V18M52 15C56 19 64 19 68 15" stroke="#f5b82e" stroke-width="2" stroke-linecap="round"/>
           </svg>
-          <button class="sq-btn gear-btn" id="btn-open-profiles-gear" title="Settings & Profiles" aria-label="Settings">
+          <button class="sq-btn gear-btn" id="btn-open-profiles-gear" title="Settings &amp; Profiles" aria-label="Settings">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
               <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
             </svg>
@@ -1095,127 +1095,158 @@
     </nav>
   </section>
 
-  <!-- ==================== MATCH SETUP DRAWER MODAL ==================== -->
-  <div class="modal-backdrop" id="setup-modal">
-    <div class="setup-sheet">
-      <div class="sheet-header">
-        <div class="sheet-title">Configure Royal Match</div>
-        <button class="sq-btn" id="btn-close-setup" aria-label="Close">✕</button>
-      </div>
-
-      <div>
-        <div class="section-head">
-          <span>Battle Format</span>
-          <span id="cup-round-badge" style="color:#ffd978;"></span>
-        </div>
-        <div class="pill-row pill-row-5">
-          <button type="button" class="opt-pill mode-btn selected" data-mode="2P">2P Duel</button>
-          <button type="button" class="opt-pill mode-btn" data-mode="3P">3P Arena</button>
-          <button type="button" class="opt-pill mode-btn" data-mode="4P">4P Arena</button>
-          <button type="button" class="opt-pill mode-btn" data-mode="2V2">2v2 Team</button>
-          <button type="button" class="opt-pill mode-btn" data-mode="CUP">Royal Cup</button>
-        </div>
-      </div>
-
-      <div>
-        <div class="section-head">
-          <span>Entry Stake</span>
-          <span id="pot-preview-label" style="color:#38ff9c;">Friendly Match (+500 Win Bonus)</span>
-        </div>
-        <div class="pill-row">
-          <button type="button" class="opt-pill stake-btn selected" data-stake="0">Practice</button>
-          <button type="button" class="opt-pill stake-btn" data-stake="500">500</button>
-          <button type="button" class="opt-pill stake-btn" data-stake="2500">2,500</button>
-          <button type="button" class="opt-pill stake-btn" data-stake="10000">10,000</button>
-        </div>
-      </div>
-
-      <div>
-        <div class="section-head"><span>Royal Seats (Tap Color or AI / Human)</span></div>
-        <div class="seats-grid">
-          <div class="seat-card" id="seat-card-0">
-            <div class="seat-left">
-              <button type="button" class="seat-dot seat-color-btn" data-slot="0" id="seat-icon-0" title="Tap to change color" aria-label="Player 1 color"></button>
-              <div class="seat-meta-col">
-                <input type="text" class="seat-name-input" id="seat-name-0" value="Hadi" maxlength="11" />
-                <span class="seat-color-sub" id="seat-color-label-0">RED</span>
-              </div>
-            </div>
-            <button type="button" class="role-badge human seat-type-btn" data-seat="0">
-              <span id="seat-type-label-0">HUMAN</span>
-            </button>
-          </div>
-
-          <div class="seat-card" id="seat-card-1">
-            <div class="seat-left">
-              <button type="button" class="seat-dot seat-color-btn" data-slot="1" id="seat-icon-1" title="Tap to change color" aria-label="Player 2 color"></button>
-              <div class="seat-meta-col">
-                <input type="text" class="seat-name-input" id="seat-name-1" value="Emir" maxlength="11" />
-                <span class="seat-color-sub" id="seat-color-label-1">YELLOW</span>
-              </div>
-            </div>
-            <button type="button" class="role-badge seat-type-btn" data-seat="1">
-              <span id="seat-type-label-1">BOT</span>
-            </button>
-          </div>
-
-          <div class="seat-card inactive" id="seat-card-2">
-            <div class="seat-left">
-              <button type="button" class="seat-dot seat-color-btn" data-slot="2" id="seat-icon-2" title="Tap to change color" aria-label="Player 3 color"></button>
-              <div class="seat-meta-col">
-                <input type="text" class="seat-name-input" id="seat-name-2" value="Vizier" maxlength="11" />
-                <span class="seat-color-sub" id="seat-color-label-2">GREEN</span>
-              </div>
-            </div>
-            <button type="button" class="role-badge seat-type-btn" data-seat="2">
-              <span id="seat-type-label-2">BOT</span>
-            </button>
-          </div>
-
-          <div class="seat-card inactive" id="seat-card-3">
-            <div class="seat-left">
-              <button type="button" class="seat-dot seat-color-btn" data-slot="3" id="seat-icon-3" title="Tap to change color" aria-label="Player 4 color"></button>
-              <div class="seat-meta-col">
-                <input type="text" class="seat-name-input" id="seat-name-3" value="Pasha" maxlength="11" />
-                <span class="seat-color-sub" id="seat-color-label-3">BLUE</span>
-              </div>
-            </div>
-            <button type="button" class="role-badge seat-type-btn" data-seat="3">
-              <span id="seat-type-label-3">BOT</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div id="setup-cup-bracket" class="cup-bracket-card" style="display:none;"></div>
-
-      <button class="arena-cta" id="btn-start-match" style="animation:none; padding: 11px;">
-        <span class="cta-inner-frame">
-          <span class="arena-cta-text" id="label-start-btn">START BATTLE</span>
-        </span>
+  <!-- ==================== MATCH SETUP FULL-SCREEN VIEW ==================== -->
+  <div class="modal-backdrop sub-screen" id="setup-modal">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">ROYAL ARENA</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
       </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="setup-sheet">
+        <div class="sheet-header">
+          <div class="sheet-title">Configure Royal Match</div>
+          <button class="sq-btn" id="btn-close-setup" aria-label="Close">✕</button>
+        </div>
+
+        <div class="arena-setup-card">
+          <div class="section-head">
+            <span>Battle Format</span>
+            <span id="cup-round-badge" style="color:#ffd978;"></span>
+          </div>
+          <div class="pill-row pill-row-5">
+            <button type="button" class="opt-pill mode-btn selected" data-mode="2P">2P Duel</button>
+            <button type="button" class="opt-pill mode-btn" data-mode="3P">3P Arena</button>
+            <button type="button" class="opt-pill mode-btn" data-mode="4P">4P Arena</button>
+            <button type="button" class="opt-pill mode-btn" data-mode="2V2">2v2 Team</button>
+            <button type="button" class="opt-pill mode-btn" data-mode="CUP">Royal Cup</button>
+          </div>
+        </div>
+
+        <div class="arena-setup-card">
+          <div class="section-head">
+            <span>Entry Stake</span>
+            <span id="pot-preview-label" style="color:#38ff9c;">Friendly Match (+500 Win Bonus)</span>
+          </div>
+          <div class="pill-row">
+            <button type="button" class="opt-pill stake-btn selected" data-stake="0">Practice</button>
+            <button type="button" class="opt-pill stake-btn" data-stake="500">500</button>
+            <button type="button" class="opt-pill stake-btn" data-stake="2500">2,500</button>
+            <button type="button" class="opt-pill stake-btn" data-stake="10000">10,000</button>
+          </div>
+        </div>
+
+        <div class="arena-setup-card">
+          <div class="section-head"><span>Royal Seats (Tap Color or AI / Human)</span></div>
+          <div class="seats-grid">
+            <div class="seat-card" id="seat-card-0">
+              <div class="seat-left">
+                <button type="button" class="seat-dot seat-color-btn" data-slot="0" id="seat-icon-0" title="Tap to change color" aria-label="Player 1 color"></button>
+                <div class="seat-meta-col">
+                  <input type="text" class="seat-name-input" id="seat-name-0" value="Hadi" maxlength="11" />
+                  <span class="seat-color-sub" id="seat-color-label-0">RED</span>
+                </div>
+              </div>
+              <button type="button" class="role-badge human seat-type-btn" data-seat="0">
+                <span id="seat-type-label-0">HUMAN</span>
+              </button>
+            </div>
+
+            <div class="seat-card" id="seat-card-1">
+              <div class="seat-left">
+                <button type="button" class="seat-dot seat-color-btn" data-slot="1" id="seat-icon-1" title="Tap to change color" aria-label="Player 2 color"></button>
+                <div class="seat-meta-col">
+                  <input type="text" class="seat-name-input" id="seat-name-1" value="Emir" maxlength="11" />
+                  <span class="seat-color-sub" id="seat-color-label-1">YELLOW</span>
+                </div>
+              </div>
+              <button type="button" class="role-badge seat-type-btn" data-seat="1">
+                <span id="seat-type-label-1">BOT</span>
+              </button>
+            </div>
+
+            <div class="seat-card inactive" id="seat-card-2">
+              <div class="seat-left">
+                <button type="button" class="seat-dot seat-color-btn" data-slot="2" id="seat-icon-2" title="Tap to change color" aria-label="Player 3 color"></button>
+                <div class="seat-meta-col">
+                  <input type="text" class="seat-name-input" id="seat-name-2" value="Vizier" maxlength="11" />
+                  <span class="seat-color-sub" id="seat-color-label-2">GREEN</span>
+                </div>
+              </div>
+              <button type="button" class="role-badge seat-type-btn" data-seat="2">
+                <span id="seat-type-label-2">BOT</span>
+              </button>
+            </div>
+
+            <div class="seat-card inactive" id="seat-card-3">
+              <div class="seat-left">
+                <button type="button" class="seat-dot seat-color-btn" data-slot="3" id="seat-icon-3" title="Tap to change color" aria-label="Player 4 color"></button>
+                <div class="seat-meta-col">
+                  <input type="text" class="seat-name-input" id="seat-name-3" value="Pasha" maxlength="11" />
+                  <span class="seat-color-sub" id="seat-color-label-3">BLUE</span>
+                </div>
+              </div>
+              <button type="button" class="role-badge seat-type-btn" data-seat="3">
+                <span id="seat-type-label-3">BOT</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="setup-cup-bracket" class="cup-bracket-card" style="display:none;"></div>
+
+        <div class="arena-quick-actions">
+          <button class="arena-cta" id="btn-start-match" style="animation:none; padding: 11px;">
+            <span class="cta-inner-frame">
+              <span class="arena-cta-text" id="label-start-btn">START BATTLE</span>
+            </span>
+          </button>
+          <button type="button" class="arena-quick-btn" id="btn-quick-match">QUICK MATCH</button>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- ==================== ROYAL LEADERBOARD MODAL ==================== -->
-  <div class="modal-overlay" id="modal-leaderboard">
-    <div class="modal-box">
-      <div class="modal-header">
-        <span class="modal-title">Imperial Hall of Fame</span>
-        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-leaderboard">
-          <span class="btn-content">Close</span>
-        </button>
+  <!-- ==================== ROYAL LEADERBOARD FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-leaderboard">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">LEADERBOARD</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
+      </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box">
+        <div class="modal-header">
+          <span class="modal-title">Imperial Hall of Fame</span>
+          <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-leaderboard">
+            <span class="btn-content">Close</span>
+          </button>
+        </div>
+        <div class="btn-row-4 lb-tabs-bar">
+          <button type="button" class="canvas-btn btn-xs lb-tab" data-btn-style="gold" data-lbtab="all" id="btn-lb-all">
+            <span class="btn-content">Global</span>
+          </button>
+          <button type="button" class="canvas-btn btn-xs lb-tab" data-btn-style="slate" data-lbtab="weekly" id="btn-lb-weekly">
+            <span class="btn-content">Weekly</span>
+          </button>
+          <button type="button" class="canvas-btn btn-xs lb-tab" data-btn-style="slate" data-lbtab="region" id="btn-lb-region">
+            <span class="btn-content">Region</span>
+          </button>
+          <button type="button" class="canvas-btn btn-xs lb-tab" data-btn-style="slate" data-lbtab="clubs" id="btn-lb-clubs">
+            <span class="btn-content">Clubs</span>
+          </button>
+        </div>
+        <div id="leaderboard-week-banner" class="week-league-banner" style="display:none;"></div>
+        <div id="leaderboard-list-container" class="podium-list"></div>
       </div>
-      <div class="btn-row-2">
-        <button type="button" class="canvas-btn btn-xs lb-tab" data-btn-style="gold" data-lbtab="all" id="btn-lb-all">
-          <span class="btn-content">All-Time</span>
-        </button>
-        <button type="button" class="canvas-btn btn-xs lb-tab" data-btn-style="slate" data-lbtab="weekly" id="btn-lb-weekly">
-          <span class="btn-content">Weekly League</span>
-        </button>
-      </div>
-      <div id="leaderboard-week-banner" class="week-league-banner" style="display:none;"></div>
-      <div id="leaderboard-list-container" class="podium-list"></div>
     </div>
   </div>
 
@@ -1377,7 +1408,7 @@
 
     <!-- Central 15x15 High-DPI Ludo Board -->
     <div class="board-container anim-stagger" id="board-container" style="animation-delay:0.10s;">
-      <div class="turn-banner" id="turn-banner">Your Turn — Roll Dice</div>
+      <div class="turn-banner" id="turn-banner" style="display:none;" aria-hidden="true"></div>
       <div class="dice-queue-hud" id="dice-queue-hud" aria-live="polite" style="display:none;"></div>
       <div class="pawn-dice-selector" id="pawn-dice-selector" style="display:none;" role="dialog" aria-label="Choose die value"></div>
       <canvas id="ludo-board"></canvas>
@@ -1584,15 +1615,25 @@
     </div>
   </div>
 
-  <!-- ==================== MULTI-PROFILE MANAGER MODAL ==================== -->
-  <div class="modal-overlay" id="modal-profiles">
-    <div class="modal-box">
-      <div class="modal-header">
-        <span class="modal-title">Royal Profile, Stats &amp; Settings</span>
-        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-profiles">
-          <span class="btn-content">Done</span>
-        </button>
-      </div>
+  <!-- ==================== MULTI-PROFILE MANAGER FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-profiles">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">PROFILE</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
+      </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box">
+        <div class="modal-header">
+          <span class="modal-title">Royal Profile, Stats &amp; Settings</span>
+          <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-profiles">
+            <span class="btn-content">Done</span>
+          </button>
+        </div>
       <div class="cloud-acct-card" id="cloud-account-box">
         <div style="min-width:0;">
           <div style="font-size:12px;font-weight:900;color:#fff3b0;" id="cloud-acct-name">Guest Mode (Offline)</div>
@@ -1664,9 +1705,11 @@
             <button type="button" class="royal-switch" id="toggle-setting-automove" aria-label="Toggle Smart Auto-Move"></button>
           </div>
         </div>
-        <button type="button" class="canvas-btn btn-xs" data-btn-style="navy" id="btn-replay-welcome-tour" style="width:100%;">
-          <span class="btn-content">Replay Welcome Tour</span>
-        </button>
+        <div>
+          <button type="button" class="canvas-btn btn-xs" data-btn-style="navy" id="btn-replay-welcome-tour" style="width:100%;">
+            <span class="btn-content">Replay 3-Step Welcome Tour</span>
+          </button>
+        </div>
       </div>
 
       <!-- Recent Match History -->
@@ -1710,42 +1753,70 @@
         <button type="button" class="auth-link-btn" id="btn-open-privacy">Privacy &amp; Data Safety</button>
         <button type="button" class="auth-link-btn" id="btn-open-support">Support &amp; Bug Report</button>
       </div>
+      </div>
     </div>
   </div>
 
-  <!-- ==================== DAILY QUESTS, SEASON ROAD & ACHIEVEMENTS MODAL ==================== -->
-  <div class="modal-overlay" id="modal-quests">
-    <div class="modal-box">
-      <div class="modal-header">
-        <span class="modal-title">Bounties, Season &amp; Vault</span>
-        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-quests">
-          <span class="btn-content">Close</span>
-        </button>
+  <!-- ==================== DAILY QUESTS, SEASON ROAD & ACHIEVEMENTS FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-quests">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">ROYAL QUESTS</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
+      </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box">
+        <div class="modal-header">
+          <span class="modal-title">Bounties, Season &amp; Vault</span>
+          <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-quests">
+            <span class="btn-content">Close</span>
+          </button>
+        </div>
+        <div class="btn-row-3">
+          <button class="canvas-btn btn-sm quest-tab" data-btn-style="gold" data-qtab="quests">
+            <span class="btn-content">Daily Bounties</span>
+          </button>
+          <button class="canvas-btn btn-sm quest-tab" data-btn-style="slate" data-qtab="season">
+            <span class="btn-content">Season Road</span>
+          </button>
+          <button class="canvas-btn btn-sm quest-tab" data-btn-style="slate" data-qtab="achievements">
+            <span class="btn-content">Achievements</span>
+          </button>
+        </div>
+        <div id="quests-vault-container" style="display:flex;flex-direction:column;gap:8px;"></div>
       </div>
-      <div class="btn-row-3">
-        <button class="canvas-btn btn-sm quest-tab" data-btn-style="gold" data-qtab="quests">
-          <span class="btn-content">Daily Bounties</span>
-        </button>
-        <button class="canvas-btn btn-sm quest-tab" data-btn-style="slate" data-qtab="season">
-          <span class="btn-content">Season Road</span>
-        </button>
-        <button class="canvas-btn btn-sm quest-tab" data-btn-style="slate" data-qtab="achievements">
-          <span class="btn-content">Achievements</span>
-        </button>
-      </div>
-      <div id="quests-vault-container" style="display:flex;flex-direction:column;gap:8px;"></div>
     </div>
   </div>
 
-  <!-- ==================== LIVE ROOM CODE & MULTIPLAYER MODAL ==================== -->
-  <div class="modal-overlay" id="modal-room">
-    <div class="modal-box">
-      <div class="modal-header">
-        <span class="modal-title">Live Royal Rooms</span>
-        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-room">
-          <span class="btn-content">Close</span>
-        </button>
-      </div>
+  <!-- ==================== LIVE ROOM CODE & MULTIPLAYER FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-room">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">LIVE ROOMS</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
+      </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box">
+        <div class="modal-header">
+          <span class="modal-title">Live Royal Rooms</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button type="button" class="fair-play-pill" id="btn-fair-play-info" title="Verified Fair-Play RNG">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none"><path d="M12 3l7 3v5c0 4.8-3 8.2-7 9.8-4-1.6-7-5-7-9.8V6l7-3z" fill="#10b981" stroke="#d1fae5" stroke-width="1.6"/><path d="M9 12l2 2 4-4" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Fair RNG</span>
+            </button>
+            <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-room">
+              <span class="btn-content">Close</span>
+            </button>
+          </div>
+        </div>
 
       <div id="room-auth-gate" style="display:none;flex-direction:column;gap:10px;text-align:center;padding:8px 4px;">
         <div style="font-size:12.5px;color:#cbd5e1;line-height:1.45;">
@@ -1877,51 +1948,73 @@
           </div>
         </div>
       </div>
+      </div>
     </div>
   </div>
 
-  <!-- ==================== ARMORY SHOP MODAL ==================== -->
-  <div class="modal-overlay" id="modal-armory">
-    <div class="modal-box">
-      <div class="modal-header">
-        <span class="modal-title">Royal Armory &amp; Skins</span>
-        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-armory">
-          <span class="btn-content">Done</span>
-        </button>
-      </div>
-      <div class="armory-tabs-row">
-        <button class="canvas-btn btn-xs armory-tab" data-btn-style="gold" data-tab="dice">
-          <span class="btn-content">Dice</span>
-        </button>
-        <button class="canvas-btn btn-xs armory-tab" data-btn-style="slate" data-tab="pawn">
-          <span class="btn-content">Pawns</span>
-        </button>
-        <button class="canvas-btn btn-xs armory-tab" data-btn-style="slate" data-tab="board">
-          <span class="btn-content">Boards</span>
-        </button>
-        <button class="canvas-btn btn-xs armory-tab" data-btn-style="slate" data-tab="frame">
-          <span class="btn-content">Frames</span>
-        </button>
-        <button class="canvas-btn btn-xs armory-tab" data-btn-style="slate" data-tab="title">
-          <span class="btn-content">Titles</span>
-        </button>
-      </div>
-      <div class="armory-grid" id="armory-items-grid"></div>
-    </div>
-  </div>
-
-  <!-- ==================== DICE 3D PREVIEW & 6-FX MODAL ==================== -->
-  <div class="modal-overlay" id="modal-dice-preview" style="z-index: 75;">
-    <div class="modal-box" style="max-width: 390px;">
-      <div class="modal-header">
-        <div>
-          <span class="modal-title" id="dice-preview-title">Solar Phoenix</span>
-          <div id="dice-preview-subtitle" style="font-size:10px;font-weight:800;color:#94a3b8;letter-spacing:0.5px;margin-top:2px;">3D DIE &amp; 6-ROLL SHOWCASE</div>
+  <!-- ==================== ARMORY SHOP FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-armory">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">ARMORY</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
+      </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box">
+        <div class="modal-header">
+          <span class="modal-title">Royal Armory &amp; Skins</span>
+          <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-armory">
+            <span class="btn-content">Done</span>
+          </button>
         </div>
-        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-dice-preview">
-          <span class="btn-content">Close</span>
-        </button>
+        <div class="armory-tabs-row">
+          <button class="canvas-btn btn-xs armory-tab" data-btn-style="gold" data-tab="dice">
+            <span class="btn-content">Dice</span>
+          </button>
+          <button class="canvas-btn btn-xs armory-tab" data-btn-style="slate" data-tab="pawn">
+            <span class="btn-content">Pawns</span>
+          </button>
+          <button class="canvas-btn btn-xs armory-tab" data-btn-style="slate" data-tab="board">
+            <span class="btn-content">Boards</span>
+          </button>
+          <button class="canvas-btn btn-xs armory-tab" data-btn-style="slate" data-tab="frame">
+            <span class="btn-content">Frames</span>
+          </button>
+          <button class="canvas-btn btn-xs armory-tab" data-btn-style="slate" data-tab="title">
+            <span class="btn-content">Titles</span>
+          </button>
+        </div>
+        <div class="armory-grid" id="armory-items-grid"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== DICE 3D PREVIEW & 6-FX FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-dice-preview" style="z-index: 75;">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">DICE PREVIEW</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
+      </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box" style="max-width: 390px;">
+        <div class="modal-header">
+          <div>
+            <span class="modal-title" id="dice-preview-title">Solar Phoenix</span>
+            <div id="dice-preview-subtitle" style="font-size:10px;font-weight:800;color:#94a3b8;letter-spacing:0.5px;margin-top:2px;">3D DIE &amp; 6-ROLL SHOWCASE</div>
+          </div>
+          <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-dice-preview">
+            <span class="btn-content">Close</span>
+          </button>
+        </div>
 
       <div class="dice-preview-stage" id="dice-preview-stage">
         <canvas id="dice-preview-fx-canvas"></canvas>
@@ -1974,103 +2067,150 @@
       <button type="button" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-preview-armory-action" style="width:100%;">
         <span class="btn-content">EQUIP</span>
       </button>
-    </div>
-  </div>
-
-  <!-- ==================== BOARD PREVIEW MODAL ==================== -->
-  <div class="modal-overlay" id="modal-board-preview" style="z-index: 75;">
-    <div class="modal-box" style="max-width: 390px;">
-      <div class="modal-header">
-        <div>
-          <span class="modal-title" id="board-preview-title">Ivory Marble</span>
-          <div id="board-preview-subtitle" style="font-size:10px;font-weight:800;color:#94a3b8;letter-spacing:0.5px;margin-top:2px;">FULL 15×15 ROYAL BOARD PREVIEW</div>
-        </div>
-        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-board-preview">
-          <span class="btn-content">Close</span>
-        </button>
-      </div>
-      <div class="board-preview-stage">
-        <div class="board-preview-frame">
-          <canvas id="board-preview-canvas" width="560" height="560" style="width:280px;height:280px;border-radius:12px;display:block;"></canvas>
-        </div>
-      </div>
-      <div class="btn-row-2">
-        <button type="button" class="canvas-btn btn-sm" data-btn-style="navy" id="btn-board-preview-pawns">
-          <span class="btn-content" id="label-board-preview-pawns">Hide Pawns</span>
-        </button>
-        <button type="button" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-board-preview-action">
-          <span class="btn-content">EQUIP BOARD</span>
-        </button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== PAWN 3D PREVIEW & KILL FX MODAL ==================== -->
-  <div class="modal-overlay" id="modal-pawn-preview" style="z-index: 75;">
-    <div class="modal-box" style="max-width: 390px;">
-      <div class="modal-header">
-        <div>
-          <span class="modal-title" id="pawn-preview-title">Solar Phoenix</span>
-          <div id="pawn-preview-subtitle" style="font-size:10px;font-weight:800;color:#94a3b8;letter-spacing:0.5px;margin-top:2px;">ANIMATED PAWN &amp; KILL STRIKE</div>
-        </div>
-        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-pawn-preview">
-          <span class="btn-content">Close</span>
-        </button>
-      </div>
-      <div class="dice-preview-stage" id="pawn-preview-stage">
-        <canvas id="pawn-preview-canvas" width="520" height="360" style="position:relative;z-index:1;width:100%;height:100%;display:block;"></canvas>
-        <canvas id="pawn-preview-fx-canvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;"></canvas>
-        <div class="dice-preview-badge" id="pawn-preview-result">TAP "PREVIEW KILL FX" TO TEST CAPTURE</div>
-      </div>
-      <div class="btn-row-2">
-        <button type="button" class="canvas-btn btn-sm" data-btn-style="navy" id="btn-pawn-preview-color">
-          <span class="btn-content">Switch Color</span>
-        </button>
-        <button type="button" class="canvas-btn btn-sm" data-btn-style="crimson" id="btn-pawn-preview-kill">
-          <span class="btn-content">Preview Kill FX</span>
-        </button>
-      </div>
-      <button type="button" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-pawn-preview-action" style="width:100%;">
-        <span class="btn-content">EQUIP THIS PAWN</span>
+  <!-- ==================== BOARD PREVIEW FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-board-preview" style="z-index: 75;">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">BOARD PREVIEW</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
       </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box" style="max-width: 390px;">
+        <div class="modal-header">
+          <div>
+            <span class="modal-title" id="board-preview-title">Ivory Marble</span>
+            <div id="board-preview-subtitle" style="font-size:10px;font-weight:800;color:#94a3b8;letter-spacing:0.5px;margin-top:2px;">FULL 15×15 ROYAL BOARD PREVIEW</div>
+          </div>
+          <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-board-preview">
+            <span class="btn-content">Close</span>
+          </button>
+        </div>
+        <div class="board-preview-stage">
+          <div class="board-preview-frame">
+            <canvas id="board-preview-canvas" width="560" height="560" style="width:280px;height:280px;border-radius:12px;display:block;"></canvas>
+          </div>
+        </div>
+        <div class="btn-row-2">
+          <button type="button" class="canvas-btn btn-sm" data-btn-style="navy" id="btn-board-preview-pawns">
+            <span class="btn-content" id="label-board-preview-pawns">Hide Pawns</span>
+          </button>
+          <button type="button" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-board-preview-action">
+            <span class="btn-content">EQUIP BOARD</span>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- ==================== DAILY SPIN WHEEL MODAL ==================== -->
-  <div class="modal-overlay" id="modal-wheel">
-    <div class="modal-box" style="align-items:center;text-align:center;">
-      <div class="modal-header" style="width:100%;">
-        <span class="modal-title">Daily Royal Fortune Wheel</span>
-        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-wheel">
-          <span class="btn-content">Close</span>
+  <!-- ==================== PAWN 3D PREVIEW & KILL FX FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-pawn-preview" style="z-index: 75;">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">PAWN PREVIEW</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
+      </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box" style="max-width: 390px;">
+        <div class="modal-header">
+          <div>
+            <span class="modal-title" id="pawn-preview-title">Solar Phoenix</span>
+            <div id="pawn-preview-subtitle" style="font-size:10px;font-weight:800;color:#94a3b8;letter-spacing:0.5px;margin-top:2px;">ANIMATED PAWN &amp; KILL STRIKE</div>
+          </div>
+          <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-pawn-preview">
+            <span class="btn-content">Close</span>
+          </button>
+        </div>
+        <div class="dice-preview-stage" id="pawn-preview-stage">
+          <canvas id="pawn-preview-canvas" width="520" height="360" style="position:relative;z-index:1;width:100%;height:100%;display:block;"></canvas>
+          <canvas id="pawn-preview-fx-canvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;"></canvas>
+          <div class="dice-preview-badge" id="pawn-preview-result">TAP "PREVIEW KILL FX" TO TEST CAPTURE</div>
+        </div>
+        <div class="btn-row-2">
+          <button type="button" class="canvas-btn btn-sm" data-btn-style="navy" id="btn-pawn-preview-color">
+            <span class="btn-content">Switch Color</span>
+          </button>
+          <button type="button" class="canvas-btn btn-sm" data-btn-style="crimson" id="btn-pawn-preview-kill">
+            <span class="btn-content">Preview Kill FX</span>
+          </button>
+        </div>
+        <button type="button" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-pawn-preview-action" style="width:100%;">
+          <span class="btn-content">EQUIP THIS PAWN</span>
         </button>
       </div>
-      <canvas id="wheel-canvas" width="260" height="260" style="width:230px;height:230px;border-radius:50%;"></canvas>
-      <div id="wheel-status-text" style="font-size:12px;font-weight:800;color:var(--gold-light);">Spin for up to 10,000 Royal Coins!</div>
-      <button class="canvas-btn btn-lg" data-btn-style="gold" data-btn-sheen="true" id="btn-spin-now" style="width:100%;">
-        <span class="btn-content">SPIN FORTUNE WHEEL</span>
-      </button>
     </div>
   </div>
 
-  <!-- ==================== RULES MODAL ==================== -->
-  <div class="modal-overlay" id="modal-rules">
-    <div class="modal-box">
-      <div class="modal-header">
-        <span class="modal-title">Grand Imperial Rules</span>
-        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-rules">
-          <span class="btn-content">Got It</span>
+  <!-- ==================== DAILY SPIN WHEEL FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-wheel">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">LUCKY SPIN</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
+      </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box" style="align-items:center;text-align:center;">
+        <div class="modal-header" style="width:100%;">
+          <span class="modal-title">Daily Royal Fortune Wheel</span>
+          <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-wheel">
+            <span class="btn-content">Close</span>
+          </button>
+        </div>
+        <div class="wheel-stage-card">
+          <canvas id="wheel-canvas" width="260" height="260" style="width:248px;height:248px;border-radius:50%;"></canvas>
+          <div id="wheel-status-text" style="font-size:13px;font-weight:800;color:var(--gold-light);">Spin for up to 10,000 Royal Coins!</div>
+          <button class="canvas-btn btn-lg" data-btn-style="gold" data-btn-sheen="true" id="btn-spin-now" style="width:100%;">
+            <span class="btn-content">SPIN FORTUNE WHEEL</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RULES FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-rules">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">ROYAL RULES</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
+      </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box">
+        <div class="modal-header">
+          <span class="modal-title">Grand Imperial Rules</span>
+          <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-rules">
+            <span class="btn-content">Got It</span>
+          </button>
+        </div>
+        <div class="rules-list">
+          <p><strong>1. Classic &amp; Quick Rush:</strong> Roll a <strong>6</strong> to deploy pawns from your yard. Quick Rush starts with 1 pawn already deployed on your start square.</p>
+          <p><strong>2. Power-Up Cards Mode:</strong> Each player commands 3 one-time tactical cards: <strong>SHIELD</strong> (1-round capture immunity), <strong>BOOST +2</strong> (+2 steps on your roll), and <strong>SWAP</strong> (teleport-swap with a vulnerable opponent pawn).</p>
+          <p><strong>3. Bonus Rolls &amp; Triple-Six:</strong> Rolling a <strong>6</strong>, capturing an opponent, or entering the central crown grants +1 extra roll. Three consecutive 6s forfeit your turn.</p>
+          <p><strong>4. Kill Cam &amp; Replay:</strong> Captures trigger a 1.32x cinematic zoom-in kill cam and are saved for instant highlight replay on the victory podium.</p>
+        </div>
+        <button type="button" class="canvas-btn btn-sm" data-btn-style="gold" id="btn-rules-replay-tour" style="width:100%;">
+          <span class="btn-content">Replay Welcome Tour</span>
         </button>
       </div>
-      <div class="rules-list">
-        <p><strong>1. Classic &amp; Quick Rush:</strong> Roll a <strong>6</strong> to deploy pawns from your yard. Quick Rush starts with 1 pawn already deployed on your start square.</p>
-        <p><strong>2. Power-Up Cards Mode:</strong> Each player commands 3 one-time tactical cards: <strong>SHIELD</strong> (1-round capture immunity), <strong>BOOST +2</strong> (+2 steps on your roll), and <strong>SWAP</strong> (teleport-swap with a vulnerable opponent pawn).</p>
-        <p><strong>3. Bonus Rolls &amp; Triple-Six:</strong> Rolling a <strong>6</strong>, capturing an opponent, or entering the central crown grants +1 extra roll. Three consecutive 6s forfeit your turn.</p>
-        <p><strong>4. Kill Cam &amp; Replay:</strong> Captures trigger a 1.32x cinematic zoom-in kill cam and are saved for instant highlight replay on the victory podium.</p>
-      </div>
-      <button type="button" class="canvas-btn btn-sm" data-btn-style="gold" id="btn-rules-replay-tour" style="width:100%;">
-        <span class="btn-content">Replay Welcome Tour</span>
-      </button>
     </div>
   </div>
 
@@ -2132,145 +2272,197 @@
     </div>
   </div>
 
-  <!-- ==================== ROYAL TREASURY & STREAK MODAL ==================== -->
-  <div class="modal-overlay" id="modal-treasury">
-    <div class="modal-box">
-      <div class="modal-header">
-        <span class="modal-title">Royal Treasury &amp; Rewards</span>
-        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-treasury">
-          <span class="btn-content">Close</span>
-        </button>
-      </div>
-      <div class="treasury-chest-card">
-        <div style="min-width:0;">
-          <div style="font-size:10px;font-weight:800;color:#ffd978;letter-spacing:0.6px;">4-HOUR TRIBUTE CHEST</div>
-          <div style="font-size:15px;font-weight:900;color:#ffffff;margin-top:2px;">+600 Royal Coins</div>
-          <div id="treasury-chest-status" style="font-size:11px;font-weight:700;color:#34d399;margin-top:2px;">Ready to Claim!</div>
+  <!-- ==================== ROYAL TREASURY & STREAK FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-treasury">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">TREASURY</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
+      </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box">
+        <div class="modal-header">
+          <span class="modal-title">Royal Treasury &amp; Rewards</span>
+          <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-treasury">
+            <span class="btn-content">Close</span>
+          </button>
         </div>
-        <button type="button" class="canvas-btn btn-sm" data-btn-style="gold" id="btn-claim-treasury-chest">
-          <span class="btn-content">Claim</span>
-        </button>
-      </div>
-
-      <div style="display:flex;flex-direction:column;gap:6px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-size:10.5px;font-weight:800;color:#ffd978;letter-spacing:0.6px;">7-DAY LOGIN STREAK</span>
-          <span id="treasury-streak-label" style="font-size:11px;font-weight:800;color:#6ee7b7;">Day 1</span>
-        </div>
-        <div class="streak-days-row" id="treasury-streak-row"></div>
-      </div>
-
-      <div class="rules-list" style="background:rgba(6,12,28,0.75);padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,0.1);">
-        <p style="font-size:11.5px;"><strong>Earn More Coins:</strong> Spin the Daily Fortune Wheel (up to 10,000), claim Daily Bounties, or enter High-Stakes Live Rooms (up to 40,000 Pot).</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== ROYAL FRIENDS & INBOX MODAL ==================== -->
-  <div class="modal-overlay" id="modal-friends">
-    <div class="modal-box">
-      <div class="modal-header">
-        <span class="modal-title" id="social-modal-title">Royal Friends &amp; Inbox</span>
-        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-friends">
-          <span class="btn-content">Close</span>
-        </button>
-      </div>
-      <div class="btn-row-2">
-        <button type="button" class="canvas-btn btn-sm social-modal-tab" data-btn-style="gold" data-ftab="friends" id="tab-social-friends">
-          <span class="btn-content">Friends</span>
-        </button>
-        <button type="button" class="canvas-btn btn-sm social-modal-tab" data-btn-style="slate" data-ftab="inbox" id="tab-social-inbox">
-          <span class="btn-content" id="label-social-inbox-tab">Inbox</span>
-        </button>
-      </div>
-
-      <div id="friends-tab-panel" style="display:flex;flex-direction:column;gap:9px;">
-        <div class="cloud-acct-card">
+        <div class="treasury-chest-card">
           <div style="min-width:0;">
-            <div style="font-size:9.5px;font-weight:800;color:#94a3b8;letter-spacing:0.6px;">YOUR PLAYER TAG</div>
-            <div id="friends-my-tag" style="font-size:13px;font-weight:900;color:#fff3b0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Guest</div>
+            <div style="font-size:10px;font-weight:800;color:#ffd978;letter-spacing:0.6px;">4-HOUR TRIBUTE CHEST</div>
+            <div style="font-size:15px;font-weight:900;color:#ffffff;margin-top:2px;">+600 Royal Coins</div>
+            <div id="treasury-chest-status" style="font-size:11px;font-weight:700;color:#34d399;margin-top:2px;">Ready to Claim!</div>
           </div>
-          <button type="button" class="canvas-btn btn-xs" data-btn-style="gold" id="btn-copy-player-tag">
-            <span class="btn-content">Copy Tag</span>
+          <button type="button" class="canvas-btn btn-sm" data-btn-style="gold" id="btn-claim-treasury-chest">
+            <span class="btn-content">Claim</span>
           </button>
         </div>
-        <div style="display:flex;gap:6px;">
-          <input type="text" class="royal-input" id="add-friend-input" placeholder="Search Tag (#A1B2C3) or Name..." maxlength="32" />
-          <button type="button" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-add-friend-manual">
-            <span class="btn-content">Find</span>
-          </button>
-        </div>
-        <div id="friends-search-results" style="display:none;flex-direction:column;gap:6px;"></div>
-        <div id="friends-list-container" style="display:flex;flex-direction:column;gap:7px;max-height:44vh;overflow-y:auto;"></div>
-      </div>
 
-      <div id="inbox-tab-panel" style="display:none;flex-direction:column;gap:8px;">
-        <div id="inbox-list-container" style="display:flex;flex-direction:column;gap:7px;max-height:54vh;overflow-y:auto;"></div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:10.5px;font-weight:800;color:#ffd978;letter-spacing:0.6px;">7-DAY LOGIN STREAK</span>
+            <span id="treasury-streak-label" style="font-size:11px;font-weight:800;color:#6ee7b7;">Day 1</span>
+          </div>
+          <div class="streak-days-row" id="treasury-streak-row"></div>
+        </div>
+
+        <div class="rules-list" style="background:rgba(6,12,28,0.75);padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,0.1);">
+          <p style="font-size:11.5px;"><strong>Earn More Coins:</strong> Spin the Daily Fortune Wheel (up to 10,000), claim Daily Bounties, or enter High-Stakes Live Rooms (up to 40,000 Pot).</p>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- ==================== 1-ON-1 REAL-TIME FRIEND CHAT MODAL ==================== -->
-  <div class="modal-overlay" id="modal-friend-chat">
-    <div class="modal-box">
-      <div class="modal-header">
-        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-          <button type="button" class="canvas-btn btn-xs" data-btn-style="slate" id="btn-back-to-friends">
-            <span class="btn-content">←</span>
+  <!-- ==================== ROYAL FRIENDS FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-friends">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">FRIENDS</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
+      </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box">
+        <div class="modal-header">
+          <span class="modal-title" id="social-modal-title">Royal Friends</span>
+          <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-friends">
+            <span class="btn-content">Close</span>
           </button>
-          <span id="dm-chat-avatar" style="display:inline-flex;border-radius:50%;overflow:hidden;border:1px solid rgba(245,185,50,0.6);flex-shrink:0;"></span>
-          <div style="min-width:0;">
-            <div class="modal-title" id="dm-chat-friend-name" style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Friend Chat</div>
-            <div style="display:flex;align-items:center;gap:5px;font-size:10px;font-weight:800;color:#94a3b8;" id="dm-chat-friend-status">
-              <span class="friend-status-dot offline"></span><span>Offline</span>
+        </div>
+        <div class="btn-row-2">
+          <button type="button" class="canvas-btn btn-sm social-modal-tab" data-btn-style="gold" data-ftab="friends" id="tab-social-friends">
+            <span class="btn-content">Friends</span>
+          </button>
+          <button type="button" class="canvas-btn btn-sm social-modal-tab" data-btn-style="slate" data-ftab="inbox" id="tab-social-inbox">
+            <span class="btn-content" id="label-social-inbox-tab">Inbox</span>
+          </button>
+        </div>
+
+        <div id="friends-tab-panel" style="display:flex;flex-direction:column;gap:9px;">
+          <div class="cloud-acct-card">
+            <div style="min-width:0;">
+              <div style="font-size:9.5px;font-weight:800;color:#94a3b8;letter-spacing:0.6px;">YOUR PLAYER TAG</div>
+              <div id="friends-my-tag" style="font-size:13px;font-weight:900;color:#fff3b0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Guest</div>
+            </div>
+            <button type="button" class="canvas-btn btn-xs" data-btn-style="gold" id="btn-copy-player-tag">
+              <span class="btn-content">Copy Tag</span>
+            </button>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <input type="text" class="royal-input" id="add-friend-input" placeholder="Search Tag (#A1B2C3) or Name..." maxlength="32" />
+            <button type="button" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-add-friend-manual">
+              <span class="btn-content">Find</span>
+            </button>
+          </div>
+          <div id="friends-search-results" style="display:none;flex-direction:column;gap:6px;"></div>
+          <div id="friends-list-container" style="display:flex;flex-direction:column;gap:7px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== INBOX / MAIL FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-inbox">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">INBOX &amp; MAIL</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
+      </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box">
+        <div id="inbox-tab-panel" style="display:flex;flex-direction:column;gap:8px;">
+          <div id="inbox-list-container" style="display:flex;flex-direction:column;gap:7px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 1-ON-1 REAL-TIME FRIEND CHAT FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-friend-chat">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">CHAT</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
+      </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box">
+        <div class="modal-header">
+          <button type="button" class="canvas-btn btn-xs" data-btn-style="slate" id="btn-back-to-friends">
+            <span class="btn-content">Back</span>
+          </button>
+        </div>
+
+        <div class="dm-friend-subbar">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <span id="dm-chat-avatar" style="display:inline-flex;border-radius:50%;overflow:hidden;border:1px solid rgba(245,185,50,0.6);flex-shrink:0;"></span>
+            <div style="min-width:0;">
+              <div class="modal-title" id="dm-chat-friend-name" style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Friend Chat</div>
+              <div style="display:flex;align-items:center;gap:5px;font-size:10px;font-weight:800;color:#94a3b8;" id="dm-chat-friend-status">
+                <span class="friend-status-dot offline"></span><span>Offline</span>
+              </div>
             </div>
           </div>
+          <div style="display:flex;gap:5px;flex-shrink:0;">
+            <button type="button" class="canvas-btn btn-xs" data-btn-style="gold" id="btn-dm-challenge">
+              <span class="btn-content">Invite</span>
+            </button>
+            <button type="button" class="canvas-btn btn-xs" data-btn-style="crimson" id="btn-dm-safety" title="Block or Report">
+              <span class="btn-content">!</span>
+            </button>
+          </div>
         </div>
-        <div style="display:flex;gap:5px;flex-shrink:0;">
-          <button type="button" class="canvas-btn btn-xs" data-btn-style="gold" id="btn-dm-challenge">
-            <span class="btn-content">Invite</span>
+
+        <div class="dm-chat-messages" id="dm-chat-messages"></div>
+
+        <div class="chat-reply-preview" id="dm-reply-preview" style="display:none;">
+          <div class="chat-reply-preview-body">
+            <div class="chat-reply-preview-sender" id="dm-reply-sender"></div>
+            <div class="chat-reply-preview-text" id="dm-reply-text"></div>
+          </div>
+          <button type="button" class="chat-reply-cancel" id="btn-cancel-dm-reply" aria-label="Cancel reply">&times;</button>
+        </div>
+
+        <div class="dm-media-preview-bar" id="dm-media-preview-bar" style="display:none;">
+          <div class="dm-media-thumb-wrap" id="dm-media-thumb-wrap"></div>
+          <div style="flex:1;min-width:0;">
+            <div id="dm-media-label" style="font-size:11px;font-weight:800;color:#fff3b0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Media Ready</div>
+            <div id="dm-media-sub" style="font-size:9.5px;color:#94a3b8;">Tap Send to deliver</div>
+          </div>
+          <button type="button" class="chat-reply-cancel" id="btn-cancel-dm-media" aria-label="Remove media">&times;</button>
+        </div>
+
+        <form id="dm-chat-form" style="display:flex;align-items:center;gap:6px;">
+          <input type="file" id="dm-media-input" accept="image/*,video/*" style="display:none;" />
+          <button type="button" class="canvas-btn btn-xs" data-btn-style="navy" id="btn-dm-media" title="Send Photo or Video" aria-label="Send Photo or Video">
+            <span class="btn-content" style="gap:3px;">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="3"></rect>
+                <circle cx="8.5" cy="10.5" r="1.5"></circle>
+                <path d="M21 15l-5-4-4 3-3-2-6 5"></path>
+              </svg>
+            </span>
           </button>
-          <button type="button" class="canvas-btn btn-xs" data-btn-style="crimson" id="btn-dm-safety" title="Block or Report">
-            <span class="btn-content">!</span>
+          <input type="text" class="royal-input" id="dm-chat-input" placeholder="Message your friend..." maxlength="280" autocomplete="off" />
+          <button type="submit" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-dm-send">
+            <span class="btn-content">Send</span>
           </button>
-        </div>
+        </form>
       </div>
-
-      <div class="dm-chat-messages" id="dm-chat-messages"></div>
-
-      <div class="chat-reply-preview" id="dm-reply-preview" style="display:none;">
-        <div class="chat-reply-preview-body">
-          <div class="chat-reply-preview-sender" id="dm-reply-sender"></div>
-          <div class="chat-reply-preview-text" id="dm-reply-text"></div>
-        </div>
-        <button type="button" class="chat-reply-cancel" id="btn-cancel-dm-reply" aria-label="Cancel reply">&times;</button>
-      </div>
-
-      <div class="dm-media-preview-bar" id="dm-media-preview-bar" style="display:none;">
-        <div class="dm-media-thumb-wrap" id="dm-media-thumb-wrap"></div>
-        <div style="flex:1;min-width:0;">
-          <div id="dm-media-label" style="font-size:11px;font-weight:800;color:#fff3b0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Media Ready</div>
-          <div id="dm-media-sub" style="font-size:9.5px;color:#94a3b8;">Tap Send to deliver</div>
-        </div>
-        <button type="button" class="chat-reply-cancel" id="btn-cancel-dm-media" aria-label="Remove media">&times;</button>
-      </div>
-
-      <form id="dm-chat-form" style="display:flex;align-items:center;gap:6px;">
-        <input type="file" id="dm-media-input" accept="image/*,video/*" style="display:none;" />
-        <button type="button" class="canvas-btn btn-xs" data-btn-style="navy" id="btn-dm-media" title="Send Photo or Video" aria-label="Send Photo or Video">
-          <span class="btn-content" style="gap:3px;">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="5" width="18" height="14" rx="3"></rect>
-              <circle cx="8.5" cy="10.5" r="1.5"></circle>
-              <path d="M21 15l-5-4-4 3-3-2-6 5"></path>
-            </svg>
-          </span>
-        </button>
-        <input type="text" class="royal-input" id="dm-chat-input" placeholder="Message your friend..." maxlength="280" autocomplete="off" />
-        <button type="submit" class="canvas-btn btn-sm" data-btn-style="emerald" id="btn-dm-send">
-          <span class="btn-content">Send</span>
-        </button>
-      </form>
     </div>
   </div>
 
@@ -2318,89 +2510,122 @@
     </div>
   </div>
 
-  <!-- ==================== PRIVACY POLICY & SUPPORT MODAL ==================== -->
-  <div class="modal-overlay" id="modal-privacy">
-    <div class="modal-box">
-      <div class="modal-header">
-        <span class="modal-title">Privacy Policy &amp; Support</span>
-        <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-privacy">
-          <span class="btn-content">Close</span>
-        </button>
-      </div>
-      <div class="rules-list" style="max-height:54vh;overflow-y:auto;padding-right:4px;">
-        <p><strong>1. Data We Collect:</strong> When playing offline as Guest, all coins, avatars, and stats remain strictly on your device. When you sign in with Email &amp; Password, we store your account email (private, never shown to other players), display name, avatar selection, career stats, and live room match state in Google Firebase.</p>
-        <p><strong>2. Public Hall of Fame:</strong> Only your chosen display name, avatar, trophy count, coin total, and level appear on the signed-in Leaderboard — never your email address.</p>
-        <p><strong>3. Fair Play &amp; Safety:</strong> Live Multiplayer Rooms match real players without bots. No ads or third-party data brokers are used.</p>
-        <p><strong>4. Account Deletion &amp; Control:</strong> Signed-in players can permanently delete their account and cloud records anytime inside Profile Settings → Delete Account.</p>
-        <p><strong>5. Play Store Data Safety:</strong> Encrypted in transit over HTTPS/TLS. Email &amp; profile data are used strictly for authentication, multiplayer sync, and player support (<strong>abdul.hadi.trador.01@gmail.com</strong>).</p>
-      </div>
-      <button type="button" class="canvas-btn btn-sm" data-btn-style="navy" id="btn-privacy-support" style="width:100%;">
-        <span class="btn-content">Report Bug / Contact Support</span>
+  <!-- ==================== PRIVACY POLICY & SUPPORT FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-privacy">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">PRIVACY</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
       </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box">
+        <div class="modal-header">
+          <span class="modal-title">Privacy Policy &amp; Support</span>
+          <button class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-privacy">
+            <span class="btn-content">Close</span>
+          </button>
+        </div>
+        <div class="rules-list" style="padding-right:4px;">
+          <p><strong>1. Data We Collect:</strong> When playing offline as Guest, all coins, avatars, and stats remain strictly on your device. When you sign in with Email &amp; Password, we store your account email (private, never shown to other players), display name, avatar selection, career stats, and live room match state in Google Firebase.</p>
+          <p><strong>2. Public Hall of Fame:</strong> Only your chosen display name, avatar, trophy count, coin total, and level appear on the signed-in Leaderboard — never your email address.</p>
+          <p><strong>3. Fair Play &amp; Safety:</strong> Live Multiplayer Rooms match real players without bots. No ads or third-party data brokers are used.</p>
+          <p><strong>4. Account Deletion &amp; Control:</strong> Signed-in players can permanently delete their account and cloud records anytime inside Profile Settings → Delete Account.</p>
+          <p><strong>5. Play Store Data Safety:</strong> Encrypted in transit over HTTPS/TLS. Email &amp; profile data are used strictly for authentication, multiplayer sync, and player support (<strong>abdul.hadi.trador.01@gmail.com</strong>).</p>
+        </div>
+        <button type="button" class="canvas-btn btn-sm" data-btn-style="navy" id="btn-privacy-support" style="width:100%;">
+          <span class="btn-content">Report Bug / Contact Support</span>
+        </button>
+      </div>
     </div>
   </div>
 
-  <!-- ==================== IN-APP SUPPORT & BUG REPORT MODAL ==================== -->
-  <div class="modal-overlay" id="modal-support">
-    <div class="modal-box" style="max-width:400px;">
-      <div class="modal-header">
-        <span class="modal-title">Royal Support &amp; Bug Report</span>
-        <button type="button" class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-support">
-          <span class="btn-content">Close</span>
-        </button>
+  <!-- ==================== IN-APP SUPPORT & BUG REPORT FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-support">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">SUPPORT</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
+      </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box" style="max-width:440px;">
+        <div class="modal-header">
+          <span class="modal-title">Royal Support &amp; Bug Report</span>
+          <button type="button" class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-support">
+            <span class="btn-content">Close</span>
+          </button>
+        </div>
+        <div style="font-size:11.5px;color:#cbd5e1;line-height:1.45;">
+          Send a ticket directly to our support team or email <strong>abdul.hadi.trador.01@gmail.com</strong>.
+        </div>
+        <form id="support-ticket-form" style="display:flex;flex-direction:column;gap:8px;">
+          <select class="royal-input" id="support-category">
+            <option value="bug">Gameplay Bug / Glitch</option>
+            <option value="live_match">Live Room / Connection Issue</option>
+            <option value="account">Account &amp; Profile Help</option>
+            <option value="payment_coins">Coins, Trophies &amp; Rewards</option>
+            <option value="feedback">Suggestion &amp; Feedback</option>
+          </select>
+          <input type="text" class="royal-input" id="support-subject" placeholder="Short summary (e.g. Room rematch issue)" maxlength="80" required />
+          <textarea class="royal-input royal-textarea" id="support-message" placeholder="Describe what happened..." maxlength="1000" rows="4" required></textarea>
+          <div id="support-status-msg" style="font-size:11px;font-weight:700;color:#93c5fd;min-height:15px;"></div>
+          <button type="submit" class="canvas-btn btn-sm" data-btn-style="gold" id="btn-submit-support" style="width:100%;">
+            <span class="btn-content">Submit Support Ticket</span>
+          </button>
+        </form>
+        <a href="mailto:abdul.hadi.trador.01@gmail.com?subject=Ludo%20Royale%20Support" class="auth-link-btn" style="text-align:center;display:block;text-decoration:none;">
+          Or open email app: abdul.hadi.trador.01@gmail.com
+        </a>
       </div>
-      <div style="font-size:11.5px;color:#cbd5e1;line-height:1.45;">
-        Send a ticket directly to our support team or email <strong>abdul.hadi.trador.01@gmail.com</strong>.
-      </div>
-      <form id="support-ticket-form" style="display:flex;flex-direction:column;gap:8px;">
-        <select class="royal-input" id="support-category">
-          <option value="bug">Gameplay Bug / Glitch</option>
-          <option value="live_match">Live Room / Connection Issue</option>
-          <option value="account">Account &amp; Profile Help</option>
-          <option value="payment_coins">Coins, Trophies &amp; Rewards</option>
-          <option value="feedback">Suggestion &amp; Feedback</option>
-        </select>
-        <input type="text" class="royal-input" id="support-subject" placeholder="Short summary (e.g. Room rematch issue)" maxlength="80" required />
-        <textarea class="royal-input royal-textarea" id="support-message" placeholder="Describe what happened..." maxlength="1000" rows="4" required></textarea>
-        <div id="support-status-msg" style="font-size:11px;font-weight:700;color:#93c5fd;min-height:15px;"></div>
-        <button type="submit" class="canvas-btn btn-sm" data-btn-style="gold" id="btn-submit-support" style="width:100%;">
-          <span class="btn-content">Submit Support Ticket</span>
-        </button>
-      </form>
-      <a href="mailto:abdul.hadi.trador.01@gmail.com?subject=Ludo%20Royale%20Support" class="auth-link-btn" style="text-align:center;display:block;text-decoration:none;">
-        Or open email app: abdul.hadi.trador.01@gmail.com
-      </a>
     </div>
   </div>
 
-  <!-- ==================== PLAYER PROFILE INSPECTOR MODAL ==================== -->
-  <div class="modal-overlay" id="modal-player-profile">
-    <div class="modal-box" style="max-width:390px;">
-      <div class="modal-header">
-        <span class="modal-title">Royal Challenger Card</span>
-        <button type="button" class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-player-profile">
-          <span class="btn-content">Close</span>
-        </button>
-      </div>
-      <div class="cloud-acct-card" style="justify-content:flex-start;gap:12px;">
-        <span id="pp-avatar" style="display:inline-flex;align-items:center;justify-content:center;position:relative;flex-shrink:0;overflow:visible;"></span>
-        <div style="min-width:0;flex:1;">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span id="pp-name" style="font-size:16px;font-weight:900;color:#fff3b0;">Challenger</span>
-            <span id="pp-rank-chip" class="rank-tier-chip">GUARD</span>
-          </div>
-          <div id="pp-title-tag" class="lobby-title-tag" style="display:none;margin-top:2px;"></div>
-          <div style="display:flex;align-items:center;gap:7px;margin-top:3px;font-size:11px;font-weight:700;color:#cbd5e1;">
-            <span id="pp-tag">#------</span>
-            <span>•</span>
-            <span id="pp-presence" style="display:inline-flex;align-items:center;gap:4px;">
-              <span class="friend-status-dot offline"></span><span>Offline</span>
-            </span>
+  <!-- ==================== PLAYER PROFILE INSPECTOR FULL-SCREEN VIEW ==================== -->
+  <div class="modal-overlay sub-screen" id="modal-player-profile">
+    <header class="subscreen-header">
+      <button type="button" class="subscreen-back-btn" aria-label="Go Back"></button>
+      <h2 class="subscreen-title">PLAYER PROFILE</h2>
+      <button type="button" class="subscreen-currency-pill" aria-label="Coins and Diamonds">
+        <span class="subscreen-currency-item"><span data-coin-icon></span><span data-sync-coins>0</span></span>
+        <span class="subscreen-currency-sep" aria-hidden="true"></span>
+        <span class="subscreen-currency-item"><span data-diamond-icon></span><span data-sync-diamonds>0</span></span>
+      </button>
+    </header>
+    <div class="subscreen-body">
+      <div class="modal-box" style="max-width:420px;">
+        <div class="modal-header">
+          <span class="modal-title">Royal Challenger Card</span>
+          <button type="button" class="canvas-btn btn-xs" data-btn-style="slate" data-close-modal="modal-player-profile">
+            <span class="btn-content">Close</span>
+          </button>
+        </div>
+        <div class="cloud-acct-card" style="justify-content:flex-start;gap:12px;">
+          <span id="pp-avatar" style="display:inline-flex;align-items:center;justify-content:center;position:relative;flex-shrink:0;overflow:visible;"></span>
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span id="pp-name" style="font-size:16px;font-weight:900;color:#fff3b0;">Challenger</span>
+              <span id="pp-rank-chip" class="rank-tier-chip">GUARD</span>
+            </div>
+            <div id="pp-title-tag" class="lobby-title-tag" style="display:none;margin-top:2px;"></div>
+            <div style="display:flex;align-items:center;gap:7px;margin-top:3px;font-size:11px;font-weight:700;color:#cbd5e1;">
+              <span id="pp-tag">#------</span>
+              <span>•</span>
+              <span id="pp-presence" style="display:inline-flex;align-items:center;gap:4px;">
+                <span class="friend-status-dot offline"></span><span>Offline</span>
+              </span>
+            </div>
           </div>
         </div>
+        <div class="career-stats-grid" id="pp-stats-grid"></div>
+        <div id="pp-actions-row" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
       </div>
-      <div class="career-stats-grid" id="pp-stats-grid"></div>
-      <div id="pp-actions-row" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
     </div>
   </div>
 
@@ -2478,11 +2703,30 @@
     </div>
   </div>
 
+  <!-- ==================== COMPACT ALERT POPUP (REWARD / COINS / STATUS) ==================== -->
+  <div class="modal-overlay" id="modal-royal-alert" data-alert-type="info">
+    <div class="modal-box royal-alert-box">
+      <div class="royal-alert-icon" id="royal-alert-icon" aria-hidden="true"></div>
+      <div class="royal-alert-title" id="royal-alert-title">Notice</div>
+      <div class="royal-alert-amount" id="royal-alert-amount" style="display:none;"></div>
+      <div class="royal-alert-message" id="royal-alert-message"></div>
+      <div class="royal-alert-actions">
+        <button type="button" class="canvas-btn btn-sm" data-btn-style="slate" id="btn-royal-alert-secondary" style="display:none;">
+          <span class="btn-content" id="label-royal-alert-secondary">Cancel</span>
+        </button>
+        <button type="button" class="canvas-btn btn-sm" data-btn-style="gold" id="btn-royal-alert-primary">
+          <span class="btn-content" id="label-royal-alert-primary">OK</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script src="config.js"></script>
   <script src="storage.js"></script>
   <script src="assets.js"></script>
   <script src="audio.js"></script>
   <script src="native.js"></script>
+  <script src="router.js"></script>
   <script src="dice-fx.js"></script>
   <script src="dice.js"></script>
   <script src="board.js"></script>

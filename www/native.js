@@ -158,6 +158,10 @@
   }
 
   function handleBackNavigation() {
+    if (window.royalRouter && typeof window.royalRouter.handleBack === 'function') {
+      return window.royalRouter.handleBack();
+    }
+
     const confirmExitModal = document.getElementById('modal-confirm-exit');
     if (confirmExitModal && confirmExitModal.classList.contains('open')) {
       confirmExitModal.classList.remove('open');
@@ -170,27 +174,10 @@
       return true;
     }
 
-    const setupModalEl = document.getElementById('setup-modal');
-    if (setupModalEl && setupModalEl.classList.contains('open')) {
-      setupModalEl.classList.remove('open');
-      return true;
-    }
-
     const victoryModal = document.getElementById('modal-victory');
     if (victoryModal && victoryModal.classList.contains('open')) {
       const lobbyBtn = document.getElementById('btn-victory-lobby');
       if (lobbyBtn) lobbyBtn.click();
-      return true;
-    }
-
-    const openModals = Array.from(document.querySelectorAll('.modal-overlay.open'));
-    if (openModals.length > 0) {
-      const topModal = openModals[openModals.length - 1];
-      if (topModal.id === 'modal-room' && typeof window.liveRoomCancelOnClose === 'function') {
-        window.liveRoomCancelOnClose();
-      }
-      topModal.classList.remove('open');
-      document.querySelectorAll('.nav-tab-btn').forEach(t => t.classList.toggle('active', t.id === 'nav-btn-arena'));
       return true;
     }
 
@@ -210,13 +197,54 @@
 
   function bindBackAndLifecycleHandlers() {
     const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
-    if (isAndroid() && capApp && typeof capApp.addListener === 'function') {
-      capApp.addListener('backButton', () => {
-        const handled = handleBackNavigation();
-        if (!handled && typeof capApp.minimizeApp === 'function') {
-          capApp.minimizeApp().catch(() => {});
+    let isAppInBackground = false;
+
+    const enterBackground = () => {
+      if (isAppInBackground) return;
+      isAppInBackground = true;
+      if (typeof sfx !== 'undefined' && typeof sfx.suspendForBackground === 'function') {
+        sfx.suspendForBackground();
+      }
+      if (typeof window.pauseMainLoop === 'function') {
+        window.pauseMainLoop();
+      }
+    };
+
+    const enterForeground = () => {
+      if (document.visibilityState === 'hidden') return;
+      isAppInBackground = false;
+      if (typeof state !== 'undefined' && state.inMatch && state.phase !== 'GAMEOVER') {
+        acquireMatchWakeLock();
+      }
+      if (typeof sfx !== 'undefined' && typeof sfx.resumeFromBackground === 'function') {
+        sfx.resumeFromBackground();
+      } else if (typeof sfx !== 'undefined' && sfx.hallEnabled && !sfx.muted && sfx.ctx && sfx.ctx.state === 'suspended') {
+        sfx.ctx.resume().catch(() => {});
+      }
+      if (typeof window.resumeMainLoop === 'function') {
+        window.resumeMainLoop();
+      }
+    };
+
+    if (capApp && typeof capApp.addListener === 'function') {
+      if (isAndroid()) {
+        capApp.addListener('backButton', () => {
+          const handled = handleBackNavigation();
+          if (!handled && typeof capApp.minimizeApp === 'function') {
+            enterBackground();
+            capApp.minimizeApp().catch(() => {});
+          }
+        });
+      }
+      capApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) {
+          enterForeground();
+        } else {
+          enterBackground();
         }
       });
+      capApp.addListener('pause', enterBackground);
+      capApp.addListener('resume', enterForeground);
     }
 
     document.addEventListener('keydown', (e) => {
@@ -226,13 +254,26 @@
     });
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        if (typeof state !== 'undefined' && state.inMatch && state.phase !== 'GAMEOVER') {
-          acquireMatchWakeLock();
-        }
-        if (typeof sfx !== 'undefined' && sfx.hallEnabled && !sfx.muted && sfx.ctx && sfx.ctx.state === 'suspended') {
-          sfx.ctx.resume().catch(() => {});
-        }
+      if (document.visibilityState === 'hidden') {
+        enterBackground();
+      } else {
+        enterForeground();
+      }
+    });
+
+    window.addEventListener('pagehide', enterBackground);
+    window.addEventListener('pageshow', enterForeground);
+    document.addEventListener('freeze', enterBackground);
+    document.addEventListener('resume', enterForeground);
+    window.addEventListener('beforeunload', enterBackground);
+    window.addEventListener('blur', () => {
+      if (document.hidden || isNativePlatform()) {
+        enterBackground();
+      }
+    });
+    window.addEventListener('focus', () => {
+      if (!document.hidden) {
+        enterForeground();
       }
     });
   }
