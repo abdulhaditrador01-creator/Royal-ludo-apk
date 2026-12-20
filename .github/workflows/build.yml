@@ -70,15 +70,13 @@ jobs:
           keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android | grep -E "SHA1:|SHA256:" || true
 
           KS_PATH="$GITHUB_WORKSPACE/android/app/release-key.keystore"
-          if [ -n "$KS_B64" ]; then
-            PASS="${KS_PASS:-LudoRoyale2026}"
-            ALIAS="${K_ALIAS:-${K_ALIAS_LEGACY:-ludoroyale}}"
-            echo "$KS_B64" | base64 -d > "$KS_PATH"
-          else
-            PASS="android"
-            ALIAS="androiddebugkey"
-            cp -f "$GITHUB_WORKSPACE/android-debug.keystore" "$KS_PATH"
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ] || [ -z "$K_ALIAS" ]; then
+            echo "ERROR: Missing required signing secrets. Please set KEYSTORE_BASE64, KEYSTORE_PASSWORD, and KEYSTORE_ALIAS in GitHub Actions Secrets."
+            exit 1
           fi
+          PASS="$KS_PASS"
+          ALIAS="$K_ALIAS"
+          echo "$KS_B64" | base64 -d > "$KS_PATH"
           echo "=== RELEASE APK/AAB SIGNING SHA-1 & SHA-256 ==="
           keytool -list -v -keystore "$KS_PATH" -alias "$ALIAS" -storepass "$PASS" | grep -E "SHA1:|SHA256:" || true
 
@@ -112,7 +110,6 @@ jobs:
             android/app/build/outputs/bundle/release/app-release.aab
             android/app/build/outputs/apk/release/app-release.apk
             android/app/build/outputs/apk/debug/app-debug.apk
-            android/app/release-key.keystore
 
       - name: Publish Direct APK & AAB to GitHub Release
         if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
