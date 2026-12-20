@@ -50,7 +50,7 @@ jobs:
               print("Injected voice chat audio permissions into AndroidManifest.xml")
           PY
           python3 - <<'PY'
-          import pathlib, re, sys
+          import os, pathlib, re, sys
 
           vars_path = pathlib.Path("android/variables.gradle")
           vars_txt = vars_path.read_text(encoding="utf-8")
@@ -71,9 +71,10 @@ jobs:
               lambda m: f"{m.group(1)}{max(int(m.group(2)), 24)}",
               gradle_txt,
           )
+          run_num = int(os.environ.get("GITHUB_RUN_NUMBER", "1"))
           gradle_new, n_vc = re.subn(
               r'(\bversionCode\s+)(\d+)',
-              lambda m: f"{m.group(1)}{int(m.group(2)) + 1}",
+              lambda m: f"{m.group(1)}{max(int(m.group(2)) + 1, 10 + run_num)}",
               gradle_txt,
               count=1,
           )

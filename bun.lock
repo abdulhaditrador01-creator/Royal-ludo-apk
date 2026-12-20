@@ -11,7 +11,6 @@
         "@capacitor/cli": "^6.0.0",
         "@capacitor/core": "^6.0.0",
         "@capacitor/filesystem": "^6.0.0",
-        "@capacitor/ios": "^6.0.0",
         "@capacitor/share": "^6.0.0",
         "@capacitor/splash-screen": "^6.0.0",
         "@capacitor/status-bar": "^6.0.0",
@@ -40,8 +39,6 @@
     "@capacitor/core": ["@capacitor/core@6.2.4", "", { "dependencies": { "tslib": "^2.1.0" } }, "sha512-9AvlC4PE4KErHfVsYNTTQT71gVfKZVk3N4SDYme0fyFbmgL3enjzwJYZxabMuVAcXbGTCzo48SjEcRYg1ByQbw=="],
 
     "@capacitor/filesystem": ["@capacitor/filesystem@6.0.4", "", { "peerDependencies": { "@capacitor/core": "^6.0.0" } }, "sha512-eFlg/ZrwYA4Y6ClLRRikudVu2XvuZxfX/XC0ky9MgfbC9dyqTnVkkEoWM6vr1xR89YNY4mB0EeVTet1m1Jcumw=="],
-
-    "@capacitor/ios": ["@capacitor/ios@6.2.4", "", { "peerDependencies": { "@capacitor/core": "^6.2.0" } }, "sha512-aZVNpfs1UKhuDpOGt9ZB7wOU4hY2yHkKwhL8jT5TkoTznt5oX13WoyAI7ojDMb1yawtCmNUm0k40X4Y2TVUl7A=="],
 
     "@capacitor/share": ["@capacitor/share@6.0.4", "", { "peerDependencies": { "@capacitor/core": "^6.0.0" } }, "sha512-Ij8C3as4n6L+SUj3M1ko+DGIsrDw2VTkn5Y/pQnFRI9dRk6YoSpGKLN54yOyN7ew3N9bVa8Rko+dFwdcNg7ESA=="],
 
