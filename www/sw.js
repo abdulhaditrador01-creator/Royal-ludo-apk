@@ -1,7 +1,9 @@
-const CACHE_NAME = 'ludo-royale-shell-v23';
+const CACHE_NAME = 'ludo-royale-shell-v24';
 const CORE_ASSETS = [
   './',
   './index.html',
+  './privacy.html',
+  './delete-account.html',
   './style.css',
   './dice-styles.css',
   './config.js',
