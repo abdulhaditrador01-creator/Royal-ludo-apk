@@ -1089,7 +1089,8 @@ function startTurnCountdown(pid) {
         clearTurnTimers();
         if (!isAI) {
           state.missedTurns[pid]++;
-          if (state.missedTurns[pid] >= 2 && pid === findLocalHumanSeat()) {
+          // Never silently lock a player into permanent Auto mode in Live Online Rooms
+          if (!state.liveRoomActive && state.missedTurns[pid] >= 2 && pid === findLocalHumanSeat()) {
             state.afkAuto = true;
             afkBanner.classList.add('show');
             document.getElementById('label-afk-btn').textContent = 'Auto: ON';
@@ -1098,12 +1099,14 @@ function startTurnCountdown(pid) {
         }
         runTimeoutAutoAction();
       } else if (state.liveRoomActive && !state.spectating && (state.phase === 'ROLL' || state.phase === 'SELECT')) {
+        const remoteIdleMs = Date.now() - (window.liveLastRemoteActivityAt || turnStartedAt);
         const otherHumanSeats = [0, 1, 2, 3].filter(
           (i) => i !== pid && state.seats[i] && state.seats[i].active && !state.seats[i].isAI
         );
         const isFirstFallback = otherHumanSeats.length > 0 && state.liveMySeat === otherHumanSeats[0];
-        const graceMs = state.liveIsHost ? 3000 : (isFirstFallback ? 6500 : 999999);
-        if (elapsed >= turnDurationMs + graceMs) {
+        // Generous grace so network latency NEVER hijacks a friend's live turn & causes desync
+        const graceMs = state.liveIsHost ? 18000 : (isFirstFallback ? 26000 : 999999);
+        if (elapsed >= turnDurationMs + graceMs && remoteIdleMs >= 26000) {
           clearTurnTimers();
           state.liveTurnAuthorityOverride = pid;
           runTimeoutAutoAction();
@@ -1290,6 +1293,10 @@ function executeTokenMove(playerId, tokenIdx, chosenDiceVal = null, isRemoteRepl
     chosenDiceVal = null;
   }
   if (state.phase !== 'SELECT' && !(state.phase === 'ROLL' && state.diceQueue.length > 0)) return;
+  if (state.liveRoomActive && !isRemoteReplay && !isLocalControllerForSeat(playerId) && state.liveTurnAuthorityOverride !== playerId) return;
+  if (!isRemoteReplay && state.missedTurns && typeof state.missedTurns[playerId] === 'number') {
+    state.missedTurns[playerId] = 0;
+  }
 
   const tok = getToken(playerId, tokenIdx);
   if (!tok) return;
@@ -2236,6 +2243,7 @@ function bindEvents() {
   });
 
   document.getElementById('btn-ptt-mic').addEventListener('click', async () => {
+    if (typeof window.resumeRemoteVoiceAudio === 'function') window.resumeRemoteVoiceAudio();
     const wanted = !sfx.micActive;
     const active = await sfx.toggleMic(wanted);
     if (wanted && !active) {

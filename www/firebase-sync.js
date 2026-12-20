@@ -61,13 +61,43 @@ let activeRoomUnsub = null;
 let activeRoomCode = null;
 let activeRoomDoc = null;
 let lastProcessedSeq = 0;
+let lastLocalMutationAt = 0;
+let lastRoomUpdatedMs = 0;
 let pendingRemoteEvents = [];
 let isDrainingRemoteEvents = false;
 const seenStickerKeys = new Set();
+const seenRemoteEventIds = new Set();
+
+function recordSeenEventId(evId) {
+  if (!evId) return;
+  seenRemoteEventIds.add(evId);
+  if (seenRemoteEventIds.size > 80) {
+    const first = seenRemoteEventIds.values().next().value;
+    if (first) seenRemoteEventIds.delete(first);
+  }
+}
+
+function makeUniqueEventId() {
+  const uidPart = currentUser?.uid ? currentUser.uid.slice(0, 6) : 'loc';
+  return `${uidPart}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function hasTokenStepMismatch(roomTokens) {
+  if (!Array.isArray(roomTokens) || roomTokens.length === 0 || !Array.isArray(state?.tokens)) return false;
+  for (let i = 0; i < roomTokens.length; i++) {
+    const rt = roomTokens[i];
+    if (!rt) continue;
+    const tok = typeof getToken === 'function' ? getToken(Number(rt.playerId), Number(rt.tokenIdx)) : null;
+    if (!tok) continue;
+    if (Number(tok.step) !== Number(rt.step)) return true;
+  }
+  return false;
+}
 
 window.clearPendingRemoteEvents = function () {
   pendingRemoteEvents = [];
   isDrainingRemoteEvents = false;
+  seenRemoteEventIds.clear();
 };
 
 let selectedMatchMode = '2P';
@@ -1613,9 +1643,13 @@ function handleRoomSnapshot(room) {
     const cleanSeats = room.seats.map((s) => ({ ...s, isAI: false }));
     document.getElementById('modal-room').classList.remove('open');
     lastProcessedSeq = room.lastEvent?.seq || 0;
+    lastLocalMutationAt = 0;
+    lastRoomUpdatedMs = getDocMillis(room.updatedAt, Date.now());
     pendingRemoteEvents = [];
     isDrainingRemoteEvents = false;
     seenStickerKeys.clear();
+    seenRemoteEventIds.clear();
+    if (room.lastEvent?.evId) recordSeenEventId(room.lastEvent.evId);
     const hasSavedBoard = Array.isArray(room.tokens) && room.tokens.length > 0;
     startMatch({
       roomCode: room.roomCode,
@@ -1692,11 +1726,27 @@ function handleRoomSnapshot(room) {
     });
   }
 
+  const snapUpdatedMs = getDocMillis(room.updatedAt, 0);
   const ev = room.lastEvent;
-  if (ev && typeof ev.seq === 'number' && ev.seq > lastProcessedSeq) {
-    lastProcessedSeq = ev.seq;
+  const isSelfEvent = Boolean(ev?.uid && currentUser?.uid && ev.uid === currentUser.uid);
+
+  if (snapUpdatedMs > lastRoomUpdatedMs) {
+    lastRoomUpdatedMs = snapUpdatedMs;
+    if (!isSelfEvent && Date.now() - lastLocalMutationAt > 1200) {
+      window.liveLastRemoteActivityAt = Date.now();
+    }
+  }
+
+  const isNewById = Boolean(ev?.evId && !seenRemoteEventIds.has(ev.evId));
+  const isNewBySeq = Boolean(ev && !ev.evId && typeof ev.seq === 'number' && ev.seq > lastProcessedSeq);
+
+  if (ev && (isNewById || isNewBySeq)) {
+    if (ev.evId) recordSeenEventId(ev.evId);
+    if (typeof ev.seq === 'number' && ev.seq > lastProcessedSeq) {
+      lastProcessedSeq = ev.seq;
+    }
     const actorSeat = typeof ev.actorSeat === 'number' ? ev.actorSeat : 0;
-    const iAmController = isLocalControllerForSeat(actorSeat);
+    const iAmController = isSelfEvent || isLocalControllerForSeat(actorSeat);
 
     if (!iAmController) {
       window.liveLastRemoteActivityAt = Date.now();
@@ -1705,8 +1755,8 @@ function handleRoomSnapshot(room) {
     }
 
     if (ev.type === 'STICKER') {
-      const sKey = `${room.roomCode}_${ev.seq}`;
-      if (ev.stickerSeat !== state.liveMySeat && !seenStickerKeys.has(sKey)) {
+      const sKey = ev.evId || `${room.roomCode}_${ev.seq}`;
+      if (!isSelfEvent && ev.stickerSeat !== state.liveMySeat && !seenStickerKeys.has(sKey)) {
         seenStickerKeys.add(sKey);
         const st = STICKER_PACK[ev.stickerId] || STICKER_PACK[0];
         if (typeof showPlayerSpeech === 'function') showPlayerSpeech(ev.stickerSeat, st);
@@ -1720,26 +1770,30 @@ function handleRoomSnapshot(room) {
     }
   }
 
-  // Self-healing state reconciliation if snapshot shows a turn or phase mismatch after quiet period
+  // Self-healing state reconciliation for turn, phase, OR dropped-move token mismatches after quiet period
+  const quietSinceLocalWrite = Date.now() - lastLocalMutationAt >= 3600;
+  const quietSinceTurnStart = Date.now() - (state.liveTurnStartedAt || 0) >= 2800;
   if (
     room.status === 'playing' &&
     pendingRemoteEvents.length === 0 &&
+    !isSelfEvent &&
+    quietSinceLocalWrite &&
+    quietSinceTurnStart &&
     (state.phase === 'ROLL' || state.phase === 'SELECT') &&
     (room.phase === 'ROLL' || room.phase === 'SELECT') &&
     typeof room.currentTurn === 'number' &&
     state.seats[room.currentTurn]?.active &&
-    (room.currentTurn !== state.currentTurn || room.phase !== state.phase) &&
-    Date.now() - (state.liveTurnStartedAt || 0) >= 2200
+    (room.currentTurn !== state.currentTurn || room.phase !== state.phase || hasTokenStepMismatch(room.tokens))
   ) {
     reconcileRoomBoardState(room);
   }
 }
 
 function enqueueRemoteEvent(ev) {
-  if (!ev || typeof ev.seq !== 'number') return;
-  if (pendingRemoteEvents.some((item) => item.seq === ev.seq)) return;
+  if (!ev || (typeof ev.seq !== 'number' && !ev.evId)) return;
+  if (pendingRemoteEvents.some((item) => (ev.evId && item.evId ? item.evId === ev.evId : item.seq === ev.seq))) return;
   pendingRemoteEvents.push(ev);
-  if (pendingRemoteEvents.length > 12) pendingRemoteEvents.shift();
+  if (pendingRemoteEvents.length > 16) pendingRemoteEvents.shift();
 }
 
 function sanitizeRoomDiceQueue(arr) {
@@ -1808,7 +1862,11 @@ function processSingleRemoteEvent(ev) {
     } else if (state.rollsRemaining <= 0) {
       state.rollsRemaining = 1;
     }
-    triggerDiceRoll(Boolean(ev.highVelocity), ev.roll);
+    triggerDiceRoll(
+      Boolean(ev.highVelocity),
+      ev.roll,
+      typeof ev.diceValue === 'number' ? ev.diceValue : null
+    );
     return 'consumed';
   }
 
@@ -1867,6 +1925,7 @@ function reconcileRoomBoardState(room) {
       tok.step = Number(rt.step);
       tok.shieldRounds = Number(rt.shieldRounds || 0);
       tok.hopHeight = 0;
+      tok._isMoving = false;
       if (typeof getStepGridPos === 'function') {
         const [gx, gy] = getStepGridPos(pid, tIdx, tok.step);
         tok.visualX = gx;
@@ -1897,12 +1956,15 @@ async function publishRoomEvent(eventObj, extraFields = {}) {
   const code = state.liveRoomCode;
   if (!code) return;
   const nextSeq = Math.max(lastProcessedSeq, activeRoomDoc.lastEvent?.seq || 0) + 1;
+  const evId = makeUniqueEventId();
   lastProcessedSeq = nextSeq;
+  lastLocalMutationAt = Date.now();
+  recordSeenEventId(evId);
   const path = `rooms/${code}`;
   try {
     await updateDoc(doc(db, 'rooms', code), {
       ...extraFields,
-      lastEvent: { ...eventObj, seq: nextSeq },
+      lastEvent: { ...eventObj, seq: nextSeq, uid: currentUser.uid, evId },
       updatedAt: serverTimestamp()
     });
   } catch (error) {
@@ -1983,11 +2045,16 @@ window.liveRoomSyncBoardState = async function (nextTurn, isTurnPassSync = false
       powerCards: state.powerCards.slice(0, 4),
       updatedAt: serverTimestamp()
     };
+    lastLocalMutationAt = Date.now();
     if (isTurnPassSync) {
       const nextSeq = Math.max(lastProcessedSeq, activeRoomDoc.lastEvent?.seq || 0) + 1;
+      const evId = makeUniqueEventId();
       lastProcessedSeq = nextSeq;
+      recordSeenEventId(evId);
       patch.lastEvent = {
         seq: nextSeq,
+        uid: currentUser.uid,
+        evId,
         type: 'TURN',
         actorSeat: Number(state.currentTurn || 0),
         nextTurn: Number(nextTurn || 0)
@@ -3447,7 +3514,35 @@ let voiceSignalsUnsub = null;
 let voiceMeterTimer = null;
 const seenVoiceSignalIds = new Set();
 const voiceConnections = new Map();
+const voiceSignalChains = new Map();
+let lastVoiceDuckState = false;
 let remoteAnalyserAudioCtx = null;
+
+window.resumeRemoteVoiceAudio = function () {
+  if (remoteAnalyserAudioCtx && remoteAnalyserAudioCtx.state === 'suspended') {
+    remoteAnalyserAudioCtx.resume().catch(() => {});
+  }
+  voiceConnections.forEach((entry, uid) => {
+    if (entry.audioEl) {
+      const shouldMute = window.liveMutedPeerUids.has(uid);
+      if (entry.audioEl.muted !== shouldMute) entry.audioEl.muted = shouldMute;
+      if (entry.audioEl.paused && entry.audioEl.srcObject) {
+        entry.audioEl.play().catch(() => {});
+      }
+    }
+  });
+};
+
+if (typeof document !== 'undefined' && !window._ludoVoiceUnlockBound) {
+  window._ludoVoiceUnlockBound = true;
+  const unlock = () => {
+    if (voiceConnections.size > 0 && typeof window.resumeRemoteVoiceAudio === 'function') {
+      window.resumeRemoteVoiceAudio();
+    }
+  };
+  document.addEventListener('pointerdown', unlock, { passive: true });
+  document.addEventListener('touchstart', unlock, { passive: true });
+}
 
 function updateMatchChatUnreadBadges() {
   const txt = matchUnreadChatCount > 9 ? '9+' : String(matchUnreadChatCount);
@@ -3747,8 +3842,10 @@ async function sendVoiceSignal(toUid, kind, payloadObj) {
 }
 
 function closeVoicePeerConnection(peerUid) {
+  voiceSignalChains.delete(peerUid);
   const conn = voiceConnections.get(peerUid);
   if (!conn) return;
+  if (conn.disconnectTimer) { clearTimeout(conn.disconnectTimer); conn.disconnectTimer = null; }
   try { conn.pc?.close(); } catch (_e) {}
   try { conn.audioEl?.remove(); } catch (_e) {}
   if (typeof sfx !== 'undefined' && Array.isArray(sfx.peerLevels) && typeof conn.seat === 'number') {
@@ -3767,10 +3864,21 @@ function getOrCreateVoicePeerConnection(peerUid, seat) {
   const RTC = window.RTCPeerConnection || window.webkitRTCPeerConnection;
   if (!RTC) return null;
 
+  const defaultIceServers = [
+    {
+      urls: [
+        'stun:stun.l.google.com:19302',
+        'stun:stun1.l.google.com:19302',
+        'stun:stun2.l.google.com:19302',
+        'stun:stun3.l.google.com:19302',
+        'stun:stun.cloudflare.com:3478'
+      ]
+    }
+  ];
+  const customTurn = Array.isArray(window.LUDO_TURN_SERVERS) ? window.LUDO_TURN_SERVERS : [];
   const pc = new RTC({
-    iceServers: [
-      { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }
-    ]
+    iceServers: customTurn.length > 0 ? [...defaultIceServers, ...customTurn] : defaultIceServers,
+    iceCandidatePoolSize: 2
   });
 
   const entry = {
@@ -3779,8 +3887,11 @@ function getOrCreateVoicePeerConnection(peerUid, seat) {
     sender: null,
     audioEl: null,
     analyser: null,
+    meterBuf: null,
     queuedCandidates: [],
-    makingOffer: false
+    makingOffer: false,
+    restartCount: 0,
+    disconnectTimer: null
   };
   voiceConnections.set(peerUid, entry);
 
@@ -3816,24 +3927,76 @@ function getOrCreateVoicePeerConnection(peerUid, seat) {
       entry.audioEl = audioEl;
     }
     entry.audioEl.srcObject = stream;
-    entry.audioEl.muted = window.liveMutedPeerUids.has(peerUid) || Boolean(typeof sfx !== 'undefined' && sfx.muted);
-    entry.audioEl.play().catch(() => {});
+    entry.audioEl.volume = 1.0;
+    // Never silence opponent voice chat just because game SFX is muted
+    entry.audioEl.muted = window.liveMutedPeerUids.has(peerUid);
+    entry.audioEl.play().catch(() => {
+      // Will automatically retry on next tap via window.resumeRemoteVoiceAudio()
+    });
 
     try {
       const actx = ensureRemoteAnalyserCtx();
-      if (actx) {
-        if (actx.state === 'suspended') actx.resume().catch(() => {});
+      if (actx && actx.state === 'running' && !entry.analyser) {
         const src = actx.createMediaStreamSource(stream);
         const analyser = actx.createAnalyser();
         analyser.fftSize = 64;
         src.connect(analyser);
         entry.analyser = analyser;
+        entry.meterBuf = new Uint8Array(analyser.frequencyBinCount);
       }
     } catch (_e) {}
   };
 
+  const triggerVoiceIceRestart = () => {
+    if (!currentUser || !voiceConnections.has(peerUid) || entry.restartCount >= 3) return;
+    if (pc.signalingState === 'closed') return;
+    entry.restartCount++;
+    try {
+      if (typeof pc.restartIce === 'function') pc.restartIce();
+      if (currentUser.uid < peerUid && !entry.makingOffer) {
+        entry.makingOffer = true;
+        pc.createOffer({ iceRestart: true })
+          .then((offer) => pc.setLocalDescription(offer))
+          .then(() => {
+            if (pc.localDescription) sendVoiceSignal(peerUid, 'offer', pc.localDescription);
+          })
+          .catch(() => {})
+          .finally(() => { entry.makingOffer = false; });
+      }
+    } catch (_e) {
+      entry.makingOffer = false;
+    }
+  };
+
+  pc.oniceconnectionstatechange = () => {
+    const st = pc.iceConnectionState;
+    if (st === 'connected' || st === 'completed') {
+      entry.restartCount = 0;
+      if (entry.disconnectTimer) { clearTimeout(entry.disconnectTimer); entry.disconnectTimer = null; }
+      if (entry.audioEl && entry.audioEl.paused && entry.audioEl.srcObject) {
+        entry.audioEl.play().catch(() => {});
+      }
+    } else if (st === 'disconnected') {
+      if (!entry.disconnectTimer) {
+        entry.disconnectTimer = setTimeout(() => {
+          entry.disconnectTimer = null;
+          if (pc.iceConnectionState === 'disconnected') triggerVoiceIceRestart();
+        }, 4500);
+      }
+    } else if (st === 'failed') {
+      triggerVoiceIceRestart();
+    }
+  };
+
   pc.onconnectionstatechange = () => {
-    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+    if (pc.connectionState === 'connected') {
+      entry.restartCount = 0;
+    } else if (pc.connectionState === 'failed') {
+      if (typeof sfx !== 'undefined' && Array.isArray(sfx.peerLevels) && typeof entry.seat === 'number') {
+        sfx.peerLevels[entry.seat] = 0;
+      }
+      triggerVoiceIceRestart();
+    } else if (pc.connectionState === 'closed') {
       if (typeof sfx !== 'undefined' && Array.isArray(sfx.peerLevels) && typeof entry.seat === 'number') {
         sfx.peerLevels[entry.seat] = 0;
       }
@@ -3879,7 +4042,11 @@ async function handleIncomingVoiceSignal(sig) {
 
   if (sig.kind === 'offer') {
     const polite = currentUser.uid > sig.fromUid;
-    if (!polite && (entry.makingOffer || pc.signalingState !== 'stable')) return;
+    const offerCollision = entry.makingOffer || pc.signalingState !== 'stable';
+    if (!polite && offerCollision) return;
+    if (polite && offerCollision) {
+      await pc.setLocalDescription({ type: 'rollback' }).catch(() => {});
+    }
     await pc.setRemoteDescription(new RTCSessionDescription(data));
     while (entry.queuedCandidates.length > 0) {
       const c = entry.queuedCandidates.shift();
@@ -3931,11 +4098,18 @@ window.liveVoiceSyncMicState = async function (isMicOn) {
     ? sfx.micStream.getAudioTracks()[0] || null
     : null;
 
-  voiceConnections.forEach((entry) => {
+  if (typeof window.resumeRemoteVoiceAudio === 'function') window.resumeRemoteVoiceAudio();
+  const deadPeerUids = [];
+  voiceConnections.forEach((entry, uid) => {
+    if (!entry.pc || entry.pc.signalingState === 'closed' || entry.pc.connectionState === 'failed') {
+      deadPeerUids.push(uid);
+      return;
+    }
     if (entry.sender && typeof entry.sender.replaceTrack === 'function') {
       entry.sender.replaceTrack(track).catch(() => {});
     }
   });
+  deadPeerUids.forEach((uid) => closeVoicePeerConnection(uid));
 
   if (db && currentUser && socialRoomCode) {
     const peerRef = doc(db, 'rooms', socialRoomCode, 'voicePeers', currentUser.uid);
@@ -3971,7 +4145,7 @@ window.toggleMuteVoicePeer = function (peerUid) {
   const conn = voiceConnections.get(peerUid);
   if (conn) {
     if (conn.audioEl) {
-      conn.audioEl.muted = window.liveMutedPeerUids.has(peerUid) || Boolean(typeof sfx !== 'undefined' && sfx.muted);
+      conn.audioEl.muted = window.liveMutedPeerUids.has(peerUid);
     }
     if (window.liveMutedPeerUids.has(peerUid) && typeof sfx !== 'undefined' && Array.isArray(sfx.peerLevels)) {
       sfx.peerLevels[conn.seat] = 0;
@@ -4038,7 +4212,7 @@ window.liveRoomInitSocial = async function (roomCode, mySeat, _seats) {
     }
   );
 
-  // 4. Subscribe to Incoming WebRTC Signals addressed to me
+  // 4. Subscribe to Incoming WebRTC Signals addressed to me (serialized per peer to prevent offer/ICE races)
   const sigQ = query(collection(db, 'rooms', roomCode, 'voiceSignals'), where('toUid', '==', currentUser.uid));
   voiceSignalsUnsub = onSnapshot(
     sigQ,
@@ -4047,11 +4221,15 @@ window.liveRoomInitSocial = async function (roomCode, mySeat, _seats) {
         const sig = d.data();
         if (!sig?.sigId || seenVoiceSignalIds.has(sig.sigId)) return;
         seenVoiceSignalIds.add(sig.sigId);
-        handleIncomingVoiceSignal(sig)
+        const fromUid = sig.fromUid || 'unknown';
+        const prev = voiceSignalChains.get(fromUid) || Promise.resolve();
+        const next = prev
+          .then(() => handleIncomingVoiceSignal(sig))
           .catch(() => {})
           .finally(() => {
             deleteDoc(doc(db, 'rooms', roomCode, 'voiceSignals', sig.sigId)).catch(() => {});
           });
+        voiceSignalChains.set(fromUid, next);
       });
     },
     (error) => {
@@ -4059,33 +4237,38 @@ window.liveRoomInitSocial = async function (roomCode, mySeat, _seats) {
     }
   );
 
-  // 5. Remote Voice Level Meter -> Updates avatar speaking rings & ducks hall music
+  // 5. Remote Voice Level Meter -> Low-overhead 180ms loop with reused buffer & decoupled mute
   voiceMeterTimer = setInterval(() => {
     if (typeof sfx === 'undefined' || !Array.isArray(sfx.peerLevels)) return;
     let anyRemoteSpeaking = false;
     voiceConnections.forEach((entry, uid) => {
       const seat = Number(entry.seat);
       if (Number.isNaN(seat) || seat < 0 || seat > 3) return;
-      if (entry.audioEl) {
-        entry.audioEl.muted = window.liveMutedPeerUids.has(uid) || Boolean(sfx.muted);
+      const shouldMute = window.liveMutedPeerUids.has(uid);
+      if (entry.audioEl && entry.audioEl.muted !== shouldMute) {
+        entry.audioEl.muted = shouldMute;
       }
-      if (!entry.analyser || window.liveMutedPeerUids.has(uid)) {
-        sfx.peerLevels[seat] = 0;
+      if (!entry.analyser || shouldMute) {
+        if (sfx.peerLevels[seat] !== 0) sfx.peerLevels[seat] = 0;
         return;
       }
-      const arr = new Uint8Array(entry.analyser.frequencyBinCount);
-      entry.analyser.getByteFrequencyData(arr);
+      if (!entry.meterBuf || entry.meterBuf.length !== entry.analyser.frequencyBinCount) {
+        entry.meterBuf = new Uint8Array(entry.analyser.frequencyBinCount);
+      }
+      entry.analyser.getByteFrequencyData(entry.meterBuf);
       let sum = 0;
-      for (let i = 0; i < arr.length; i++) sum += arr[i];
-      const avg = sum / (arr.length * 115);
+      for (let i = 0; i < entry.meterBuf.length; i++) sum += entry.meterBuf[i];
+      const avg = sum / (entry.meterBuf.length * 115);
       const lvl = Math.min(1, avg > 0.04 ? avg : 0);
       sfx.peerLevels[seat] = lvl;
       if (lvl > 0.08) anyRemoteSpeaking = true;
     });
-    if (typeof sfx.setVoiceDucking === 'function') {
-      sfx.setVoiceDucking(Boolean(sfx.micActive || anyRemoteSpeaking));
+    const nextDuck = Boolean(sfx.micActive || anyRemoteSpeaking);
+    if (nextDuck !== lastVoiceDuckState && typeof sfx.setVoiceDucking === 'function') {
+      lastVoiceDuckState = nextDuck;
+      sfx.setVoiceDucking(nextDuck);
     }
-  }, 90);
+  }, 180);
 };
 
 window.liveRoomTeardownSocial = function (keepOnlineMatchStatus = false, preserveChatForRoomCode = null) {
@@ -4104,6 +4287,8 @@ window.liveRoomTeardownSocial = function (keepOnlineMatchStatus = false, preserv
   if (voiceMeterTimer) { clearInterval(voiceMeterTimer); voiceMeterTimer = null; }
 
   seenVoiceSignalIds.clear();
+  voiceSignalChains.clear();
+  lastVoiceDuckState = false;
   Array.from(voiceConnections.keys()).forEach((uid) => {
     closeVoicePeerConnection(uid);
   });
@@ -4637,7 +4822,7 @@ async function initFirebase() {
     try {
       db = initializeFirestore(
         app,
-        { experimentalForceLongPolling: true, useFetchStreams: false },
+        { experimentalAutoDetectLongPolling: true, useFetchStreams: false },
         cfg.firestoreDatabaseId
       );
     } catch (_initErr) {

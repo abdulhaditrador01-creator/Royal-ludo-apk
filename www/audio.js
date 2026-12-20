@@ -267,12 +267,18 @@ class SoundEngine {
           if (this._wasHallPlayingBeforeBg && this.hallEnabled) {
             this.syncHallAmbience();
           }
+          if (typeof window !== 'undefined' && typeof window.resumeRemoteVoiceAudio === 'function') {
+            window.resumeRemoteVoiceAudio();
+          }
         }).catch(() => {});
       } catch (_e) {}
     } else if (this.ctx && this.masterGain) {
       try { this.masterGain.gain.setValueAtTime(0.92, this.ctx.currentTime); } catch (_e) {}
       if (this._wasHallPlayingBeforeBg && this.hallEnabled) {
         this.syncHallAmbience();
+      }
+      if (typeof window !== 'undefined' && typeof window.resumeRemoteVoiceAudio === 'function') {
+        window.resumeRemoteVoiceAudio();
       }
     }
   }
@@ -441,6 +447,9 @@ class SoundEngine {
     const nextState = forceState === null ? !this.micActive : Boolean(forceState);
     if (nextState) {
       this.ensureCtx();
+      if (this.ctx && this.ctx.state === 'suspended') {
+        try { this.ctx.resume().catch(() => {}); } catch (_e) {}
+      }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         this.micActive = false;
         return false;

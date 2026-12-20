@@ -126,12 +126,22 @@ function rollFairDie() {
 }
 window.rollFairDie = rollFairDie;
 
-function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
+function triggerDiceRoll(highVelocity = false, forcedRoll = null, forcedTotalSteps = null) {
   if (state.phase !== 'ROLL') return;
   if (forcedRoll === null && state.rollsRemaining <= 0) return;
   if (forcedRoll !== null && state.rollsRemaining <= 0) state.rollsRemaining = 1;
 
   const pid = state.currentTurn;
+  if (
+    forcedRoll === null &&
+    state.liveRoomActive &&
+    !state.spectating &&
+    typeof isLocalControllerForSeat === 'function' &&
+    !isLocalControllerForSeat(pid) &&
+    state.liveTurnAuthorityOverride !== pid
+  ) {
+    return;
+  }
   const activeCube = diceCubes[pid] || diceCube;
   const activeBounce = diceBounceWraps[pid] || diceBounceWrap;
   const activeShadow = diceFloorShadows[pid] || diceFloorShadow;
@@ -163,7 +173,9 @@ function triggerDiceRoll(highVelocity = false, forcedRoll = null) {
   const wasBoosted = Boolean(state.boostActive);
   state.boostActive = false;
   const rawRoll = (forcedRoll !== null) ? Math.max(1, Math.min(6, Math.floor(Number(forcedRoll)))) : rollFairDie();
-  const totalSteps = wasBoosted ? Math.min(8, rawRoll + 2) : rawRoll;
+  const totalSteps = (forcedTotalSteps !== null && Number.isFinite(Number(forcedTotalSteps)))
+    ? Math.max(1, Math.min(8, Math.floor(Number(forcedTotalSteps))))
+    : (wasBoosted ? Math.min(8, rawRoll + 2) : rawRoll);
   state.lastRawRoll = rawRoll;
   state.lastDiceSeat = pid;
 
