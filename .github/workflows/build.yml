@@ -49,6 +49,41 @@ jobs:
               manifest_path.write_text(xml, encoding="utf-8")
               print("Injected voice chat audio permissions into AndroidManifest.xml")
           PY
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          vars_path = pathlib.Path("android/variables.gradle")
+          vars_txt = vars_path.read_text(encoding="utf-8")
+          vars_new, n_vars = re.subn(
+              r'(\bminSdkVersion\s*=\s*)(\d+)',
+              lambda m: f"{m.group(1)}{max(int(m.group(2)), 24)}",
+              vars_txt,
+              count=1,
+          )
+          if n_vars == 0:
+              sys.exit("ERROR: minSdkVersion not found in android/variables.gradle")
+          vars_path.write_text(vars_new, encoding="utf-8")
+
+          gradle_path = pathlib.Path("android/app/build.gradle")
+          gradle_txt = gradle_path.read_text(encoding="utf-8")
+          gradle_txt = re.sub(
+              r'(\b(?:minSdkVersion|minSdk)\s+)(\d+)',
+              lambda m: f"{m.group(1)}{max(int(m.group(2)), 24)}",
+              gradle_txt,
+          )
+          gradle_new, n_vc = re.subn(
+              r'(\bversionCode\s+)(\d+)',
+              lambda m: f"{m.group(1)}{int(m.group(2)) + 1}",
+              gradle_txt,
+              count=1,
+          )
+          if n_vc == 0:
+              sys.exit("ERROR: versionCode not found in android/app/build.gradle")
+          gradle_path.write_text(gradle_new, encoding="utf-8")
+
+          print("Updated android/variables.gradle -> minSdkVersion = 24")
+          print("Updated android/app/build.gradle ->", re.search(r'\bversionCode\s+\d+', gradle_new).group(0))
+          PY
           mkdir -p android/app/src/main/res/values
           printf '%s\n' \
             '<?xml version="1.0" encoding="utf-8"?>' \
