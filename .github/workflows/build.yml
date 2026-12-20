@@ -54,27 +54,37 @@ jobs:
 
           vars_path = pathlib.Path("android/variables.gradle")
           vars_txt = vars_path.read_text(encoding="utf-8")
-          vars_new, n_vars = re.subn(
-              r'(\bminSdkVersion\s*=\s*)(\d+)',
-              lambda m: f"{m.group(1)}{max(int(m.group(2)), 24)}",
-              vars_txt,
-              count=1,
-          )
-          if n_vars == 0:
-              sys.exit("ERROR: minSdkVersion not found in android/variables.gradle")
-          vars_path.write_text(vars_new, encoding="utf-8")
+          for key, minimum in (
+              ("minSdkVersion", 24),
+              ("compileSdkVersion", 36),
+              ("targetSdkVersion", 36),
+          ):
+              vars_txt, count = re.subn(
+                  rf'(\b{key}\s*=\s*)(\d+)',
+                  lambda m, lo=minimum: f"{m.group(1)}{max(int(m.group(2)), lo)}",
+                  vars_txt,
+                  count=1,
+              )
+              if count == 0:
+                  sys.exit(f"ERROR: {key} not found in android/variables.gradle")
+          vars_path.write_text(vars_txt, encoding="utf-8")
 
           gradle_path = pathlib.Path("android/app/build.gradle")
           gradle_txt = gradle_path.read_text(encoding="utf-8")
-          gradle_txt = re.sub(
-              r'(\b(?:minSdkVersion|minSdk)\s+)(\d+)',
-              lambda m: f"{m.group(1)}{max(int(m.group(2)), 24)}",
-              gradle_txt,
-          )
+          for pattern, minimum in (
+              (r'(\b(?:minSdkVersion|minSdk)(?:\s*=\s*|\s+))(\d+)', 24),
+              (r'(\b(?:compileSdkVersion|compileSdk)(?:\s*=\s*|\s+))(\d+)', 36),
+              (r'(\b(?:targetSdkVersion|targetSdk)(?:\s*=\s*|\s+))(\d+)', 36),
+          ):
+              gradle_txt = re.sub(
+                  pattern,
+                  lambda m, lo=minimum: f"{m.group(1)}{max(int(m.group(2)), lo)}",
+                  gradle_txt,
+              )
           run_num = int(os.environ.get("GITHUB_RUN_NUMBER", "1"))
           gradle_new, n_vc = re.subn(
-              r'(\bversionCode\s+)(\d+)',
-              lambda m: f"{m.group(1)}{max(int(m.group(2)) + 1, 10 + run_num)}",
+              r'(\bversionCode(?:\s*=\s*|\s+))(\d+)',
+              lambda m: f"{m.group(1)}{max(int(m.group(2)) + 1, 43, 10 + run_num)}",
               gradle_txt,
               count=1,
           )
@@ -82,8 +92,8 @@ jobs:
               sys.exit("ERROR: versionCode not found in android/app/build.gradle")
           gradle_path.write_text(gradle_new, encoding="utf-8")
 
-          print("Updated android/variables.gradle -> minSdkVersion = 24")
-          print("Updated android/app/build.gradle ->", re.search(r'\bversionCode\s+\d+', gradle_new).group(0))
+          print("Updated android/variables.gradle -> minSdkVersion = 24, compileSdkVersion = 36, targetSdkVersion = 36")
+          print("Updated android/app/build.gradle ->", re.search(r'\bversionCode(?:\s*=\s*|\s+)\d+', gradle_new).group(0))
           PY
           mkdir -p android/app/src/main/res/values
           printf '%s\n' \
